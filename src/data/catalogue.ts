@@ -1,0 +1,55 @@
+import raw from './catalogue.json'
+
+export type Name = readonly string[]
+export type Crop = { id: string; name: Name; seconds: number; price: number; level: number; color: string }
+export type Animal = { id: string; name: Name; seconds: number; cost: number; level: number; feed: string; product: string; shelter: string }
+export type Building = { id: string; name: Name; kind: string; size: number; cost: number; level: number; sprite: string }
+export type Good = { id: string; name: Name; price: number; level: number; sprite: string }
+export type Recipe = { id: string; building: string; amount: number; inputs: Record<string, number>; seconds: number; level: number }
+export const crops: Crop[] = raw.crops
+export const animals: Animal[] = raw.animals
+export const buildings: Building[] = raw.buildings
+export const recipes = raw.recipes as Recipe[]
+export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods]
+export const maxLevel = raw.maxLevel
+export function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
+  return Object.fromEntries(rows.map(row => [row.id, row]))
+}
+export const cropIndex = byId(crops)
+export const buildingIndex = byId(buildings)
+export const animalIndex = byId(animals)
+export const goodIndex = byId(goods)
+export const recipeIndex = byId(recipes)
+
+export function validateCatalogue() {
+  for (const rows of [crops, animals, buildings, goods, recipes]) {
+    const ids = new Set<string>()
+    for (const row of rows) {
+      if (!/^[a-z][a-z0-9_]*$/.test(row.id) || ids.has(row.id) || !Number.isInteger(row.level) || row.level < 1 || row.level > maxLevel) {
+        throw Error('Invalid catalogue entry: ' + row.id)
+      }
+      ids.add(row.id)
+    }
+  }
+  for (const recipe of recipes) {
+    if (buildingIndex[recipe.building]?.kind !== 'machine' || !goodIndex[recipe.id]
+      || recipe.level < Math.max(buildingIndex[recipe.building].level, goodIndex[recipe.id].level)
+      || !Number.isInteger(recipe.amount) || recipe.amount < 1 || recipe.seconds <= 0) throw Error('Invalid recipe: ' + recipe.id)
+    for (const [id, count] of Object.entries(recipe.inputs)) {
+      if (!goodIndex[id] || goodIndex[id].level > recipe.level || !Number.isInteger(count) || count < 1 || recipe.id === id) throw Error('Invalid ingredient: ' + id)
+    }
+  }
+  for (const animal of animals) {
+    if (buildingIndex[animal.shelter]?.kind !== 'shelter' || !goodIndex[animal.product] || !recipeIndex[animal.feed]
+      || Math.max(buildingIndex[animal.shelter].level, recipeIndex[animal.feed].level) > animal.level) throw Error('Invalid animal: ' + animal.id)
+  }
+  const visited = new Set<string>()
+  function visit(id: string, path: Set<string>) {
+    if (path.has(id)) throw Error('Recipe dependency cycle: ' + id)
+    if (visited.has(id)) return
+    const next = new Set(path).add(id)
+    for (const ingredient of Object.keys(recipeIndex[id]?.inputs ?? {})) visit(ingredient, next)
+    visited.add(id)
+  }
+  for (const recipe of recipes) visit(recipe.id, new Set())
+}

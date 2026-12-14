@@ -1,0 +1,29 @@
+{
+  "phase": "P0",
+  "maxLevel": 20,
+  "crops": [
+    {"id":"wheat","name":["Wheat","ข้าวสาลี"],"seconds":30,"price":3,"level":1,"color":"#e5b655"},
+    {"id":"corn","name":["Corn","ข้าวโพด"],"seconds":60,"price":5,"level":1,"color":"#ffd65b"},
+    {"id":"carrot","name":["Carrot","แครอท"],"seconds":120,"price":8,"level":2,"color":"#f08b49"}
+  ],
+  "animals": [
+    {"id":"chicken","name":["Chicken","ไก่"],"seconds":120,"cost":100,"level":1,"feed":"chicken_feed","product":"egg","shelter":"coop"}
+  ],
+  "buildings": [
+    {"id":"farmhouse","name":["Farmhouse","บ้านไร่"],"kind":"house","size":2,"cost":0,"level":1,"sprite":"house"},
+    {"id":"warehouse","name":["Warehouse","โกดัง"],"kind":"warehouse","size":2,"cost":0,"level":1,"sprite":"warehouse"},
+    {"id":"coop","name":["Chicken coop","เล้าไก่"],"kind":"shelter","size":2,"cost":150,"level":1,"sprite":"coop"},
+    {"id":"feed","name":["Feed mill","โรงอาหารสัตว์"],"kind":"machine","size":2,"cost":150,"level":1,"sprite":"mill"},
+    {"id":"bakery","name":["Bakery","ร้านขนมปัง"],"kind":"machine","size":2,"cost":250,"level":2,"sprite":"bakery"},
+    {"id":"plot","name":["Garden plot","แปลงเพาะปลูก"],"kind":"plot","size":1,"cost":20,"level":1,"sprite":"soil"}
+  ],
+  "goods": [
+    {"id":"egg","name":["Egg","ไข่"],"price":12,"level":1,"sprite":"egg"},
+    {"id":"chicken_feed","name":["Chicken feed","อาหารไก่"],"price":5,"level":1,"sprite":"sack"},
+    {"id":"bread","name":["Bread","ขนมปัง"],"price":10,"level":2,"sprite":"bread"}
+  ],
+  "recipes": [
+    {"id":"chicken_feed","building":"feed","amount":3,"inputs":{"wheat":1,"corn":1},"seconds":30,"level":1},
+    {"id":"bread","building":"bakery","amount":1,"inputs":{"wheat":2},"seconds":45,"level":2}
+  ]
+}
