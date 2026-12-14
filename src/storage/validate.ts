@@ -1,0 +1,87 @@
+import { animalIndex, buildingIndex, cropIndex, goodIndex, maxLevel, recipeIndex } from '../data/catalogue'
+import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
+import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
+import { reward } from '../game/core/orders'
+
+export type SaveError = 'invalid' | 'version'
+export type CheckedSave = { game: Game } | { error: SaveError }
+const dictionary = (value: unknown): value is Record<string,unknown> => !!value && typeof value==='object' && !Array.isArray(value)
+const int = (value: unknown,min=0,max=Number.MAX_SAFE_INTEGER): value is number =>
+  typeof value==='number' && Number.isSafeInteger(value) && value>=min && value<=max
+const id = (value:unknown):value is string => typeof value==='string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(value)
+const unique = (items:unknown[]) => items.length===new Set(items).size
+
+export function checkSave(value:unknown):CheckedSave {
+  const invalid={error:'invalid'} as const
+  if(!dictionary(value)) return invalid
+  if(value.schemaVersion!==1) return int(value.schemaVersion,1)?{error:'version'}:invalid
+  if(!int(value.level,1,maxLevel) || !int(value.xp,0,xpToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime)
+    || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,5)) return invalid
+  if(!dictionary(value.stock) || !Object.entries(value.stock).every(([key,n])=>Object.hasOwn(goodIndex,key)&&int(n,1,1000))) return invalid
+  if(!dictionary(value.stats)||!Object.entries(value.stats).every(([key,n])=>
+    ['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded'].includes(key)&&int(n))) return invalid
+  if(!Array.isArray(value.zones) || !value.zones.length || value.zones.length>25 || value.zones[0]!==centerZone || !unique(value.zones)
+    || !value.zones.every((zone:unknown,i)=>int(zone,0,24)&&(i===0|| (value.zones as number[]).slice(0,i).some(other=>adjacentZone(zone,other))))) return invalid
+  if(!Array.isArray(value.missions)||!unique(value.missions)||!value.missions.every(mission=>['plant','harvest','feed','egg','sell','order','bakery','bread','expand','warehouse'].includes(mission))
+    || !Array.isArray(value.achievements)||!unique(value.achievements)||!value.achievements.every(id)) return invalid
+  if(!Array.isArray(value.objects)||value.objects.length<1||value.objects.length>2500||!Array.isArray(value.herd)||value.herd.length>10000
+    ||!Array.isArray(value.orders)||value.orders.length!==6) return invalid
+  const occupied=new Set<string>()
+  const definitions=new Map<string,string>()
+  for(const object of value.objects){
+    if(!dictionary(object)||!id(object.id)||definitions.has(object.id)||!id(object.definition)||!Object.hasOwn(buildingIndex,object.definition)
+      ||!int(object.x,0,49)||!int(object.y,0,49)||!int(object.queueTier,0,3)||!Array.isArray(object.jobs)||object.jobs.length>2+object.queueTier) return invalid
+    const row=buildingIndex[object.definition]
+    definitions.set(object.id,row.id)
+    for(const cell of footprint({x:object.x,y:object.y},row.size)){
+      const key=cellKey(cell)
+      if(!inMap(cell)||!(value.zones as number[]).includes(zoneOf(cell))||occupied.has(key)) return invalid
+      occupied.add(key)
+    }
+    if(object.plant!==undefined){
+      const plant=object.plant
+      if(row.kind!=='plot'||!dictionary(plant)||!id(plant.crop)||!Object.hasOwn(cropIndex,plant.crop)||!int(plant.planted,0,value.lastTime)
+        ||!int(plant.ready)||plant.ready-plant.planted!==cropIndex[plant.crop].seconds*1000) return invalid
+    }
+    if(object.ready!==undefined && !int(object.ready)) return invalid
+    let previous=0
+    for(const job of object.jobs){
+      if(!dictionary(job)||!id(job.recipe)||!Object.hasOwn(recipeIndex,job.recipe)||!int(job.start,previous)||!int(job.end,job.start+1)) return invalid
+      const recipe=recipeIndex[job.recipe]
+      if(recipe.building!==row.id||job.end-job.start!==recipe.seconds*1000) return invalid
+      previous=job.end
+    }
+  }
+  if(![...definitions.values()].includes('warehouse')||![...definitions.values()].includes('farmhouse')) return invalid
+  const herdIds=new Set<string>()
+  const counts=new Map<string,number>()
+  for(const animal of value.herd){
+    if(!dictionary(animal)||!id(animal.id)||herdIds.has(animal.id)||!id(animal.species)||!Object.hasOwn(animalIndex,animal.species)
+      ||!id(animal.shelter)||definitions.get(animal.shelter)!==animalIndex[animal.species].shelter
+      ||(animal.ready!==undefined&&!int(animal.ready))||(animal.petFed!==undefined&&!int(animal.petFed,0,value.lastTime))) return invalid
+    herdIds.add(animal.id)
+    const count=(counts.get(animal.shelter)??0)+1
+    if(count>4) return invalid
+    counts.set(animal.shelter,count)
+  }
+  for(const slot of value.orders){
+    if(!dictionary(slot)||!int(slot.refillAt)) return invalid
+    if(slot.order===undefined) continue
+    const order=slot.order
+    if(!dictionary(order)||!dictionary(order.lines)) return invalid
+    const lines=Object.entries(order.lines)
+    if(lines.length<1||lines.length>3||!lines.every(([item,n])=>Object.hasOwn(goodIndex,item)&&int(n,1,6))) return invalid
+    const expected=reward(order.lines as Record<string,number>)
+    if(expected.coins!==order.coins||expected.xp!==order.xp) return invalid
+  }
+  const game=value as Game
+  if(game.objects.some(object=>object.id.startsWith('object-')&&Number(object.id.slice(7))>=game.nextId)
+    ||game.herd.some(animal=>animal.id.startsWith('animal-')&&Number(animal.id.slice(7))>=game.nextId)
+    ||stockUsed(game)>capacity(game)) return invalid
+  return {game}
+}
+
+export function parseSave(text:string):CheckedSave {
+  if(text.length>3_000_000) return {error:'invalid'}
+  try { return checkSave(JSON.parse(text)) } catch { return {error:'invalid'} }
+}

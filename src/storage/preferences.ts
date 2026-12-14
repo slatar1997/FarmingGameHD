@@ -1,0 +1,16 @@
+import type { Locale } from '../components/labels'
+export type Preferences={ lang:Locale; quality:'auto'|'low'|'high'; muted:boolean; volume:number; reduced:boolean }
+const defaults:Preferences={lang:'en',quality:'auto',muted:false,volume:.45,reduced:false}
+export function loadPreferences():Preferences{
+  try{
+    const value=JSON.parse(localStorage.getItem('farm-village/preferences')??'{}') as Partial<Preferences>
+    return {
+      lang:value.lang==='th'?'th':'en',quality:value.quality==='low'||value.quality==='high'?value.quality:'auto',
+      muted:value.muted===true,volume:typeof value.volume==='number'&&value.volume>=0&&value.volume<=1?value.volume:defaults.volume,
+      reduced:value.reduced===true,
+    }
+  }catch{return defaults}
+}
+export function savePreferences(settings:Preferences){
+  try{localStorage.setItem('farm-village/preferences',JSON.stringify(settings))}catch{ /* Play remains available. */ }
+}

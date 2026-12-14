@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildingIndex, crops, cropIndex } from '../data/catalogue'
+import { playCue } from '../game/audio'
+import { loadPreferences, savePreferences } from '../storage/preferences'
+import { useSaves } from '../storage/saves'
+import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
 import { capacity, clock, objectAt, obstruction, stockUsed, xpToNext } from '../game/core/state'
@@ -10,7 +14,7 @@ import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
 import { Build, Context, Inventory, Market, Missions, Orders, Sheet } from './Panels'
 
-type Panel = 'shop'|'inventory'|'build'|'orders'|'missions'|'context'
+type Panel = 'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'
 type Placement = { definition:string; object?:string; at?:Cell }
 const panelInfo = {
   shop:['Market','ตลาด'], inventory:['Warehouse','โกดัง'], build:['Build','ก่อสร้าง'],
@@ -24,9 +28,17 @@ export function App() {
   const game = useFarm(state=>state.game)
   const error = useFarm(state=>state.error)
   const notice = useFarm(state=>state.notice)
-  const send = useFarm(state=>state.command)
+  const command = useFarm(state=>state.command)
+  const saveStatus = useSaves(state=>state.status)
+  const returned = useSaves(state=>state.returned)
+  const [preferences,setPreferences]=useState(loadPreferences)
+  const lang:Locale=preferences.lang
+  function send(action:Action){
+    const ok=command(action)
+    if(ok) playCue(action.type,preferences.volume,preferences.muted)
+    return ok
+  }
   const [now,setNow]=useState(Date.now)
-  const [lang,setLang]=useState<Locale>('en')
   const [panel,setPanel]=useState<Panel>()
   const [selection,select]=useState<string>()
   const [mode,setMode]=useState<'browse'|'plant'|'harvest'>('browse')
@@ -70,7 +82,7 @@ export function App() {
       document.removeEventListener('visibilitychange',tick)
     }
   },[])
-  useEffect(()=>{document.documentElement.lang=lang},[lang])
+  useEffect(()=>{document.documentElement.lang=lang;savePreferences(preferences)},[lang,preferences])
   useEffect(()=>{
     if(!notice) return
     showFeedback(true)
@@ -110,12 +122,12 @@ export function App() {
   const row=selected && buildingIndex[selected.definition]
   const preview=placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined
   const props={game,lang,now,send}
-  const title=panel==='context' && row ? label(lang,row.name) : panel && panel!=='context' ? label(lang,panelInfo[panel]) : ''
+  const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel && panel!=='context' ? label(lang,panelInfo[panel]) : ''
   const nextXP=xpToNext(game.level)
   const zoneSelected = placement?.at && zoneOf(placement.at)
-  return <main className="game">
+  return <main className="game" data-reduced={preferences.reduced}>
     <div className="landscape" inert={portrait}>
-      <FarmCanvas frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
           mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
           select:tap,sweep,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
@@ -125,8 +137,17 @@ export function App() {
         <div className="hud-chip level"><span>{tr(lang,'Level','ระดับ')} {game.level}</span><progress aria-label="XP" value={game.xp} max={nextXP}/></div>
         <div className="hud-chip"><Icon name="coin"/><strong>{game.coins.toLocaleString(lang)}</strong></div>
         <button className="hud-chip" aria-label={tr(lang,'Open warehouse','เปิดโกดัง')} onClick={()=>selectPanel('inventory')}><Icon name="inventory"/>{stockUsed(game)}/{capacity(game)}</button>
-        <button className="hud-chip language" onClick={()=>setLang(lang==='en'?'th':'en')} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
+        <button className="hud-chip language" onClick={()=>setPreferences({...preferences,lang:lang==='en'?'th':'en'})} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
+        <button className="hud-chip" onClick={()=>selectPanel('settings')} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
       </header>
+      {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
+        {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
+         saveStatus==='corrupt'?tr(lang,'Save could not be opened. Export recovery data in Settings.','เปิดเซฟไม่ได้ ส่งออกข้อมูลกู้คืนได้ในการตั้งค่า'):
+         saveStatus==='backup'?tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว'):
+         saveStatus==='error'?tr(lang,'Could not save to this device.','บันทึกลงอุปกรณ์ไม่ได้'):
+         tr(lang,'Ready since your last visit: ','พร้อมเก็บตั้งแต่ครั้งก่อน: ')+returned}
+        {returned>0 && <button aria-label={tr(lang,'Dismiss summary','ปิดสรุป')} onClick={()=>useSaves.setState({returned:0})}><Icon name="close"/></button>}
+      </aside>}
       <span className="sr-only" data-selection>{row?label(lang,row.name):tr(lang,'Village map','แผนที่หมู่บ้าน')}</span>
       <nav className="map-controls" aria-label={tr(lang,'Map controls','ควบคุมแผนที่')}>
         <button onClick={()=>map.current?.zoomBy(1.2)} aria-label={tr(lang,'Zoom in','ซูมเข้า')}>+</button>
@@ -145,6 +166,7 @@ export function App() {
           <button key={id} aria-pressed={panel===id} onClick={()=>selectPanel(id)}><Icon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
       </nav>
       {panel && title && <Sheet key={title} title={title} lang={lang} close={()=>setPanel(undefined)}>
+        {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
         {panel==='inventory' && <Inventory {...props}/>}
         {panel==='build' && <Build {...props} choose={beginBuild}/>}

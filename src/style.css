@@ -67,3 +67,19 @@ button.hud-chip{background:var(--forest)}
 .map-fault{inset:32% 15% auto;padding:1rem;border-radius:12px;background:#29483d;color:var(--cream);text-align:center}
 @media(max-width:660px){.brand{padding:0 6px}.brand svg{display:none}.hud-chip{padding:0 6px}.farm-dock button{min-width:47px}.sheet{width:min(285px,51vw)}}
 @media(orientation:portrait){.landscape{display:none}.rotate{display:grid;place-content:center;justify-items:center;gap:8px;color:var(--cream);text-align:center;height:100%;padding:2rem}.rotate svg{width:42px;height:42px;color:var(--gold)}}
+.settings{display:grid;gap:6px;font-size:13px}
+.settings>label{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
+.settings select{background:#fff8e8;border:1px solid var(--edge);border-radius:6px;padding:5px;min-height:44px}
+.settings input[type=range]{max-width:42%;accent-color:var(--leaf)}
+.settings input[type=checkbox]{width:20px;height:20px;accent-color:var(--leaf)}
+.settings .file-button{display:grid;position:relative;place-items:center;flex:1;padding:3px;background:var(--leaf);border-radius:9px;color:var(--cream);font-weight:600;font-size:12px;overflow:hidden}
+.file-button input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.file-button:focus-within{outline:3px solid #cf8f3e}
+.offline-status,.import-confirm{border-radius:9px;background:#e7d9b8;padding:6px}
+.offline-status[data-ready=true]{background:#dce6c7;color:#31472f}
+.save-banner{position:absolute;z-index:2;top:calc(var(--top) + 49px);right:var(--right);max-width:min(400px,65vw);padding:5px 9px;display:flex;gap:5px;align-items:center;background:var(--cream);border:1px solid var(--edge);border-radius:9px;font-size:12px}
+.save-banner button{background:transparent;color:var(--ink)}
+.notice[data-visible=true]{animation:feedback .22s ease-out}
+@keyframes feedback{from{transform:translateY(4px);opacity:.3}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.notice[data-visible=true]{animation:none}}
+[data-reduced=true] .notice[data-visible=true]{animation:none}
