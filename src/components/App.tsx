@@ -1,0 +1,166 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { buildingIndex, crops, cropIndex } from '../data/catalogue'
+import { type Action } from '../game/core/actions'
+import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
+import { capacity, clock, objectAt, obstruction, stockUsed, xpToNext } from '../game/core/state'
+import { type MapSprite, type FarmMap } from '../game/renderer/map'
+import { useFarm } from '../store/farm'
+import { FarmCanvas } from './FarmCanvas'
+import { Icon } from './icons'
+import { errors, label, tr, type Locale } from './labels'
+import { Build, Context, Inventory, Market, Missions, Orders, Sheet } from './Panels'
+
+type Panel = 'shop'|'inventory'|'build'|'orders'|'missions'|'context'
+type Placement = { definition:string; object?:string; at?:Cell }
+const panelInfo = {
+  shop:['Market','ตลาด'], inventory:['Warehouse','โกดัง'], build:['Build','ก่อสร้าง'],
+  orders:['Orders','ออเดอร์'], missions:['Missions','ภารกิจ'],
+}
+const decoration: MapSprite[] = [
+  { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree' },
+  { id:'scenic-flowers',x:23,y:28,sprite:'flower' },{ id:'scenic-trees',x:29,y:20,sprite:'tree' },
+]
+export function App() {
+  const game = useFarm(state=>state.game)
+  const error = useFarm(state=>state.error)
+  const notice = useFarm(state=>state.notice)
+  const send = useFarm(state=>state.command)
+  const [now,setNow]=useState(Date.now)
+  const [lang,setLang]=useState<Locale>('en')
+  const [panel,setPanel]=useState<Panel>()
+  const [selection,select]=useState<string>()
+  const [mode,setMode]=useState<'browse'|'plant'|'harvest'>('browse')
+  const [seed,setSeed]=useState('wheat')
+  const [placement,setPlacement]=useState<Placement>()
+  const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
+  const [feedback,showFeedback]=useState(false)
+  const map=useRef<FarmMap | undefined>(undefined)
+  const time=clock(game,now)
+  const selected=game.objects.find(row=>row.id===selection)
+  const view=useMemo(()=> {
+    const sprites: MapSprite[] = [...decoration.filter(tree=>!objectAt(game,tree))]
+    for(const object of game.objects){
+      const row=buildingIndex[object.definition]
+      sprites.push({...object,size:row.size,sprite:row.sprite,ready:object.jobs[0]?.end<=time})
+      if(object.plant){
+        const plant=object.plant
+        const stage=time>=plant.ready?2:time>=plant.planted+(plant.ready-plant.planted)*.33?1:0
+        sprites.push({id:object.id+'-crop',x:object.x,y:object.y,sprite:plant.crop+'-'+stage,ready:stage===2})
+      }
+      const herd=game.herd.filter(animal=>animal.shelter===object.id)
+      herd.forEach((animal,index)=>sprites.push({
+        id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
+        offset:{x:56-index*15,y:5+index*3},sprite:'chicken-'+(animal.ready && animal.ready>time?1+Math.floor(time/1000)%2:0),
+        ready:animal.ready!==undefined && animal.ready<=time,
+      }))
+    }
+    return sprites
+  },[game,time])
+  const placementError=placement?.at ? obstruction(game,placement.at,buildingIndex[placement.definition].size,placement.object) : undefined
+  useEffect(()=>{
+    const media=matchMedia('(orientation: portrait)')
+    const orient=()=>{setPortrait(media.matches);map.current?.cancelGesture()}
+    media.addEventListener('change',orient)
+    const tick=()=>{ if(!document.hidden){setNow(Date.now());useFarm.getState().refresh()} }
+    const interval=window.setInterval(tick,1000)
+    document.addEventListener('visibilitychange',tick)
+    return ()=>{
+      media.removeEventListener('change',orient)
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange',tick)
+    }
+  },[])
+  useEffect(()=>{document.documentElement.lang=lang},[lang])
+  useEffect(()=>{
+    if(!notice) return
+    showFeedback(true)
+    const timer=window.setTimeout(()=>showFeedback(false),2200)
+    return ()=>clearTimeout(timer)
+  },[notice])
+
+  function beginBuild(definition:string,object?:string) {
+    setPanel(undefined)
+    setMode('browse')
+    setPlacement({ definition, object })
+  }
+  function tap(cell:Cell){
+    if(!inMap(cell)) return
+    if(placement){setPlacement({...placement,at:cell});return}
+    const object=objectAt(game,cell)
+    select(object?.id)
+    setPanel(object?'context':undefined)
+  }
+  function sweep(cell:Cell){
+    const latest=useFarm.getState().game
+    const object=objectAt(latest,cell)
+    if(object?.definition!=='plot') return
+    if(mode==='plant' && !object.plant) send({type:'plant',plot:object.id,crop:seed})
+    if(mode==='harvest' && object.plant && object.plant.ready<=clock(latest,Date.now())) send({type:'harvest',plot:object.id})
+  }
+  function confirmPlacement(){
+    if(!placement?.at || placementError) return
+    const action:Action=placement.object?{type:'move',object:placement.object,at:placement.at}:{type:'place',definition:placement.definition,at:placement.at}
+    if(send(action)) setPlacement(undefined)
+  }
+  function selectPanel(next:Panel){
+    setPlacement(undefined)
+    setMode('browse')
+    setPanel(panel===next?undefined:next)
+  }
+  const row=selected && buildingIndex[selected.definition]
+  const preview=placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined
+  const props={game,lang,now,send}
+  const title=panel==='context' && row ? label(lang,row.name) : panel && panel!=='context' ? label(lang,panelInfo[panel]) : ''
+  const nextXP=xpToNext(game.level)
+  const zoneSelected = placement?.at && zoneOf(placement.at)
+  return <main className="game">
+    <div className="landscape" inert={portrait}>
+      <FarmCanvas frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+        options={{
+          mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
+          select:tap,sweep,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
+        }} controls={value=>{map.current=value}}/>
+      <header className="map-hud">
+        <div className="brand"><Icon name="farm"/><strong>Farm Village</strong></div>
+        <div className="hud-chip level"><span>{tr(lang,'Level','ระดับ')} {game.level}</span><progress aria-label="XP" value={game.xp} max={nextXP}/></div>
+        <div className="hud-chip"><Icon name="coin"/><strong>{game.coins.toLocaleString(lang)}</strong></div>
+        <button className="hud-chip" aria-label={tr(lang,'Open warehouse','เปิดโกดัง')} onClick={()=>selectPanel('inventory')}><Icon name="inventory"/>{stockUsed(game)}/{capacity(game)}</button>
+        <button className="hud-chip language" onClick={()=>setLang(lang==='en'?'th':'en')} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
+      </header>
+      <span className="sr-only" data-selection>{row?label(lang,row.name):tr(lang,'Village map','แผนที่หมู่บ้าน')}</span>
+      <nav className="map-controls" aria-label={tr(lang,'Map controls','ควบคุมแผนที่')}>
+        <button onClick={()=>map.current?.zoomBy(1.2)} aria-label={tr(lang,'Zoom in','ซูมเข้า')}>+</button>
+        <button onClick={()=>map.current?.zoomBy(1/1.2)} aria-label={tr(lang,'Zoom out','ซูมออก')}>−</button>
+        <button onClick={()=>map.current?.recenter()} aria-label={tr(lang,'Center','จัดกึ่งกลาง')}><Icon name="center"/></button>
+      </nav>
+      <nav className="farm-tools" aria-label={tr(lang,'Farm tools','เครื่องมือฟาร์ม')}>
+        <button aria-pressed={mode==='plant'} onClick={()=>{setPanel(undefined);setPlacement(undefined);setMode(mode==='plant'?'browse':'plant')}}><Icon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span></button>
+        <button aria-pressed={mode==='harvest'} onClick={()=>{setPanel(undefined);setPlacement(undefined);setMode(mode==='harvest'?'browse':'harvest')}}><Icon name="harvest"/><span>{tr(lang,'Harvest','เก็บเกี่ยว')}</span></button>
+        {mode==='plant' && <select aria-label={tr(lang,'Seed type','ชนิดเมล็ด')} value={seed} onChange={event=>setSeed(event.target.value)}>
+          {crops.filter(crop=>crop.level<=game.level).map(crop=><option key={crop.id} value={crop.id}>{label(lang,cropIndex[crop.id].name)}</option>)}
+        </select>}
+      </nav>
+      <nav className="farm-dock" aria-label={tr(lang,'Farm menu','เมนูฟาร์ม')}>
+        {(Object.keys(panelInfo) as Array<keyof typeof panelInfo>).map(id=>
+          <button key={id} aria-pressed={panel===id} onClick={()=>selectPanel(id)}><Icon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
+      </nav>
+      {panel && title && <Sheet key={title} title={title} lang={lang} close={()=>setPanel(undefined)}>
+        {panel==='shop' && <Market {...props}/>}
+        {panel==='inventory' && <Inventory {...props}/>}
+        {panel==='build' && <Build {...props} choose={beginBuild}/>}
+        {panel==='orders' && <Orders {...props}/>}
+        {panel==='missions' && <Missions {...props}/>}
+        {panel==='context' && selected && <Context {...props} object={selected} move={()=>beginBuild(selected.definition,selected.id)}/>}
+      </Sheet>}
+      {placement && <aside className="placement">
+        <strong>{label(lang,buildingIndex[placement.definition].name)}</strong>
+        <span>{placementError?label(lang,errors[placementError]):placement.at?tr(lang,'Ready to place','วางได้'):tr(lang,'Tap a tile','แตะช่องบนแผนที่')}</span>
+        <button disabled={!placement.at || !!placementError} onClick={confirmPlacement}>{tr(lang,'Confirm','ยืนยัน')}</button>
+        <button className="secondary" onClick={()=>setPlacement(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
+        {zoneSelected!==undefined && <span className="sr-only">{cellKey(placement.at!)}</span>}
+      </aside>}
+      <div className="notice" aria-live="polite" data-visible={feedback}>{feedback && (error?label(lang,errors[error]??errors.unknown):tr(lang,'Done','สำเร็จ'))}</div>
+    </div>
+    <section className="rotate"><Icon name="farm"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p></section>
+  </main>
+}

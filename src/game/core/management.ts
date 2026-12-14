@@ -1,0 +1,141 @@
+import { animalIndex, buildingIndex, cropIndex, crops, goodIndex } from '../../data/catalogue'
+import { adjacentZone, type Cell } from './grid'
+import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
+
+export type ManagementAction =
+  | { type:'buySeed'|'sell'; item:string; count:number }
+  | { type:'buyFeed'; count:number }
+  | { type:'place'; definition:string; at:Cell }
+  | { type:'move'; object:string; at:Cell }
+  | { type:'buyAnimal'; species:string; shelter:string }
+  | { type:'order'|'rejectOrder'; slot:number }
+  | { type:'upgradeWarehouse'|'recoverSeeds' }
+  | { type:'upgradeQueue'; machine:string }
+  | { type:'expand'; zone:number }
+
+function positive(n: number) { return Number.isSafeInteger(n) && n > 0 && n <= 1000 }
+
+export function canRecover(game: Game) {
+  if (game.objects.some(object => object.plant || object.jobs.length || object.ready !== undefined)) return false
+  if (game.herd.some(animal => animal.ready !== undefined)) return false
+  if (Object.keys(game.stock).some(id => goodIndex[id]?.level <= game.level && quantity(game,id) > 0)) return false
+  return game.objects.some(object=>object.definition==='plot')
+    && crops.filter(crop=>crop.level<=game.level).every(crop=>game.coins<crop.price*2)
+    && stockUsed(game)+4<=capacity(game)
+}
+
+export function management(game:Game, action:ManagementAction, now:number):string | undefined {
+  switch (action.type) {
+    case 'buySeed':
+    case 'buyFeed': {
+      if (!positive(action.count)) return 'bad-quantity'
+      const id = action.type === 'buySeed' ? action.item : 'chicken_feed'
+      const seed = cropIndex[id]
+      if (action.type === 'buySeed' && (!seed || seed.level > game.level)) return 'locked'
+      const price = action.type === 'buySeed' ? seed.price*2 : 10
+      if (price*action.count > game.coins) return 'no-coins'
+      if (stockUsed(game)+action.count > capacity(game)) return 'full'
+      spend(game,price*action.count)
+      adjustStock(game,{[id]:action.count},1)
+      return
+    }
+    case 'sell': {
+      const item = goodIndex[action.item]
+      if (!item || item.level > game.level) return 'locked'
+      if (!positive(action.count)) return 'bad-quantity'
+      if (quantity(game,item.id)<action.count) return 'no-stock'
+      adjustStock(game,{[item.id]:action.count},-1)
+      earn(game,item.price*action.count)
+      stat(game,'sold',action.count)
+      mission(game,'sell')
+      return
+    }
+    case 'place': {
+      const row = buildingIndex[action.definition]
+      if (!row || !row.cost) return 'unknown'
+      if (row.level > game.level) return 'locked'
+      const error = obstruction(game,action.at,row.size)
+      if (error) return error
+      if (game.coins < row.cost) return 'no-coins'
+      spend(game,row.cost)
+      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0 })
+      if (row.id==='bakery') mission(game,'bakery')
+      if (row.kind==='decoration') stat(game,'decorated')
+      return
+    }
+    case 'move': {
+      const object = game.objects.find(row=>row.id===action.object)
+      if (!object) return 'unknown'
+      const error = obstruction(game,action.at,buildingIndex[object.definition].size,object.id)
+      if (error) return error
+      Object.assign(object,action.at)
+      return
+    }
+    case 'buyAnimal': {
+      const animal = animalIndex[action.species]
+      const shelter = game.objects.find(row=>row.id===action.shelter)
+      if (!animal || !shelter || shelter.definition !== animal.shelter) return 'unknown'
+      if (animal.level>game.level) return 'locked'
+      if (game.herd.filter(row=>row.shelter===shelter.id).length>=4) return 'full'
+      if (game.coins < animal.cost) return 'no-coins'
+      spend(game,animal.cost)
+      game.herd.push({ id:'animal-'+game.nextId++,species:animal.id,shelter:shelter.id })
+      return
+    }
+    case 'order':
+    case 'rejectOrder': {
+      const slot = game.orders[action.slot]
+      if (!Number.isInteger(action.slot) || !slot?.order) return 'not-ready'
+      if (action.type==='order') {
+        const order = slot.order
+        if (!hasStock(game,order.lines)) return 'no-stock'
+        adjustStock(game,order.lines,-1)
+        earn(game,order.coins)
+        addXP(game,order.xp)
+        stat(game,'orders')
+        mission(game,'order')
+      }
+      game.orders[action.slot] = { refillAt:now+60000 }
+      return
+    }
+    case 'upgradeWarehouse': {
+      const tier = game.warehouseTier
+      const cost = warehouseCosts[tier]
+      if (cost===undefined) return 'max'
+      if (game.level<warehouseLevels[tier]) return 'locked'
+      if (game.coins<cost) return 'no-coins'
+      spend(game,cost)
+      game.warehouseTier++
+      mission(game,'warehouse')
+      return
+    }
+    case 'upgradeQueue': {
+      const machine = game.objects.find(row=>row.id===action.machine)
+      if (!machine || buildingIndex[machine.definition].kind!=='machine') return 'unknown'
+      const cost = queueCosts[machine.queueTier]
+      if (cost===undefined) return 'max'
+      if (queueLevels[machine.queueTier]>game.level) return 'locked'
+      if (game.coins<cost) return 'no-coins'
+      spend(game,cost)
+      machine.queueTier++
+      return
+    }
+    case 'expand': {
+      const tier = game.zones.length-1
+      if (tier>=expansionCosts.length) return 'max'
+      if (!Number.isInteger(action.zone) || action.zone<0 || action.zone>=25 || game.zones.includes(action.zone)
+        || !game.zones.some(zone=>adjacentZone(zone,action.zone))) return 'locked-land'
+      if (game.level<expansionLevels[tier]) return 'locked'
+      if (game.coins<expansionCosts[tier]) return 'no-coins'
+      spend(game,expansionCosts[tier])
+      game.zones.push(action.zone)
+      stat(game,'expanded')
+      mission(game,'expand')
+      return
+    }
+    case 'recoverSeeds':
+      if (!canRecover(game)) return 'recovery-unavailable'
+      adjustStock(game,{wheat:2,corn:2},1)
+      return
+  }
+}

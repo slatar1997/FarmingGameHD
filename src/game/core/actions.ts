@@ -1,13 +1,25 @@
+import { management, type ManagementAction } from './management'
+import { refreshOrders } from './orders'
 import { production, type ProductionAction } from './production'
 import { clock, type Game } from './state'
 
-export type Action = ProductionAction
+export type Action = ProductionAction | ManagementAction
 export type Result = { ok: true; game: Game } | { ok: false; game: Game; error: string }
+const productionTypes = new Set(['plant','harvest','feed','collectAnimal','enqueue','collectJob'])
 export function act(game: Game, action: Action, observed: number): Result {
   const now = clock(game,observed)
   const next = structuredClone(game)
-  const error = production(next,action,now)
+  const error = productionTypes.has(action.type) ? production(next,action as ProductionAction,now) : management(next,action as ManagementAction,now)
   if (error) return { ok:false, game, error }
   next.lastTime = now
+  refreshOrders(next,now)
   return { ok:true, game:next }
+}
+export function reconcile(game: Game, observed: number): Game {
+  const now = clock(game,observed)
+  if (!game.orders.some(slot=>!slot.order && slot.refillAt<=now)) return game
+  const next = structuredClone(game)
+  refreshOrders(next,now)
+  next.lastTime = now
+  return next
 }
