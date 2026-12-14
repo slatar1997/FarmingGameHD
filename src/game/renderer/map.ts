@@ -39,6 +39,7 @@ export class FarmMap {
   private resolution = 1.5
   private low = false
   private zones = ''
+  private previousFrame = ''
   private frame = 0
   private holdTimer = 0
   private disposed = false
@@ -204,6 +205,9 @@ export class FarmMap {
   }
 
   update(snapshot: MapFrame) {
+    const key = JSON.stringify(snapshot)
+    if (key === this.previousFrame) return
+    this.previousFrame = key
     const zones = snapshot.zones.join(',')
     if (zones !== this.zones) {
       this.zones = zones
