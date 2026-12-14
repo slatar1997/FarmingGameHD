@@ -1,0 +1,2 @@
+# Farm Village v0.3 — start here
+This replaces v0.2. Read AGENTS.md, GDD.md, TECH_STACK.md, WORKFLOW.md, PROJECT_STATUS.md and FARM_VILLAGE_SKILLS.md. Additional docs are task-specific. GDD initial tables remain authoritative; CONTENT_DATABASE and PROGRESSION extend them. Mobile landscape only; Three.js 2.5D sprite-only; Vercel static PWA. First build P0, then P1/P2. This is a design pack, not game source. External references and assets must be checked before use.

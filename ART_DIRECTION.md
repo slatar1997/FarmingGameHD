@@ -1,0 +1,2 @@
+# Art direction
+Cozy cartoon farm, consistent isometric angle and contact shadows baked into art, warm cream UI, bright readable crops, restrained saturation. Kenney primary style; supplement only after matching projection, light direction, outline and scale. Do not mix pixel art with smooth cartoon assets. No commercial game extraction, emoji placeholders in release or generic dashboard UI. Review actual farm screenshot at default zoom before processing whole pack.

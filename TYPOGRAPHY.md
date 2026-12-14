@@ -1,0 +1,2 @@
+# Typography and localization
+Mali Bold headings, Noto Sans Thai body, local WOFF2 Thai/Latin and license notices. Heading 20–28 CSS px, body 14–16, auxiliary 12–14 if readable, flexible line height for Thai marks. Use locale keys, stable item IDs, Thai/English toggle, format numbers and timers. Target 44×44 touch controls, WCAG AA text contrast, visible keyboard focus and accessible names. Test both languages; no clipping or hidden essential labels.

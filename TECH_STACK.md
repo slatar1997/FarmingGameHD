@@ -1,0 +1,19 @@
+# Technical design
+React + TypeScript + Vite + Three.js (WebGLRenderer, sprite-only) + Zustand + Tailwind + IndexedDB + vite-plugin-pwa + Vitest + Playwright. Static Vercel hosting, no backend. Use installed compatible versions and lockfile; do not blindly upgrade dependencies. React DOM for menus, one imperative Three.js renderer for the map; keep simulation pure TS independent from renderer. No React state updates per frame. JSON for items, crops, animals, recipes, buildings, levels, missions. Validate IDs, recipe inputs, unlock dependencies, asset paths at startup/build.
+
+## Architecture
+`src/game/core` types, clock, actions; `src/game/systems` crop, animal, production, inventory, economy, order, progression, building; `src/game/renderer` scene, camera, iso conversion, hit testing; `src/data` JSON; `src/store` Zustand actions/selectors; `src/storage` indexedDB migration/import/export; `src/components` DOM UI; `public/assets` local assets; `tests` unit/e2e. Inject clock and RNG for deterministic tests. All economic actions atomic, reject invalid inputs before applying. Save serialized durable state only, not Three.js instances.
+
+## Rendering
+Logical grid integer x/y. Iso screen x=(x-y)*tileW/2, y=(x+y)*tileH/2. Inverse after removing camera transform. Ground anchored at tile center; objects bottom aligned and depth sorted by footprint front edge with stable tie breaker. Separate terrain, objects, markers, preview layers. Camera pan/pinch centered at gesture, clamp zoom and bounds. Differentiate tap vs drag; no accidental harvest after pinch. Occupancy map authoritative. Reuse sprites/textures; avoid per-frame allocations; only update dirty state; optional measured culling and atlases; stop rendering hidden tabs. Resolution cap 1.5 default, 1 low, 2 high. Do not implement complex optimizations without profiling.
+
+## Persistence/PWA
+IndexedDB primary and backup with schemaVersion, validated import, migration and recovery UI. Serialize writes to avoid stale snapshots. Avoid save conflicts across tabs via single active writer or clear read-only warning. Service worker precaches all shipped runtime assets including PNG/WebP, JSON, audio, fonts; check manifest size limits. Show offline-ready only after cache completion; update prompt saves before reload. Export JSON works locally. Vercel HTTPS or localhost required for service worker.
+
+## Acceptance targets (not measured)
+30 FPS minimum target on actual midrange Android; 60 FPS desired. Initial transfer budget ~20 MB; no network required after offline-ready. Test the landscape viewport matrix in MOBILE_LANDSCAPE.md; portrait is rotation-gate only. Actual phone performance requires device testing; emulation not equivalent. Test 2500 grid cells, no duplicate actions, no lost output, stable save/restore. Run npm build before release.
+
+References: https://threejs.org/manual/pages/rendering-on-demand.html ; https://vite-pwa-org.netlify.app/guide/service-worker-precache
+
+## Three.js implementation contract
+Use a fixed front-facing OrthographicCamera viewing the XY plane, with pre-rendered isometric art. Project logical grid into screen-space XY (invert screen Y for world Y). Do not tilt the camera again. Use Sprite or flat PlaneGeometry + MeshBasicMaterial, no lights or shadows. Anchor objects at the front footprint edge; explicitly sort transparent object layer using stable renderOrder and disable depthWrite for painter-sorted materials; verify occlusion at multiple zooms. Ground first, objects second, UI markers last. Raycast or invert pointer coordinates against the map plane; occupancy is pure logical grid. Do not use R3F, GLB, physics, postprocessing, or 3D model tools. Reuse textures, render on invalidation and while gestures/animations run, stop when hidden; dispose resources and listeners on unmount. Gracefully explain WebGL failure. Add batching only if measured.

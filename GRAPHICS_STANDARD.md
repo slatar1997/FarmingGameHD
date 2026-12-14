@@ -1,0 +1,2 @@
+# Graphics standard
+Logical diamond 128×64 reference, crops 128×128, animals 128–256, buildings 256–512, icons 64–128, atlas 1024/2048 when useful. Adapt to source resolution; no blind upscale. Transparent PNG/WebP, stable ground anchor and footprint metadata, 3–5 crop stages, 2–6 animal frames when available. Test depth occlusion, alpha halos, atlas padding and filtering. No lighting, 3D models or shadows rendered in real time. See S05/S06/S08/S09.

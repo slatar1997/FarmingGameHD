@@ -1,0 +1,2 @@
+# Asset pipeline
+Download from ASSETS.md, inspect license before importing; record source URL, author, license, file path, checksum, original dimensions, anchor, footprint and atlas frame. Keep raw archives out of public build. Use Sharp OR Pillow for trim, normalize and atlas preparation. Preserve transparency and pivot offsets. Verify each asset reference and screenshot representative group. Missing art: temporary labeled geometry; report missing list and obtain approved substitute before polished release. Do not execute arbitrary downloaded scripts.
