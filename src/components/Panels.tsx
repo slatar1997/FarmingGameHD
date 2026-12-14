@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import assets from '../../public/assets/assets-manifest.json'
-import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, maxLevel, orchardIndex, petIndex, pets, recipes } from '../data/catalogue'
+import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, maxLevel, missions, orchardIndex, petIndex, pets, recipes } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
 import { adjacentZone } from '../game/core/grid'
 import { canRecover } from '../game/core/management'
-import { capacity, clock, expansionCosts, expansionLevels, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseLevels, warehouseTiers, type FarmObject, type Game, type Mission } from '../game/core/state'
+import { capacity, clock, expansionCosts, expansionLevels, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseLevels, warehouseTiers, type FarmObject, type Game } from '../game/core/state'
 import { Icon } from './icons'
 import { countdown, label, tr, type Locale } from './labels'
 
@@ -97,12 +97,6 @@ export function Orders({game,lang,send,now}:Props) {
     </article>
   )}</div>
 }
-const missionNames: Array<[Mission,string,string]> = [
-  ['plant','Plant a seed','ปลูกเมล็ด'],['harvest','Harvest your first crop','เก็บพืชครั้งแรก'],['feed','Feed a chicken','ให้อาหารไก่'],
-  ['egg','Collect an egg','เก็บไข่'],['sell','Sell something','ขายสินค้า'],['order','Make a delivery','ส่งออเดอร์'],
-  ['bakery','Build a bakery','สร้างร้านขนมปัง'],['bread','Bake bread','อบขนมปัง'],['expand','Expand the farm','ขยายฟาร์ม'],
-  ['warehouse','Upgrade the warehouse','อัปเกรดโกดัง'],
-]
 export function Missions({game,lang,send}:Props) {
   const [tab,setTab]=useState('missions')
   const daily=game.daily
@@ -111,9 +105,9 @@ export function Missions({game,lang,send}:Props) {
     <nav className="panel-tabs" aria-label={tr(lang,'Mission categories','หมวดภารกิจ')}>
       {tabs.map(([id,en,th])=><button key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{tr(lang,en,th)}</button>)}
     </nav>
-    {tab==='missions' && <ol className="mission-list">{missionNames.map(([id,en,th])=>
-      <li key={id} className={game.missions.includes(id)?'done':undefined}><Icon name="missions"/><span>{tr(lang,en,th)}</span>
-        <small>{game.missions.includes(id)?tr(lang,'Complete','เสร็จแล้ว'):'20 '+tr(lang,'coins','เหรียญ')+' · 10 XP'}</small></li>
+    {tab==='missions' && <ol className="mission-list">{missions.map(({id,name,coins,xp})=>
+      <li key={id} className={game.missions.some(done=>done===id)?'done':undefined}><Icon name="missions"/><span>{label(lang,name)}</span>
+        <small>{game.missions.some(done=>done===id)?tr(lang,'Complete','เสร็จแล้ว'):coins+' '+tr(lang,'coins','เหรียญ')+' · '+xp+' XP'}</small></li>
     )}</ol>}
     {tab==='daily' && daily?.tasks.map(id=>{
       const goal=dailyIndex[id]
@@ -143,7 +137,7 @@ export function Missions({game,lang,send}:Props) {
 export function Context({game,lang,now,object,send,move}:Props & {object:FarmObject;move:()=>void}) {
   const row=buildingIndex[object.definition]
   const time=clock(game,now)
-  if(row.kind==='warehouse') return <Inventory game={game} lang={lang} send={send} now={now}/>
+  if(row.kind==='warehouse') return <><Inventory game={game} lang={lang} send={send} now={now}/><button className="secondary wide" onClick={move}>{tr(lang,'Move this object','ย้ายสิ่งนี้')}</button></>
   return <>
     {row.kind==='plot' && (object.plant ?
       <Row name={label(lang,cropIndex[object.plant.crop].name)} sprite={object.plant.crop+'-2'}

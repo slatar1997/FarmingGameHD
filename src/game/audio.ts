@@ -1,6 +1,9 @@
 import type { Action } from './core/actions'
 let audio:AudioContext|undefined
 let last=0
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && audio?.state==='running') void audio.suspend().catch(()=>{})
+})
 const cues: Partial<Record<Action['type'],number[]>>={
   harvest:[523,659,784],plant:[392,523],order:[523,659,784,1046],feed:[349,440],
   collectAnimal:[587,784],collectJob:[440,587,784],sell:[659,880],place:[330,440],expand:[392,523,659],

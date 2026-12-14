@@ -3371,7 +3371,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+    "sha256": "d64f1fe4b8e663d5a0816e0c1f84db0c7757b4579c1c0ca18ee5e8192e82ca6d"
   },
   "orange": {
     "path": "/assets/orange.png",
@@ -3385,7 +3385,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+    "sha256": "0e9a02c23dc2e1fb4ee5a30d5b9c05cf7835f1aa23c6a8ba3c275a5d40b78621"
   },
   "pear": {
     "path": "/assets/pear.png",
@@ -3399,7 +3399,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "ff0829211630a2aad64b1623ae81427a4f322d6f05ba384bcd1724a2762e9356"
+    "sha256": "72517aa7da05c9cf674bf6b699d2c50c8ce68deeca48d66f559d5ffa7ecef6e5"
   },
   "peach": {
     "path": "/assets/peach.png",
@@ -3413,7 +3413,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+    "sha256": "5041112cddf92f4d2ce15306f304359d0715b615d36db50da161f2c0de7ce12f"
   },
   "cherry": {
     "path": "/assets/cherry.png",
@@ -3427,7 +3427,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+    "sha256": "c440d5f5dd63f8a5a3ddf6a7e9865086a0e7071c1ad8c64ef122d26af5668125"
   },
   "mango": {
     "path": "/assets/mango.png",
@@ -3441,7 +3441,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "6577aff242b22a946dd5acf76a2d0ec7fb57cf04c219011be1c47b98af215df5"
+    "sha256": "fc68259bf0a4dc622bfac015b0e80122db3eabbbf2f3ab1576931ea361d148b9"
   },
   "coconut": {
     "path": "/assets/coconut.png",
@@ -3455,7 +3455,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "3e5cd382f82e8e93e43039da1b8ee84e91d28fb69afb350ad4cca1fb9851a019"
+    "sha256": "557a08c1fa6f383861e9f740fa00a98bbb8249cd7d88c2e8fada5d6123502f23"
   },
   "lemon": {
     "path": "/assets/lemon.png",
@@ -3469,7 +3469,7 @@
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+    "sha256": "f78bc5ef44423b7b5b529e5f3ab23facb2d75e98e9718d45d479b02be6b5d3e2"
   },
   "duck_egg": {
     "path": "/assets/duck_egg.png",

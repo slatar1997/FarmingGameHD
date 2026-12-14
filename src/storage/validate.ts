@@ -1,4 +1,4 @@
-import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
+import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
 import { capacity, stockUsed, warehouseTiers, xpToNext, type Game } from '../game/core/state'
 import { reward } from '../game/core/orders'
@@ -33,7 +33,7 @@ export function checkSave(value:unknown):CheckedSave {
   }
   if(!Array.isArray(value.zones) || !value.zones.length || value.zones.length>25 || value.zones[0]!==centerZone || !unique(value.zones)
     || !value.zones.every((zone:unknown,i)=>int(zone,0,24)&&(i===0|| (value.zones as number[]).slice(0,i).some(other=>adjacentZone(zone,other))))) return invalid
-  if(!Array.isArray(value.missions)||!unique(value.missions)||!value.missions.every(mission=>['plant','harvest','feed','egg','sell','order','bakery','bread','expand','warehouse'].includes(mission))
+  if(!Array.isArray(value.missions)||!unique(value.missions)||!value.missions.every(mission=>id(mission)&&Object.hasOwn(missionIndex,mission))
     || !Array.isArray(value.achievements)||!unique(value.achievements)||!value.achievements.every(key=>id(key)&&Object.hasOwn(achievementIndex,key))) return invalid
   if(!Array.isArray(value.objects)||value.objects.length<1||value.objects.length>2500||!Array.isArray(value.herd)||value.herd.length>10000
     ||!Array.isArray(value.orders)||value.orders.length!==6) return invalid

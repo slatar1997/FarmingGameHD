@@ -1,4 +1,6 @@
 import raw from './catalogue.json'
+import progression from './progression.json'
+import sprites from '../../public/assets/assets-manifest.json'
 
 export type Orchard = { id: string; building: string; seconds: number; level: number }
 export type Pet = { id: string; name: Name; level: number; cost: number; food: string }
@@ -22,6 +24,8 @@ export const customers: Customer[] = raw.customers
 export const achievements = raw.achievements as Goal[]
 export const dailyTasks = raw.dailyTasks as Goal[]
 export const maxLevel = raw.maxLevel
+export const levels = progression.levels
+export const missions = progression.missions
 export function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
   return Object.assign(Object.create(null), Object.fromEntries(rows.map(row => [row.id, row])))
 }
@@ -35,6 +39,7 @@ export const petIndex = byId(pets)
 export const customerIndex = byId(customers)
 export const achievementIndex = byId(achievements)
 export const dailyIndex = byId(dailyTasks)
+export const missionIndex = byId(missions)
 
 export function validateCatalogue() {
   for (const rows of [crops, animals, buildings, goods, recipes, orchards, pets]) {
@@ -76,6 +81,12 @@ export function validateCatalogue() {
     || buildings.filter(row=>row.kind==='machine').length !== 15 || buildings.filter(row=>row.kind==='decoration').length !== 60
     || recipes.length !== 80 || recipes.filter(row=>row.building==='feed').length !== 8
     || customers.length !== 20 || achievements.length !== 50 || maxLevel !== 50) throw Error('Incomplete P2 catalogue')
+  if(levels.length!==maxLevel || levels.some((row,index)=>row.level!==index+1 || row.nextXP!==50*row.level+15*row.level*(row.level-1) || row.reward!==20*row.level)) throw Error('Invalid level progression')
+  if(missions.length!==10 || Object.keys(missionIndex).length!==10 || missions.some(row=>row.coins!==20||row.xp!==10)) throw Error('Invalid mission reward data')
+  for (const entry of [...buildings,...goods]) if(!Object.hasOwn(sprites,entry.sprite)) throw Error('Unmapped art: ' + entry.id)
+  for (const creature of [...animals,...pets]) for (let stage=0;stage<3;stage++) {
+    if(!Object.hasOwn(sprites,creature.id+'-'+stage)) throw Error('Unmapped animated frame: ' + creature.id)
+  }
   const visited = new Set<string>()
   function visit(id: string, path: Set<string>) {
     if (path.has(id)) throw Error('Recipe dependency cycle: ' + id)

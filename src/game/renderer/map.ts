@@ -1,9 +1,14 @@
 import * as THREE from 'three'
-import manifest from '../../../public/assets/assets-manifest.json'
+import atlas from '../../../public/assets/scene-atlas.json'
+import { QuadBatch } from './quadBatch'
 import { cellKey, mapSize, project, unproject, zoneOf, type Cell } from '../core/grid'
 
-type SpriteAsset = { path: string; width: number; height: number; anchor: number[] }
-const assets: Record<string, SpriteAsset> = manifest
+type AtlasFrame = { x:number; y:number; w:number; h:number; anchor:number[] }
+const assets:Record<string,AtlasFrame>=atlas.frames
+type Tint=readonly [number,number,number,number]
+const golden:Tint=[1,.84,.42,.74]
+const available:Tint=[.64,1,.68,.68]
+const invalid:Tint=[1,.35,.33,.68]
 export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animated?: boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean } }
 type TouchMode = 'browse' | 'sweep' | 'place' | 'blocked'
@@ -23,15 +28,15 @@ export class FarmMap {
   private renderer = new THREE.WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' })
   private scene = new THREE.Scene()
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 100)
-  private loader = new THREE.TextureLoader()
-  private materials = new Map<string, THREE.MeshBasicMaterial>()
-  private textures = new Map<string, THREE.Texture>()
-  private unit = new THREE.PlaneGeometry(1, 1)
-  private terrain = new THREE.Group()
-  private objects = new THREE.Group()
-  private markers = new THREE.Group()
-  private plane = new Map<string, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>()
+  private texture:THREE.Texture
+  private material:THREE.MeshBasicMaterial
+  private terrain:QuadBatch
+  private floor:QuadBatch
+  private objects:QuadBatch
+  private markers:QuadBatch
+  private landscape:MapFrame={zones:[],objects:[]}
   private observer: ResizeObserver
+  private measured = false
   private width = 1
   private height = 1
   private center = project({ x: 24.5, y: 24.5 })
@@ -42,7 +47,6 @@ export class FarmMap {
   private previousFrame = ''
   private frame = 0
   private animationTimer = 0
-  private animated: MapSprite[] = []
   private reduceMotion = false
   private holdTimer = 0
   private disposed = false
@@ -58,7 +62,17 @@ export class FarmMap {
     this.canvas.setAttribute('aria-label', 'Interactive farm map')
     this.host.appendChild(this.canvas)
     this.scene.background = new THREE.Color('#a7af87')
-    this.scene.add(this.terrain, this.objects, this.markers)
+    this.texture=new THREE.TextureLoader().load('/assets/scene-atlas.png',this.invalidate,undefined,
+      ()=>this.options.status('The farm sprite sheet could not be loaded.'))
+    this.texture.colorSpace=THREE.SRGBColorSpace
+    this.texture.minFilter=THREE.LinearFilter
+    this.texture.generateMipmaps=false
+    this.material=new THREE.MeshBasicMaterial({map:this.texture,transparent:true,depthWrite:false,depthTest:false,vertexColors:true})
+    this.terrain=new QuadBatch(this.material,0,2500,false)
+    this.floor=new QuadBatch(this.material,1,2800)
+    this.objects=new QuadBatch(this.material,2,13000)
+    this.markers=new QuadBatch(this.material,3,13002)
+    this.scene.add(this.terrain.mesh,this.floor.mesh,this.objects.mesh,this.markers.mesh)
     this.camera.position.z = 10
     this.camera.updateProjectionMatrix()
     this.observer = new ResizeObserver(this.resize)
@@ -81,6 +95,10 @@ export class FarmMap {
     this.height = this.host.clientHeight || 1
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.resolution))
     this.renderer.setSize(this.width, this.height, false)
+    if (!this.measured && this.width > 1 && this.height > 1) {
+      this.measured = true
+      this.recenter()
+    }
     this.invalidate()
   }
 
@@ -148,116 +166,73 @@ export class FarmMap {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  private getMaterial(name: string) {
-    let material = this.materials.get(name)
-    if (material) return material
-    const sprite = assets[name]
-    if (!sprite) throw Error('Unmapped sprite: ' + name)
-    const texture = this.loader.load(sprite.path, () => this.invalidate(), undefined, () => this.options.status('A farm sprite could not be loaded.'))
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.minFilter = THREE.LinearFilter
-    texture.generateMipmaps = false
-    material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false })
-    this.textures.set(name, texture)
-    this.materials.set(name, material)
-    return material
+  private atlasQuad(batch:QuadBatch,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint) {
+    batch.quad(left,top,left+asset.w*scale,top-asset.h*scale,
+      (asset.x+.5)/atlas.size,1-(asset.y+.5)/atlas.size,
+      (asset.x+asset.w-.5)/atlas.size,1-(asset.y+asset.h-.5)/atlas.size,tint)
   }
 
-  private buildTerrain(zones: number[]) {
-    for (const object of [...this.terrain.children]) {
-      this.terrain.remove(object)
-      ;(object as THREE.Mesh).geometry.dispose()
+  private buildTerrain(zones:number[]) {
+    this.terrain.clear()
+    const unlocked=new Set(zones)
+    for(let y=0;y<mapSize;y++) for(let x=0;x<mapSize;x++){
+      const name=unlocked.has(zoneOf({x,y}))?'grass-'+((x*3+y*7+x*y)%4):'grass-4'
+      const at=project({x,y})
+      this.atlasQuad(this.terrain,assets[name],at.x-48,-at.y+24,1)
     }
-    const groups = new Map<string, { positions: number[]; uvs: number[] }>()
-    const unlocked = new Set(zones)
-    for (let y = 0; y < mapSize; y++) for (let x = 0; x < mapSize; x++) {
-      const name = unlocked.has(zoneOf({ x, y })) ? 'grass-' + ((x * 3 + y * 7 + x * y) % 4) : 'grass-4'
-      const { x: sx, y: sy } = project({ x, y })
-      let batch = groups.get(name)
-      if (!batch) {
-        batch = { positions: [], uvs: [] }
-        groups.set(name, batch)
-      }
-      const left = sx - 48, top = -sy + 24, right = sx + 48, bottom = -sy - 24
-      batch.positions.push(left,top,0, left,bottom,0, right,top,0, right,top,0, left,bottom,0, right,bottom,0)
-      batch.uvs.push(0,1, 0,0, 1,1, 1,1, 0,0, 1,0)
-    }
-    for (const [name, batch] of groups) {
-      const geometry = new THREE.BufferGeometry()
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(batch.positions, 3))
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uvs, 2))
-      const mesh = new THREE.Mesh(geometry, this.getMaterial(name))
-      mesh.renderOrder = 0
-      this.terrain.add(mesh)
-    }
+    this.terrain.finish()
   }
 
-  private put(id: string, sprite: MapSprite, layer: THREE.Group, order: number, tint?: string) {
-    const asset = assets[sprite.sprite]
-    if (!asset) return
-    const material = this.getMaterial(sprite.sprite)
-    let mesh = this.plane.get(id)
-    if (!mesh) {
-      mesh = new THREE.Mesh(this.unit, tint ? material.clone() : material)
-      this.plane.set(id, mesh)
-      layer.add(mesh)
-    } else if (!tint) mesh.material = material
-    if (tint) {
-      mesh.material.color.set(tint)
-      mesh.material.opacity = .66
-    }
-    const size = sprite.size ?? 1
-    const scale = size >= 3 && asset.width >= 192 ? 1.25 : 1
-    const at = project({ x: sprite.x + size - 1, y: sprite.y + size - 1 })
-    mesh.position.set(at.x + (asset.width / 2 - asset.anchor[0])*scale + (sprite.offset?.x ?? 0), -at.y - (asset.height / 2 - asset.anchor[1])*scale - (sprite.offset?.y ?? 0), 0)
-    mesh.scale.set(asset.width*scale, asset.height*scale, 1)
-    mesh.renderOrder = order
+  private drawSprite(batch:QuadBatch,sprite:MapSprite,name=sprite.sprite,tint?:Tint) {
+    const asset=assets[name]
+    if(!asset) return false
+    const size=sprite.size??1
+    const scale=size>=3&&asset.w>=192?1.25:1
+    const at=project({x:sprite.x+size-1,y:sprite.y+size-1})
+    const left=at.x-asset.anchor[0]*scale+(sprite.offset?.x??0)
+    const top=-at.y+asset.anchor[1]*scale-(sprite.offset?.y??0)
+    const halfW=this.width/(2*this.zoom),halfH=this.height/(2*this.zoom)
+    if(left>this.center.x+halfW||left+asset.w*scale<this.center.x-halfW||
+       top<-this.center.y-halfH||top-asset.h*scale>-this.center.y+halfH) return false
+    this.atlasQuad(batch,asset,left,top,scale,tint)
+    return true
   }
 
-  update(snapshot: MapFrame) {
-    const key = JSON.stringify(snapshot)
-    if (key === this.previousFrame) return
-    this.previousFrame = key
-    this.animated=snapshot.objects.filter(sprite=>sprite.animated)
-    const zones = snapshot.zones.join(',')
-    if (zones !== this.zones) {
-      this.zones = zones
+  update(snapshot:MapFrame) {
+    const key=JSON.stringify(snapshot)
+    if(key===this.previousFrame) return
+    this.previousFrame=key
+    const zones=snapshot.zones.join(',')
+    if(zones!==this.zones){
+      this.zones=zones
       this.buildTerrain(snapshot.zones)
     }
-    const next = new Set<string>()
-    const ordered = [...snapshot.objects].sort((a, b) =>
-      (a.x+a.y+2*(a.size??1)) - (b.x+b.y+2*(b.size??1)) || a.id.localeCompare(b.id))
-    ordered.forEach((sprite, index) => {
-      const floor = sprite.sprite === 'soil'
-      this.put(sprite.id, sprite, this.objects, floor ? 1 : index + 10)
-      next.add(sprite.id)
-      if (sprite.ready) {
-        const id = 'ready:' + sprite.id
-        this.put(id, { ...sprite, sprite: 'ready', offset: { x: 15, y: -37 } }, this.markers, 100000, '#ffe18c')
-        next.add(id)
-      }
-    })
-    if (snapshot.selected) {
-      this.put('selection', { ...snapshot.selected, sprite: 'grass-5' }, this.markers, 2, '#ffdf86')
-      next.add('selection')
-    }
-    if (snapshot.preview) {
-      const preview = snapshot.preview
-      const previous = this.plane.get('preview')
-      if (previous && previous.userData.sprite !== preview.sprite) this.remove('preview', previous)
-      this.put('preview', preview, this.markers, 100001, preview.valid ? '#75e990' : '#ff7373')
-      const mesh = this.plane.get('preview')
-      if (mesh) mesh.userData.sprite = preview.sprite
-      next.add('preview')
-    }
-    for (const [id, mesh] of this.plane) if (!next.has(id)) this.remove(id, mesh)
+    const objects=[...snapshot.objects].sort((a,b)=>
+      (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||a.id.localeCompare(b.id))
+    this.landscape={...snapshot,objects}
     this.invalidate()
   }
 
-  private remove(id: string, mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>) {
-    mesh.removeFromParent()
-    if (id === 'preview' || id === 'selection' || id.startsWith('ready:')) mesh.material.dispose()
-    this.plane.delete(id)
+  private drawObjects(time:number) {
+    const {objects,selected,preview}=this.landscape
+    this.floor.clear()
+    this.objects.clear()
+    this.markers.clear()
+    let active=false
+    const stage=this.reduceMotion?0:Math.floor(time/170)%3
+    for(const sprite of objects){
+      const name=sprite.animated&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite
+      const visible=this.drawSprite(sprite.sprite==='soil'?this.floor:this.objects,sprite,name)
+      if(!visible) continue
+      if(sprite.ready) this.drawSprite(this.markers,{...sprite,offset:{x:15,y:-37}},'ready')
+      active ||= !!sprite.animated&&!this.reduceMotion
+    }
+    if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
+    if(preview) this.drawSprite(this.markers,preview,preview.sprite,preview.valid?available:invalid)
+    this.floor.finish()
+    this.objects.finish()
+    this.markers.finish()
+    return active
   }
 
   private invalidate = () => {
@@ -277,17 +252,7 @@ export class FarmMap {
     this.camera.position.set(this.center.x, -this.center.y, 10)
     this.camera.updateProjectionMatrix()
     clearTimeout(this.animationTimer)
-    let active=false
-    for(const sprite of this.animated){
-      const mesh=this.plane.get(sprite.id)
-      if(!mesh) continue
-      const visible=Math.abs(mesh.position.x-this.center.x)*this.zoom<this.width/2+64
-        && Math.abs(-mesh.position.y-this.center.y)*this.zoom<this.height/2+64
-      if(!visible) continue
-      const stage=this.reduceMotion?0:Math.floor(time/170)%3
-      mesh.material=this.getMaterial(sprite.sprite.replace(/-0$/,'-'+stage))
-      active ||= !this.reduceMotion
-    }
+    const active=this.drawObjects(time)
     this.renderer.render(this.scene, this.camera)
     if(active) this.animationTimer=window.setTimeout(this.invalidate,170)
   }
@@ -387,11 +352,12 @@ export class FarmMap {
     this.cancelGesture()
     this.observer.disconnect()
     document.removeEventListener('visibilitychange', this.visibility)
-    for (const [id, mesh] of this.plane) this.remove(id, mesh)
-    for (const mesh of this.terrain.children) (mesh as THREE.Mesh).geometry.dispose()
-    for (const material of this.materials.values()) material.dispose()
-    for (const texture of this.textures.values()) texture.dispose()
-    this.unit.dispose()
+    this.terrain.dispose()
+    this.floor.dispose()
+    this.objects.dispose()
+    this.markers.dispose()
+    this.material.dispose()
+    this.texture.dispose()
     this.renderer.dispose()
     this.canvas.remove()
   }

@@ -1,4 +1,4 @@
-# Farm Village implementation status
+# Farm Village v0.3 implementation status
 
 ## P0 checkpoints
 
@@ -12,6 +12,19 @@
 | 6. Regression | Complete | 12/12 unit tests, 6/6 production-preview Chromium tests, 12 viewports in both locales, portrait and pinch gating, and offline queue restoration. Inspected English and Thai screenshots. Precache 57 files, 1,119 KiB. |
 | P1. Initial catalogue | Complete | 10 crops, 4 productive species, 6 machines, 25 recipes, 20 decorations and 20 levels. Eight expansion steps and a replayable tutorial. Targeted tests 6/6, browser checks 3/3 and build passed. |
 | P2. Full catalogue | Complete | 25 crops, 8 orchards, 8 productive species, 4 pet types, 15 machines, 80 recipes including 8 feed recipes, 60 decorations, 20 customers, 50 achievements and 50 levels. Includes daily quests, statistics and all 24 land purchases. P2 targeted tests 9/9, browser checks 2/2 and production build passed. |
-| Final verification | In progress | Run full post-P2 regression, save recovery/update checks, visual review and dense-scene measurements. |
+| Final verification | Complete in Cloud Chromium | 20/20 Vitest and 14/14 Playwright checks. Production build passed. Android/iOS hardware and production approval are pending. |
 
-Kenney's candidate source returned proxy HTTP 403. The initial sprites were authored for this project and are recorded in the local asset manifest. Touch pinch and device profiling remain final regression checks. Device profiling and production deployment have not run.
+## Final evidence
+
+- `npm ci` succeeded from the lockfile. `npm test` passed 20 tests over eight files. `npm run build` compiled TypeScript and built the production bundle. The service worker precached 337 entries totaling 2,898.53 KiB.
+- `npm run test:e2e` passed 14 tests in Debian Chromium 156. The checks covered planting, harvest, chicken feeding, eggs, deliveries, bakery construction and relocation, orchard harvest, pets, touch pinch, portrait gating, reload, invalid imports, tab contention, interrupted writes, backup recovery and a service worker update that retained the save.
+- Captured 168 key-panel screenshots across 12 landscape viewports in Thai and English, plus market, dense farm and orchard examples. Inspected representative screens including the 568×320 Thai production and order panels.
+- The 844×390 dense fixture uses 2,500 tiles and 345 placed objects. In headless Chromium, the initial peak was 1,408 WebGL draw calls per sampler interval. The final texture-atlas build measured a peak of 40 with the same fixture. Final sampled callback intervals were p50 16.7 ms and p95 16.73 ms. The 2048×2048 RGBA atlas is approximately 16 MiB before driver overhead.
+- Verified all 25 canonical recipe records against the GDD. Specified and checked the 51 new non-feed recipes at a minimum 20% ingredient margin. Verified representative production routes at levels 1, 10, 20, 35 and 50. The original tomato pie price is 90 coins against 113 coins of ingredients. Its single-item delivery reward is 122 coins. The GDD price is preserved.
+- The Kenney candidate URL returned proxy HTTP 403. The shipped set uses 308 original CC0 sprites and bundled Mali and Noto Sans Thai with their OFL notices. The scene atlas contains 213 frames. The P2 coffee recipe uses milk and sugar as sweet milk coffee, following the catalogue’s cocoa substitution rule.
+
+## Pending verification and release
+
+- Native Android and iOS Safari or installed-PWA checks, actual phone GPU frame times, memory pressure, battery and thermal behavior require physical devices. The Chromium profile above used headless rendering.
+- The production build is serving on port 3000 inside Codex Cloud. The app page and worker returned HTTP 200. This environment exposes SSH and has no authenticated HTTP preview configured.
+- Production deployment requires approval. No production deployment was performed.

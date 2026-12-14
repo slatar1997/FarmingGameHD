@@ -1,4 +1,4 @@
-import { buildingIndex, maxLevel, type Counter } from '../../data/catalogue'
+import { buildingIndex, levels, maxLevel, missionIndex, type Counter } from '../../data/catalogue'
 import { centerZone, footprint, inMap, zoneOf, type Cell } from './grid'
 import { starterBuildings } from './starter'
 
@@ -59,7 +59,7 @@ export function createGame(now: number, rng = 375193): Game {
 export const quantity = (game: Game, id: string) => game.stock[id] ?? 0
 export const stockUsed = (game: Game) => Object.values(game.stock).reduce((total, n) => total+n, 0)
 export const capacity = (game: Game) => warehouseTiers[game.warehouseTier]
-export const xpToNext = (level: number) => 50*level + 15*level*(level-1)
+export const xpToNext = (level: number) => levels[level-1].nextXP
 export const clock = (game: Game, now: number) => Math.max(game.lastTime, now)
 export const hasStock = (game: Game, request: Stock) => Object.entries(request).every(([id, n]) => quantity(game, id) >= n)
 export function adjustStock(game: Game, request: Stock, sign: 1 | -1) {
@@ -84,15 +84,16 @@ export function addXP(game: Game, amount: number) {
   game.xp += amount
   while (game.level < maxLevel && game.xp >= xpToNext(game.level)) {
     game.xp -= xpToNext(game.level++)
-    earn(game,20*game.level)
+    earn(game,levels[game.level-1].reward)
   }
   if (game.level === maxLevel) game.xp = 0
 }
 export function mission(game: Game, id: Mission) {
   if (game.missions.includes(id)) return
   game.missions.push(id)
-  earn(game, 20)
-  addXP(game, 10)
+  const reward=missionIndex[id]
+  earn(game,reward.coins)
+  addXP(game,reward.xp)
 }
 export function obstruction(game: Game, at: Cell, size: number, moving?: string) {
   const area = footprint(at, size)

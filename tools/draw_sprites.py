@@ -277,6 +277,12 @@ for name in creatures:
         o((hx+3,hy-3,hx+5,hy-1),"#433c32")
         save(f"{name}-{frame}",image,[37,54])
 
+fruits = {
+    "apple": ("#d96b52","#ef9e77"), "orange": ("#edaa56","#f8c578"),
+    "pear": ("#9bb264","#c3d28a"), "peach": ("#e69f84","#f7c4a0"),
+    "cherry": ("#bb5d63","#e8898a"), "mango": ("#dfaa54","#efd486"),
+    "coconut": ("#9f795c","#d6b398"), "lemon": ("#e6c65f","#f4e18f"),
+}
 for row in catalogue["goods"]:
     name=row["sprite"]
     if name in manifest:
@@ -284,7 +290,23 @@ for row in catalogue["goods"]:
     image,p,o,line=sprite(80,80)
     o((14,62,66,73),(55,70,47,50))
     color=stable_color(name)
-    if any(word in name for word in ("jam","juice","syrup","milk","tea","coffee","cream","yogurt","oil","preserve","sauce","honey")):
+    if name in fruits:
+        skin,light=fruits[name]
+        if name=="cherry":
+            o((21,43,44,65),skin);o((39,46,62,69),skin)
+            line([(32,46),(42,29),(52,49)],"#6f804e",2)
+            o((25,47,31,52),light);o((43,50,49,55),light)
+        elif name=="pear":
+            o((24,37,56,68),skin);o((31,28,49,52),skin)
+            line([(40,30),(43,22)],"#8d6747",2)
+            o((31,43,42,58),light)
+        else:
+            o((19,32,61,69),skin)
+            o((23,36,55,61),light)
+            o((29,39,53,63),skin)
+            line([(41,34),(44,26)],"#86674a",2)
+            p([(42,31),(51,23),(56,24),(51,31)],"#77975d")
+    elif any(word in name for word in ("jam","juice","syrup","milk","tea","coffee","cream","yogurt","oil","preserve","sauce","honey")):
         p([(25,33),(34,22),(50,22),(57,33),(57,64),(24,64)],color)
         o((24,56,57,68),color)
         p([(28,20),(54,20),(54,28),(28,28)],"#ad815d")
@@ -313,3 +335,40 @@ line([(9,15),(14,20),(23,11)],"#496950",3)
 save("ready",image,[17,18])
 
 (ASSETS / "assets-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+
+# Pack scene sprites into one sheet. Product thumbnails stay available separately.
+scene_ids = {row["sprite"] for row in catalogue["buildings"]}
+scene_ids.update(f"{crop['id']}-{frame}" for crop in catalogue["crops"] for frame in range(3))
+scene_ids.update(f"{creature}-{frame}" for creature in creatures for frame in range(3))
+scene_ids.update(["tree","pine","flower","ready",*(f"grass-{i}" for i in range(6))])
+atlas_size = 2048
+pad = 2
+atlas = Image.new("RGBA",(atlas_size,atlas_size))
+frames = {}
+x = y = shelf = 0
+for name in sorted(scene_ids,key=lambda name:(-manifest[name]["height"],name)):
+    entry = manifest[name]
+    with Image.open(ASSETS / f"{name}.png") as source:
+        image = source.convert("RGBA")
+    w,h = image.size
+    if x+w+pad*2>atlas_size:
+        x=0
+        y+=shelf
+        shelf=0
+    if y+h+pad*2>atlas_size:
+        raise ValueError("Scene sprites exceed the atlas size")
+    ax,ay=x+pad,y+pad
+    atlas.paste(image,(ax,ay))
+    edges=[
+        ((0,0,w,1),(ax,y),(w,pad)),
+        ((0,h-1,w,h),(ax,ay+h),(w,pad)),
+        ((0,0,1,h),(x,ay),(pad,h)),
+        ((w-1,0,w,h),(ax+w,ay),(pad,h)),
+    ]
+    for bounds,position,size in edges:
+        atlas.paste(image.crop(bounds).resize(size,Image.Resampling.NEAREST),position)
+    frames[name]={"x":ax,"y":ay,"w":w,"h":h,"anchor":entry["anchor"]}
+    x+=w+pad*2
+    shelf=max(shelf,h+pad*2)
+atlas.save(ASSETS / "scene-atlas.png",optimize=True)
+(ASSETS / "scene-atlas.json").write_text(json.dumps({"size":atlas_size,"frames":frames},separators=(",",":"))+"\n")
