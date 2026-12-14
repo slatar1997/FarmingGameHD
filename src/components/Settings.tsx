@@ -18,6 +18,7 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
     <label>{tr(lang,'Mute game sounds','ปิดเสียงเกม')}<input type="checkbox" checked={value.muted} onChange={event=>change({...value,muted:event.target.checked})}/></label>
     <label>{tr(lang,'Sound volume','ระดับเสียง')}<input type="range" min="0" max="1" step=".05" value={value.volume} onChange={event=>change({...value,volume:Number(event.target.value)})}/></label>
     <label>{tr(lang,'Reduce motion','ลดการเคลื่อนไหว')}<input type="checkbox" checked={value.reduced} onChange={event=>change({...value,reduced:event.target.checked})}/></label>
+    <button className="secondary" onClick={()=>change({...value,tutorialStep:0})}>{tr(lang,'Replay tutorial','เล่นบทสอนใหม่')}</button>
     <p className="offline-status" data-ready={offline.ready}>{offline.ready?tr(lang,'Ready to play offline','พร้อมเล่นออฟไลน์'):offline.error?tr(lang,'Offline cache unavailable','แคชออฟไลน์ใช้ไม่ได้'):tr(lang,'Preparing offline play…','กำลังเตรียมโหมดออฟไลน์…')}</p>
     {offline.update && <button onClick={async()=>{if(!await applyUpdate()) setMessage(tr(lang,'Save failed. Update postponed.','บันทึกไม่สำเร็จ จึงเลื่อนการอัปเดต'))}}>{tr(lang,'Save and update','บันทึกและอัปเดต')}</button>}
     <div className="actions">

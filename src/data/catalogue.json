@@ -1,29 +1,1132 @@
 {
-  "phase": "P0",
+  "phase": "P1",
   "maxLevel": 20,
   "crops": [
-    {"id":"wheat","name":["Wheat","ข้าวสาลี"],"seconds":30,"price":3,"level":1,"color":"#e5b655"},
-    {"id":"corn","name":["Corn","ข้าวโพด"],"seconds":60,"price":5,"level":1,"color":"#ffd65b"},
-    {"id":"carrot","name":["Carrot","แครอท"],"seconds":120,"price":8,"level":2,"color":"#f08b49"}
+    {
+      "id": "wheat",
+      "name": [
+        "Wheat",
+        "ข้าวสาลี"
+      ],
+      "seconds": 30,
+      "price": 3,
+      "level": 1,
+      "color": "#e5b655"
+    },
+    {
+      "id": "corn",
+      "name": [
+        "Corn",
+        "ข้าวโพด"
+      ],
+      "seconds": 60,
+      "price": 5,
+      "level": 1,
+      "color": "#ffd65b"
+    },
+    {
+      "id": "carrot",
+      "name": [
+        "Carrot",
+        "แครอท"
+      ],
+      "seconds": 120,
+      "price": 8,
+      "level": 2,
+      "color": "#f08b49"
+    },
+    {
+      "id": "soybean",
+      "name": [
+        "Soybean",
+        "ถั่วเหลือง"
+      ],
+      "seconds": 180,
+      "price": 10,
+      "level": 3,
+      "color": "#98bd6a"
+    },
+    {
+      "id": "potato",
+      "name": [
+        "Potato",
+        "มันฝรั่ง"
+      ],
+      "seconds": 300,
+      "price": 15,
+      "level": 4,
+      "color": "#ca9a65"
+    },
+    {
+      "id": "tomato",
+      "name": [
+        "Tomato",
+        "มะเขือเทศ"
+      ],
+      "seconds": 480,
+      "price": 22,
+      "level": 5,
+      "color": "#e26954"
+    },
+    {
+      "id": "sugarcane",
+      "name": [
+        "Sugarcane",
+        "อ้อย"
+      ],
+      "seconds": 600,
+      "price": 28,
+      "level": 6,
+      "color": "#bfbd78"
+    },
+    {
+      "id": "strawberry",
+      "name": [
+        "Strawberry",
+        "สตรอว์เบอร์รี"
+      ],
+      "seconds": 900,
+      "price": 40,
+      "level": 8,
+      "color": "#e77773"
+    },
+    {
+      "id": "pumpkin",
+      "name": [
+        "Pumpkin",
+        "ฟักทอง"
+      ],
+      "seconds": 1200,
+      "price": 55,
+      "level": 10,
+      "color": "#ed9a47"
+    },
+    {
+      "id": "watermelon",
+      "name": [
+        "Watermelon",
+        "แตงโม"
+      ],
+      "seconds": 1800,
+      "price": 80,
+      "level": 12,
+      "color": "#87a96a"
+    }
   ],
   "animals": [
-    {"id":"chicken","name":["Chicken","ไก่"],"seconds":120,"cost":100,"level":1,"feed":"chicken_feed","product":"egg","shelter":"coop"}
+    {
+      "id": "chicken",
+      "name": [
+        "Chicken",
+        "ไก่"
+      ],
+      "seconds": 120,
+      "cost": 100,
+      "level": 1,
+      "feed": "chicken_feed",
+      "product": "egg",
+      "shelter": "coop"
+    },
+    {
+      "id": "cow",
+      "name": [
+        "Cow",
+        "วัว"
+      ],
+      "seconds": 300,
+      "cost": 300,
+      "level": 3,
+      "feed": "cow_feed",
+      "product": "milk",
+      "shelter": "cow_pen"
+    },
+    {
+      "id": "sheep",
+      "name": [
+        "Sheep",
+        "แกะ"
+      ],
+      "seconds": 900,
+      "cost": 800,
+      "level": 7,
+      "feed": "sheep_feed",
+      "product": "wool",
+      "shelter": "sheep_pen"
+    },
+    {
+      "id": "bee",
+      "name": [
+        "Bee",
+        "ผึ้ง"
+      ],
+      "seconds": 1200,
+      "cost": 1200,
+      "level": 10,
+      "feed": "bee_feed",
+      "product": "honey",
+      "shelter": "hive"
+    }
   ],
   "buildings": [
-    {"id":"farmhouse","name":["Farmhouse","บ้านไร่"],"kind":"house","size":2,"cost":0,"level":1,"sprite":"house"},
-    {"id":"warehouse","name":["Warehouse","โกดัง"],"kind":"warehouse","size":2,"cost":0,"level":1,"sprite":"warehouse"},
-    {"id":"coop","name":["Chicken coop","เล้าไก่"],"kind":"shelter","size":2,"cost":150,"level":1,"sprite":"coop"},
-    {"id":"feed","name":["Feed mill","โรงอาหารสัตว์"],"kind":"machine","size":2,"cost":150,"level":1,"sprite":"mill"},
-    {"id":"bakery","name":["Bakery","ร้านขนมปัง"],"kind":"machine","size":2,"cost":250,"level":2,"sprite":"bakery"},
-    {"id":"plot","name":["Garden plot","แปลงเพาะปลูก"],"kind":"plot","size":1,"cost":20,"level":1,"sprite":"soil"}
+    {
+      "id": "farmhouse",
+      "name": [
+        "Farmhouse",
+        "บ้านไร่"
+      ],
+      "kind": "house",
+      "size": 2,
+      "cost": 0,
+      "level": 1,
+      "sprite": "house"
+    },
+    {
+      "id": "warehouse",
+      "name": [
+        "Warehouse",
+        "โกดัง"
+      ],
+      "kind": "warehouse",
+      "size": 2,
+      "cost": 0,
+      "level": 1,
+      "sprite": "warehouse"
+    },
+    {
+      "id": "coop",
+      "name": [
+        "Chicken coop",
+        "เล้าไก่"
+      ],
+      "kind": "shelter",
+      "size": 2,
+      "cost": 150,
+      "level": 1,
+      "sprite": "coop"
+    },
+    {
+      "id": "feed",
+      "name": [
+        "Feed mill",
+        "โรงอาหารสัตว์"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 150,
+      "level": 1,
+      "sprite": "mill"
+    },
+    {
+      "id": "bakery",
+      "name": [
+        "Bakery",
+        "ร้านขนมปัง"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 250,
+      "level": 2,
+      "sprite": "bakery"
+    },
+    {
+      "id": "plot",
+      "name": [
+        "Garden plot",
+        "แปลงเพาะปลูก"
+      ],
+      "kind": "plot",
+      "size": 1,
+      "cost": 20,
+      "level": 1,
+      "sprite": "soil"
+    },
+    {
+      "id": "cow_pen",
+      "name": [
+        "Cow pen",
+        "คอกวัว"
+      ],
+      "kind": "shelter",
+      "size": 3,
+      "cost": 400,
+      "level": 3,
+      "sprite": "cow_pen"
+    },
+    {
+      "id": "sheep_pen",
+      "name": [
+        "Sheep pen",
+        "คอกแกะ"
+      ],
+      "kind": "shelter",
+      "size": 3,
+      "cost": 900,
+      "level": 7,
+      "sprite": "sheep_pen"
+    },
+    {
+      "id": "hive",
+      "name": [
+        "Hive",
+        "รังผึ้ง"
+      ],
+      "kind": "shelter",
+      "size": 2,
+      "cost": 1200,
+      "level": 10,
+      "sprite": "hive"
+    },
+    {
+      "id": "dairy",
+      "name": [
+        "Dairy",
+        "โรงนม"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 500,
+      "level": 3,
+      "sprite": "dairy"
+    },
+    {
+      "id": "sugar",
+      "name": [
+        "Sugar mill",
+        "โรงน้ำตาล"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 1200,
+      "level": 6,
+      "sprite": "sugar"
+    },
+    {
+      "id": "loom",
+      "name": [
+        "Loom",
+        "โรงทอผ้า"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 1800,
+      "level": 7,
+      "sprite": "loom"
+    },
+    {
+      "id": "jam",
+      "name": [
+        "Jam maker",
+        "โรงทำแยม"
+      ],
+      "kind": "machine",
+      "size": 2,
+      "cost": 2800,
+      "level": 9,
+      "sprite": "jam"
+    },
+    {
+      "id": "decor_flower",
+      "name": [
+        "Flower",
+        "ดอกไม้"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 20,
+      "level": 1,
+      "sprite": "flower"
+    },
+    {
+      "id": "decor_shrub",
+      "name": [
+        "Shrub",
+        "พุ่มไม้"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 25,
+      "level": 1,
+      "sprite": "shrub"
+    },
+    {
+      "id": "decor_oak",
+      "name": [
+        "Oak",
+        "ต้นโอ๊ก"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 45,
+      "level": 1,
+      "sprite": "tree"
+    },
+    {
+      "id": "decor_pine",
+      "name": [
+        "Pine",
+        "ต้นสน"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 45,
+      "level": 1,
+      "sprite": "pine"
+    },
+    {
+      "id": "decor_fence",
+      "name": [
+        "Fence",
+        "รั้ว"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 20,
+      "level": 1,
+      "sprite": "fence"
+    },
+    {
+      "id": "decor_gate",
+      "name": [
+        "Gate",
+        "ประตูรั้ว"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 30,
+      "level": 1,
+      "sprite": "gate"
+    },
+    {
+      "id": "decor_path",
+      "name": [
+        "Path",
+        "ทางเดิน"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 15,
+      "level": 1,
+      "sprite": "path"
+    },
+    {
+      "id": "decor_bench",
+      "name": [
+        "Bench",
+        "ม้านั่ง"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 55,
+      "level": 1,
+      "sprite": "bench"
+    },
+    {
+      "id": "decor_lamp",
+      "name": [
+        "Lamp",
+        "เสาไฟ"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 60,
+      "level": 1,
+      "sprite": "lamp"
+    },
+    {
+      "id": "decor_well",
+      "name": [
+        "Well",
+        "บ่อน้ำ"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 80,
+      "level": 1,
+      "sprite": "well"
+    },
+    {
+      "id": "decor_barrel",
+      "name": [
+        "Barrel",
+        "ถังไม้"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 28,
+      "level": 1,
+      "sprite": "barrel"
+    },
+    {
+      "id": "decor_crate",
+      "name": [
+        "Crate",
+        "ลังไม้"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 24,
+      "level": 1,
+      "sprite": "crate"
+    },
+    {
+      "id": "decor_hay_bale",
+      "name": [
+        "Hay bale",
+        "กองฟาง"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 25,
+      "level": 1,
+      "sprite": "hay_bale"
+    },
+    {
+      "id": "decor_pond_tile",
+      "name": [
+        "Pond tile",
+        "แผ่นบ่อน้ำ"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 55,
+      "level": 1,
+      "sprite": "pond_tile"
+    },
+    {
+      "id": "decor_scarecrow",
+      "name": [
+        "Scarecrow",
+        "หุ่นไล่กา"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 50,
+      "level": 1,
+      "sprite": "scarecrow"
+    },
+    {
+      "id": "decor_stone",
+      "name": [
+        "Stone",
+        "ก้อนหิน"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 22,
+      "level": 1,
+      "sprite": "stone"
+    },
+    {
+      "id": "decor_sign",
+      "name": [
+        "Sign",
+        "ป้าย"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 30,
+      "level": 1,
+      "sprite": "sign"
+    },
+    {
+      "id": "decor_cart",
+      "name": [
+        "Cart",
+        "รถเข็น"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 85,
+      "level": 1,
+      "sprite": "cart"
+    },
+    {
+      "id": "decor_watering_can",
+      "name": [
+        "Watering can",
+        "บัวรดน้ำ"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 30,
+      "level": 1,
+      "sprite": "watering_can"
+    },
+    {
+      "id": "decor_windmill_ornament",
+      "name": [
+        "Windmill ornament",
+        "กังหันประดับ"
+      ],
+      "kind": "decoration",
+      "size": 1,
+      "cost": 95,
+      "level": 1,
+      "sprite": "windmill_ornament"
+    }
   ],
   "goods": [
-    {"id":"egg","name":["Egg","ไข่"],"price":12,"level":1,"sprite":"egg"},
-    {"id":"chicken_feed","name":["Chicken feed","อาหารไก่"],"price":5,"level":1,"sprite":"sack"},
-    {"id":"bread","name":["Bread","ขนมปัง"],"price":10,"level":2,"sprite":"bread"}
+    {
+      "id": "egg",
+      "name": [
+        "Egg",
+        "ไข่"
+      ],
+      "price": 12,
+      "level": 1,
+      "sprite": "egg"
+    },
+    {
+      "id": "chicken_feed",
+      "name": [
+        "Chicken feed",
+        "อาหารไก่"
+      ],
+      "price": 5,
+      "level": 1,
+      "sprite": "sack"
+    },
+    {
+      "id": "bread",
+      "name": [
+        "Bread",
+        "ขนมปัง"
+      ],
+      "price": 10,
+      "level": 2,
+      "sprite": "bread"
+    },
+    {
+      "id": "milk",
+      "name": [
+        "Milk",
+        "นม"
+      ],
+      "price": 24,
+      "level": 3,
+      "sprite": "milk"
+    },
+    {
+      "id": "wool",
+      "name": [
+        "Wool",
+        "ขนแกะ"
+      ],
+      "price": 50,
+      "level": 7,
+      "sprite": "wool"
+    },
+    {
+      "id": "honey",
+      "name": [
+        "Honey",
+        "น้ำผึ้ง"
+      ],
+      "price": 70,
+      "level": 10,
+      "sprite": "honey"
+    },
+    {
+      "id": "cow_feed",
+      "name": [
+        "Cow feed",
+        "อาหารวัว"
+      ],
+      "price": 8,
+      "level": 3,
+      "sprite": "cow_feed"
+    },
+    {
+      "id": "sheep_feed",
+      "name": [
+        "Sheep feed",
+        "อาหารแกะ"
+      ],
+      "price": 13,
+      "level": 7,
+      "sprite": "sheep_feed"
+    },
+    {
+      "id": "bee_feed",
+      "name": [
+        "Bee feed",
+        "อาหารผึ้ง"
+      ],
+      "price": 40,
+      "level": 10,
+      "sprite": "bee_feed"
+    },
+    {
+      "id": "cornbread",
+      "name": [
+        "Cornbread",
+        "ขนมปังข้าวโพด"
+      ],
+      "price": 16,
+      "level": 2,
+      "sprite": "cornbread"
+    },
+    {
+      "id": "cookie",
+      "name": [
+        "Cookie",
+        "คุกกี้"
+      ],
+      "price": 26,
+      "level": 2,
+      "sprite": "cookie"
+    },
+    {
+      "id": "carrot_cake",
+      "name": [
+        "Carrot cake",
+        "เค้กแครอท"
+      ],
+      "price": 40,
+      "level": 3,
+      "sprite": "carrot_cake"
+    },
+    {
+      "id": "potato_pie",
+      "name": [
+        "Potato pie",
+        "พายมันฝรั่ง"
+      ],
+      "price": 43,
+      "level": 4,
+      "sprite": "potato_pie"
+    },
+    {
+      "id": "tomato_pie",
+      "name": [
+        "Tomato pie",
+        "พายมะเขือเทศ"
+      ],
+      "price": 90,
+      "level": 5,
+      "sprite": "tomato_pie"
+    },
+    {
+      "id": "cake",
+      "name": [
+        "Cake",
+        "เค้ก"
+      ],
+      "price": 72,
+      "level": 6,
+      "sprite": "cake"
+    },
+    {
+      "id": "strawberry_pie",
+      "name": [
+        "Strawberry pie",
+        "พายสตรอว์เบอร์รี"
+      ],
+      "price": 130,
+      "level": 8,
+      "sprite": "strawberry_pie"
+    },
+    {
+      "id": "pumpkin_pie",
+      "name": [
+        "Pumpkin pie",
+        "พายฟักทอง"
+      ],
+      "price": 160,
+      "level": 10,
+      "sprite": "pumpkin_pie"
+    },
+    {
+      "id": "cream",
+      "name": [
+        "Cream",
+        "ครีม"
+      ],
+      "price": 32,
+      "level": 3,
+      "sprite": "cream"
+    },
+    {
+      "id": "butter",
+      "name": [
+        "Butter",
+        "เนย"
+      ],
+      "price": 60,
+      "level": 3,
+      "sprite": "butter"
+    },
+    {
+      "id": "cheese",
+      "name": [
+        "Cheese",
+        "ชีส"
+      ],
+      "price": 66,
+      "level": 3,
+      "sprite": "cheese"
+    },
+    {
+      "id": "yogurt",
+      "name": [
+        "Yogurt",
+        "โยเกิร์ต"
+      ],
+      "price": 35,
+      "level": 4,
+      "sprite": "yogurt"
+    },
+    {
+      "id": "fruit_yogurt",
+      "name": [
+        "Fruit yogurt",
+        "โยเกิร์ตผลไม้"
+      ],
+      "price": 95,
+      "level": 8,
+      "sprite": "fruit_yogurt"
+    },
+    {
+      "id": "sugar",
+      "name": [
+        "Sugar",
+        "น้ำตาล"
+      ],
+      "price": 36,
+      "level": 6,
+      "sprite": "sugar"
+    },
+    {
+      "id": "syrup",
+      "name": [
+        "Syrup",
+        "น้ำเชื่อม"
+      ],
+      "price": 70,
+      "level": 6,
+      "sprite": "syrup"
+    },
+    {
+      "id": "yarn",
+      "name": [
+        "Yarn",
+        "เส้นด้าย"
+      ],
+      "price": 65,
+      "level": 7,
+      "sprite": "yarn"
+    },
+    {
+      "id": "cloth",
+      "name": [
+        "Cloth",
+        "ผ้า"
+      ],
+      "price": 160,
+      "level": 7,
+      "sprite": "cloth"
+    },
+    {
+      "id": "strawberry_jam",
+      "name": [
+        "Strawberry jam",
+        "แยมสตรอว์เบอร์รี"
+      ],
+      "price": 145,
+      "level": 9,
+      "sprite": "strawberry_jam"
+    },
+    {
+      "id": "tomato_jam",
+      "name": [
+        "Tomato jam",
+        "แยมมะเขือเทศ"
+      ],
+      "price": 100,
+      "level": 9,
+      "sprite": "tomato_jam"
+    },
+    {
+      "id": "watermelon_jam",
+      "name": [
+        "Watermelon jam",
+        "แยมแตงโม"
+      ],
+      "price": 240,
+      "level": 12,
+      "sprite": "watermelon_jam"
+    }
   ],
   "recipes": [
-    {"id":"chicken_feed","building":"feed","amount":3,"inputs":{"wheat":1,"corn":1},"seconds":30,"level":1},
-    {"id":"bread","building":"bakery","amount":1,"inputs":{"wheat":2},"seconds":45,"level":2}
+    {
+      "id": "chicken_feed",
+      "building": "feed",
+      "amount": 3,
+      "inputs": {
+        "wheat": 1,
+        "corn": 1
+      },
+      "seconds": 30,
+      "level": 1
+    },
+    {
+      "id": "bread",
+      "building": "bakery",
+      "amount": 1,
+      "inputs": {
+        "wheat": 2
+      },
+      "seconds": 45,
+      "level": 2
+    },
+    {
+      "id": "cow_feed",
+      "building": "feed",
+      "amount": 2,
+      "seconds": 60,
+      "level": 3,
+      "inputs": {
+        "corn": 1,
+        "soybean": 1
+      }
+    },
+    {
+      "id": "sheep_feed",
+      "building": "feed",
+      "amount": 2,
+      "seconds": 90,
+      "level": 7,
+      "inputs": {
+        "wheat": 1,
+        "soybean": 2
+      }
+    },
+    {
+      "id": "bee_feed",
+      "building": "feed",
+      "amount": 2,
+      "seconds": 120,
+      "level": 10,
+      "inputs": {
+        "sugar": 1,
+        "strawberry": 1
+      }
+    },
+    {
+      "id": "cornbread",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 90,
+      "level": 2,
+      "inputs": {
+        "corn": 2
+      }
+    },
+    {
+      "id": "cookie",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 120,
+      "level": 2,
+      "inputs": {
+        "wheat": 2,
+        "egg": 1
+      }
+    },
+    {
+      "id": "carrot_cake",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 180,
+      "level": 3,
+      "inputs": {
+        "carrot": 2,
+        "wheat": 1,
+        "egg": 1
+      }
+    },
+    {
+      "id": "potato_pie",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 240,
+      "level": 4,
+      "inputs": {
+        "potato": 2,
+        "wheat": 1
+      }
+    },
+    {
+      "id": "tomato_pie",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 300,
+      "level": 5,
+      "inputs": {
+        "tomato": 2,
+        "wheat": 1,
+        "cheese": 1
+      }
+    },
+    {
+      "id": "cake",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 360,
+      "level": 6,
+      "inputs": {
+        "wheat": 2,
+        "egg": 2,
+        "sugar": 1
+      }
+    },
+    {
+      "id": "strawberry_pie",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 480,
+      "level": 8,
+      "inputs": {
+        "strawberry": 2,
+        "wheat": 2,
+        "sugar": 1
+      }
+    },
+    {
+      "id": "pumpkin_pie",
+      "building": "bakery",
+      "amount": 1,
+      "seconds": 600,
+      "level": 10,
+      "inputs": {
+        "pumpkin": 2,
+        "wheat": 2,
+        "egg": 1
+      }
+    },
+    {
+      "id": "cream",
+      "building": "dairy",
+      "amount": 1,
+      "seconds": 120,
+      "level": 3,
+      "inputs": {
+        "milk": 1
+      }
+    },
+    {
+      "id": "butter",
+      "building": "dairy",
+      "amount": 1,
+      "seconds": 180,
+      "level": 3,
+      "inputs": {
+        "milk": 2
+      }
+    },
+    {
+      "id": "cheese",
+      "building": "dairy",
+      "amount": 1,
+      "seconds": 240,
+      "level": 3,
+      "inputs": {
+        "milk": 2
+      }
+    },
+    {
+      "id": "yogurt",
+      "building": "dairy",
+      "amount": 1,
+      "seconds": 180,
+      "level": 4,
+      "inputs": {
+        "milk": 1
+      }
+    },
+    {
+      "id": "fruit_yogurt",
+      "building": "dairy",
+      "amount": 1,
+      "seconds": 300,
+      "level": 8,
+      "inputs": {
+        "yogurt": 1,
+        "strawberry": 1
+      }
+    },
+    {
+      "id": "sugar",
+      "building": "sugar",
+      "amount": 1,
+      "seconds": 120,
+      "level": 6,
+      "inputs": {
+        "sugarcane": 1
+      }
+    },
+    {
+      "id": "syrup",
+      "building": "sugar",
+      "amount": 1,
+      "seconds": 180,
+      "level": 6,
+      "inputs": {
+        "sugarcane": 2
+      }
+    },
+    {
+      "id": "yarn",
+      "building": "loom",
+      "amount": 1,
+      "seconds": 240,
+      "level": 7,
+      "inputs": {
+        "wool": 1
+      }
+    },
+    {
+      "id": "cloth",
+      "building": "loom",
+      "amount": 1,
+      "seconds": 360,
+      "level": 7,
+      "inputs": {
+        "yarn": 2
+      }
+    },
+    {
+      "id": "strawberry_jam",
+      "building": "jam",
+      "amount": 1,
+      "seconds": 300,
+      "level": 9,
+      "inputs": {
+        "strawberry": 2,
+        "sugar": 1
+      }
+    },
+    {
+      "id": "tomato_jam",
+      "building": "jam",
+      "amount": 1,
+      "seconds": 240,
+      "level": 9,
+      "inputs": {
+        "tomato": 2,
+        "sugar": 1
+      }
+    },
+    {
+      "id": "watermelon_jam",
+      "building": "jam",
+      "amount": 1,
+      "seconds": 480,
+      "level": 12,
+      "inputs": {
+        "watermelon": 2,
+        "sugar": 1
+      }
+    }
   ]
 }

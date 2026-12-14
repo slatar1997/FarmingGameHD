@@ -1,9 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import assets from '../../public/assets/assets-manifest.json'
 import { animals, animalIndex, buildings, buildingIndex, crops, cropIndex, goodIndex, goods, recipes } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
+import { adjacentZone } from '../game/core/grid'
 import { canRecover } from '../game/core/management'
-import { capacity, clock, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseTiers, type FarmObject, type Game, type Mission } from '../game/core/state'
+import { capacity, clock, expansionCosts, expansionLevels, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseTiers, type FarmObject, type Game, type Mission } from '../game/core/state'
 import { Icon } from './icons'
 import { countdown, label, tr, type Locale } from './labels'
 
@@ -56,11 +57,30 @@ export function Inventory({game,lang,send,market=false}:Props & {market?:boolean
     </button>}
   </>
 }
-export function Build({game,lang,choose}:Props & {choose:(id:string)=>void}) {
-  return <>{buildings.filter(row=>row.cost>0).map(row=><Row key={row.id} sprite={row.sprite} name={label(lang,row.name)}
-    detail={row.size+'×'+row.size+' · '+row.cost+' '+tr(lang,'coins','เหรียญ')+(row.level>game.level?' · '+tr(lang,'Level ','ระดับ ')+row.level:'')}>
-    <button disabled={row.level>game.level || row.cost>game.coins} onClick={()=>choose(row.id)}>{tr(lang,'Place','วาง')}</button>
-  </Row>)}</>
+export function Build({game,lang,choose,land}:Props & {choose:(id:string)=>void;land:()=>void}) {
+  const [kind,setKind]=useState('production')
+  const tabs=[['production','Farm','ฟาร์ม'],['decoration','Decor','ของประดับ'],['land','Land','ที่ดิน']]
+  return <>
+    <nav className="panel-tabs" aria-label={tr(lang,'Build categories','หมวดสิ่งก่อสร้าง')}>
+      {tabs.map(([id,en,th])=><button key={id} aria-pressed={kind===id} onClick={()=>id==='land'?land():setKind(id)}>{tr(lang,en,th)}</button>)}
+    </nav>
+    {buildings.filter(row=>row.cost>0 && (row.kind==='decoration')===(kind==='decoration')).map(row=><Row key={row.id} sprite={row.sprite} name={label(lang,row.name)}
+      detail={row.size+'×'+row.size+' · '+row.cost+' '+tr(lang,'coins','เหรียญ')+(row.level>game.level?' · '+tr(lang,'Level ','ระดับ ')+row.level:'')}>
+      <button disabled={row.level>game.level || row.cost>game.coins} onClick={()=>choose(row.id)}>{tr(lang,'Place','วาง')}</button>
+    </Row>)}
+  </>
+}
+export function Land({game,lang,send,highlight}:Props & {highlight?:number}) {
+  const tier=game.zones.length-1
+  const choices=Array.from({length:25},(_,zone)=>zone).filter(zone=>!game.zones.includes(zone)&&game.zones.some(other=>adjacentZone(zone,other)))
+  const price=expansionCosts[tier]
+  return price===undefined ? <p className="empty">{tr(lang,'All available land is unlocked.','ปลดล็อกที่ดินครบแล้ว')}</p> : <>
+    <p className="empty">{tr(lang,'Expand into a neighboring zone.','ขยายไปยังพื้นที่ติดกัน')}</p>
+    {choices.sort((a,b)=>Number(b===highlight)-Number(a===highlight)).map(zone=><Row key={zone} name={tr(lang,'Zone','โซน')+' '+(zone+1)}
+      detail={price+' '+tr(lang,'coins','เหรียญ')+' · '+tr(lang,'Level ','ระดับ ')+expansionLevels[tier]}>
+      <button disabled={game.coins<price || game.level<expansionLevels[tier]} onClick={()=>send({type:'expand',zone})}>{tr(lang,'Expand','ขยาย')}</button>
+    </Row>)}
+  </>
 }
 export function Orders({game,lang,send,now}:Props) {
   return <div className="order-grid">{game.orders.map((slot,index)=>
@@ -82,7 +102,7 @@ const missionNames: Array<[Mission,string,string]> = [
   ['warehouse','Upgrade the warehouse','อัปเกรดโกดัง'],
 ]
 export function Missions({game,lang}:Props) {
-  return <ol className="mission-list">{missionNames.filter(([id])=>id!=='expand').map(([id,en,th])=>
+  return <ol className="mission-list">{missionNames.map(([id,en,th])=>
     <li key={id} className={game.missions.includes(id)?'done':undefined}><Icon name="missions"/><span>{tr(lang,en,th)}</span>
       <small>{game.missions.includes(id)?tr(lang,'Complete','เสร็จแล้ว'):'20 '+tr(lang,'coins','เหรียญ')+' · 10 XP'}</small></li>
   )}</ol>
@@ -111,7 +131,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
       {recipes.filter(recipe=>recipe.building===row.id).map(recipe=><Row key={recipe.id} name={label(lang,goodIndex[recipe.id].name)+' ×'+recipe.amount}
         sprite={goodIndex[recipe.id].sprite} detail={Object.entries(recipe.inputs).map(([id,n])=>label(lang,goodIndex[id].name)+' ×'+n).join(' + ')+' · '+countdown(recipe.seconds*1000)+(recipe.level>game.level?' · '+tr(lang,'Level ','ระดับ ')+recipe.level:'')}>
         <button disabled={recipe.level>game.level || !hasStock(game,recipe.inputs) || object.jobs.length>=2+object.queueTier}
-          onClick={()=>send({type:'enqueue',machine:object.id,recipe:recipe.id})}>{tr(lang,'Make','ผลิต')}</button>
+          aria-label={tr(lang,'Make ','ผลิต ')+label(lang,goodIndex[recipe.id].name)} onClick={()=>send({type:'enqueue',machine:object.id,recipe:recipe.id})}>{tr(lang,'Make','ผลิต')}</button>
       </Row>)}
       {queueCosts[object.queueTier]!==undefined && <button className="secondary wide" disabled={game.level<queueLevels[object.queueTier] || game.coins<queueCosts[object.queueTier]}
         onClick={()=>send({type:'upgradeQueue',machine:object.id})}>{tr(lang,'Upgrade queue','อัปเกรดคิว')} · {queueCosts[object.queueTier]} · Lv {queueLevels[object.queueTier]}</button>}
@@ -120,7 +140,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
       {game.herd.filter(animal=>animal.shelter===object.id).map((animal,index)=>{
         const species=animalIndex[animal.species]
         const ready=animal.ready!==undefined && animal.ready<=time
-        return <Row key={animal.id} sprite="chicken-0" name={label(lang,species.name)+' '+(index+1)}
+        return <Row key={animal.id} sprite={species.id+'-0'} name={label(lang,species.name)+' '+(index+1)}
           detail={ready?tr(lang,'Ready to collect','พร้อมเก็บ'):animal.ready===undefined?tr(lang,'Hungry','หิว'):countdown(animal.ready-time)}>
           <button disabled={animal.ready!==undefined?!ready:!quantity(game,species.feed)} onClick={()=>send({type:ready?'collectAnimal':'feed',animal:animal.id})}>
             {ready?tr(lang,'Collect','เก็บ'):tr(lang,'Feed','ให้อาหาร')}

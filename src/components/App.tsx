@@ -12,14 +12,22 @@ import { useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
 import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
-import { Build, Context, Inventory, Market, Missions, Orders, Sheet } from './Panels'
+import { Build, Context, Inventory, Land, Market, Missions, Orders, Sheet } from './Panels'
 
-type Panel = 'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'
+type Panel = 'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'
 type Placement = { definition:string; object?:string; at?:Cell }
 const panelInfo = {
   shop:['Market','ตลาด'], inventory:['Warehouse','โกดัง'], build:['Build','ก่อสร้าง'],
   orders:['Orders','ออเดอร์'], missions:['Missions','ภารกิจ'],
 }
+const tutorial = [
+  ['Plant wheat in a garden plot.','ปลูกข้าวสาลีในแปลง'],
+  ['Harvest a ripe crop.','เก็บพืชที่สุกแล้ว'],
+  ['Open the coop and feed a chicken.','เปิดเล้าไก่และให้อาหารไก่'],
+  ['Sell one item from the warehouse.','ขายสินค้าหนึ่งชิ้นจากโกดัง'],
+  ['Complete a delivery on the order board.','ส่งออเดอร์บนกระดาน'],
+] as const
+const tutorialActions=['plant','harvest','feed','sell','order']
 const decoration: MapSprite[] = [
   { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree' },
   { id:'scenic-flowers',x:23,y:28,sprite:'flower' },{ id:'scenic-trees',x:29,y:20,sprite:'tree' },
@@ -35,12 +43,16 @@ export function App() {
   const lang:Locale=preferences.lang
   function send(action:Action){
     const ok=command(action)
-    if(ok) playCue(action.type,preferences.volume,preferences.muted)
+    if(ok){
+      playCue(action.type,preferences.volume,preferences.muted)
+      if(tutorialActions[preferences.tutorialStep]===action.type) setPreferences(current=>({...current,tutorialStep:current.tutorialStep+1}))
+    }
     return ok
   }
   const [now,setNow]=useState(Date.now)
   const [panel,setPanel]=useState<Panel>()
   const [selection,select]=useState<string>()
+  const [landZone,setLandZone]=useState<number>()
   const [mode,setMode]=useState<'browse'|'plant'|'harvest'>('browse')
   const [seed,setSeed]=useState('wheat')
   const [placement,setPlacement]=useState<Placement>()
@@ -62,7 +74,7 @@ export function App() {
       const herd=game.herd.filter(animal=>animal.shelter===object.id)
       herd.forEach((animal,index)=>sprites.push({
         id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
-        offset:{x:56-index*15,y:5+index*3},sprite:'chicken-'+(animal.ready && animal.ready>time?1+Math.floor(time/1000)%2:0),
+        offset:{x:56-index*15,y:5+index*3},sprite:animal.species+'-'+(animal.ready && animal.ready>time?1+Math.floor(time/1000)%2:0),
         ready:animal.ready!==undefined && animal.ready<=time,
       }))
     }
@@ -98,6 +110,8 @@ export function App() {
   function tap(cell:Cell){
     if(!inMap(cell)) return
     if(placement){setPlacement({...placement,at:cell});return}
+    const zone=zoneOf(cell)
+    if(!game.zones.includes(zone)){setLandZone(zone);setPanel('land');return}
     const object=objectAt(game,cell)
     select(object?.id)
     setPanel(object?'context':undefined)
@@ -122,7 +136,7 @@ export function App() {
   const row=selected && buildingIndex[selected.definition]
   const preview=placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined
   const props={game,lang,now,send}
-  const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel && panel!=='context' ? label(lang,panelInfo[panel]) : ''
+  const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel==='land'?tr(lang,'Expand land','ขยายที่ดิน'):panel && panel!=='context' ? label(lang,panelInfo[panel]) : ''
   const nextXP=xpToNext(game.level)
   const zoneSelected = placement?.at && zoneOf(placement.at)
   return <main className="game" data-reduced={preferences.reduced}>
@@ -148,6 +162,10 @@ export function App() {
          tr(lang,'Ready since your last visit: ','พร้อมเก็บตั้งแต่ครั้งก่อน: ')+returned}
         {returned>0 && <button aria-label={tr(lang,'Dismiss summary','ปิดสรุป')} onClick={()=>useSaves.setState({returned:0})}><Icon name="close"/></button>}
       </aside>}
+      {preferences.tutorialStep<5 && !placement && <aside className="tutorial">
+        <Icon name="plant"/><span>{label(lang,tutorial[preferences.tutorialStep])}</span>
+        <button aria-label={tr(lang,'Skip tutorial','ข้ามบทสอน')} onClick={()=>setPreferences({...preferences,tutorialStep:5})}><Icon name="close"/></button>
+      </aside>}
       <span className="sr-only" data-selection>{row?label(lang,row.name):tr(lang,'Village map','แผนที่หมู่บ้าน')}</span>
       <nav className="map-controls" aria-label={tr(lang,'Map controls','ควบคุมแผนที่')}>
         <button onClick={()=>map.current?.zoomBy(1.2)} aria-label={tr(lang,'Zoom in','ซูมเข้า')}>+</button>
@@ -169,7 +187,8 @@ export function App() {
         {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
         {panel==='inventory' && <Inventory {...props}/>}
-        {panel==='build' && <Build {...props} choose={beginBuild}/>}
+        {panel==='build' && <Build {...props} choose={beginBuild} land={()=>{setLandZone(undefined);setPanel('land')}}/>}
+        {panel==='land' && <Land {...props} highlight={landZone}/>}
         {panel==='orders' && <Orders {...props}/>}
         {panel==='missions' && <Missions {...props}/>}
         {panel==='context' && selected && <Context {...props} object={selected} move={()=>beginBuild(selected.definition,selected.id)}/>}

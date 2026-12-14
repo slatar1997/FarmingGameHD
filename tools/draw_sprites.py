@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
 manifest = {}
+catalogue = json.loads((ROOT / "src/data/catalogue.json").read_text())
 S = 3
 
 def sprite(width, height):
@@ -99,7 +100,7 @@ building("coop","#e6bc7a","#b68d56","#8c5e43","#b98652","crate")
 building("mill","#ebca9b","#b78d69","#796c83","#9b8aa0","wheel")
 building("bakery","#edc897","#cd995c","#b2774e","#dca275","chimney")
 
-crops = {"wheat":"#e7be59","corn":"#f2c953","carrot":"#f3964d"}
+crops = {row["id"]: row["color"] for row in catalogue["crops"]}
 for name, color in crops.items():
     for stage in range(3):
         image,p,o,line=sprite(96,77)
@@ -110,7 +111,7 @@ for name, color in crops.items():
             p([(x,y-6),(x-8,y-h+4),(x-2,y-h+6),(x+1,y-3)],"#73a45b")
             p([(x,y-8),(x+8,y-h+1),(x+5,y-h+7)],"#a5bc68")
             if stage==2:
-                if name=="carrot":
+                if name in ("carrot","potato","peanut","garlic","onion"):
                     p([(x-5,y-7),(x+4,y-7),(x,y+1)], color)
                 else:
                     o((x-4,y-h-5,x+4,y-h+6), color)
@@ -163,5 +164,144 @@ for name, color in [("egg","#fff0cf"),("sack","#c09159"),("bread","#d7a15a"),("t
         for x in (36,49,62):
             line([(x-4,53),(x+1,62)],"#ffe0a6",3)
     save(name,image,[48,85])
+
+def stable_color(id):
+    choices = ["#db9f65","#b9a78b","#c47a61","#93a876","#cdb56b","#9d8792","#91a3a4","#ce947f"]
+    return choices[sum(ord(c)*(i+1) for i,c in enumerate(id)) % len(choices)]
+
+for row in catalogue["buildings"]:
+    name = row["sprite"]
+    if name in manifest:
+        continue
+    if row["kind"] in {"machine","shelter"}:
+        size = row["size"]
+        building(name,"#e7c69b","#b88e6e","#836f60",stable_color(name),
+                 "wheel" if "mill" in name or "press" in name else "chimney" if row["kind"]=="machine" else "crate", size)
+        continue
+    image,p,o,line=sprite(96,104)
+    o((17,77,79,96),(55,78,45,70))
+    cr=stable_color(name)
+    if row["kind"]=="orchard" or name.startswith(("tree","shrub","hedge","rose","tulip","orchid","planter")):
+        p([(44,58),(52,61),(54,87),(46,90)],"#876046")
+        o((18,30,79,79),"#60884e")
+        o((23,23,72,72),"#7fa360")
+        o((31,21,62,59),"#99b56f")
+        for x,y in [(36,45),(62,48),(51,61)]:
+            o((x-4,y-4,x+4,y+4),cr)
+    elif name.startswith(("path","pond","stepping","gravel","brick","boardwalk")):
+        p([(48,60),(82,78),(48,95),(14,78)],"#bdad7a")
+        p([(48,62),(77,78),(48,92),(19,78)],"#81b6b0" if "pond" in name else cr)
+        for x,y in [(36,77),(49,82),(58,75)]:
+            line([(x-3,y),(x+3,y)],"#e4d6ab")
+    elif name.startswith(("fence","gate","trellis","arch","rail","picket","stone_wall","hedge_gate")):
+        for x,y in [(24,74),(47,85),(70,73)]:
+            p([(x,y),(x+4,y-3),(x+7,y),(x+7,y-26),(x+4,y-31),(x,y-28)],"#ac7c54")
+            line([(x+4,y-27),(x+4,y-4)],"#d3ac7d")
+        for offset in (12,22):
+            line([(27,74-offset),(50,85-offset),(74,73-offset)],cr,4)
+    elif name.startswith(("lamp","sign","scarecrow","windmill","weaving","flag")):
+        line([(48,89),(48,46)],"#846044",4)
+        if "windmill" in name:
+            p([(37,88),(61,88),(56,58),(42,58)],"#d0a875")
+            for a,b in [((48,57),(65,38)),((48,57),(30,38)),((48,57),(65,74)),((48,57),(30,74))]:
+                line([a,b],cr,4)
+        elif "scarecrow" in name:
+            line([(28,59),(69,58)],cr,6); o((40,37,57,54),"#dfae64"); line([(37,39),(61,39)],"#806045",3)
+        else:
+            p([(36,48),(48,39),(61,45),(62,59),(48,66),(36,60)],cr)
+            line([(48,43),(48,62)],"#f5dfab")
+    elif name.startswith(("bench","chair","stool","picnic","seat","swing","table")):
+        line([(27,78),(27,88)],"#7f5b44",3); line([(66,78),(66,90)],"#7f5b44",3)
+        p([(25,72),(43,62),(73,77),(55,87)],cr)
+        line([(25,68),(55,83),(69,76)],"#dcbd8e",3)
+    elif name.startswith(("well","barrel","watering","fountain","birdbath","planter_pot")):
+        p([(30,65),(64,65),(65,85),(48,91),(32,85)],cr)
+        o((30,58,65,75),"#f1cf92");o((35,62,60,72),"#7ca49e")
+        if "well" in name:
+            line([(32,69),(32,47),(62,47),(62,69)],"#916748",3)
+            p([(26,48),(47,34),(70,48),(48,57)],"#b57e5d")
+    elif "stone" in name:
+        p([(24,84),(32,65),(52,60),(72,74),(64,88),(43,92)],"#888d80")
+        p([(32,65),(52,60),(64,72),(47,80)],"#a6aa97")
+    else:
+        p([(26,64),(50,52),(72,65),(48,78)],cr)
+        p([(26,64),(48,78),(48,92),(26,80)],"#a7754e")
+        p([(48,78),(72,65),(72,80),(48,92)],"#8b654d")
+        for d in (4,10):
+            line([(28,65+d),(47,77+d),(70,66+d)],"#d2a777")
+        if name.startswith(("cart","wagon")):
+            o((26,77,41,93),"#756253");o((53,78,68,94),"#756253")
+    save(name,image,[48,85])
+
+creatures = [row["id"] for row in catalogue["animals"]] + [row["id"] for row in catalogue.get("pets",[])]
+for name in creatures:
+    if name=="chicken":
+        continue
+    body={"cow":"#f5e6cb","sheep":"#e9dfbe","bee":"#efbe56","duck":"#f2deaa","goat":"#d0b291","alpaca":"#dcb690","silkworm":"#d5ddab",
+          "dog":"#ba966e","cat":"#c9a188","rabbit":"#ddd1b9","horse":"#b17c64"}[name]
+    for frame in range(3):
+        image,p,o,line=sprite(74,66)
+        o((7,48,67,59),(54,72,43,60))
+        legs = name not in ("bee","silkworm")
+        if legs:
+            for x,y in [(22,48),(32,49),(48,47),(56,46)]:
+                line([(x,y-7),(x+frame%2,y+7)],"#83654e",3)
+        if name in ("bee","silkworm"):
+            for i in range(4):
+                o((13+i*8,29+i%2*3,40+i*8,51+i%2*3),body if i%2==0 or name=="silkworm" else "#947249")
+            if name=="bee":
+                o((21,20+frame,42,34+frame),"#ebe5cf");o((39,19+frame,56,33+frame),"#f1ead6")
+        else:
+            o((13,27,57,51),body)
+            if name=="cow":
+                o((20,28,34,42),"#8d7466");o((43,39,53,50),"#8d7466")
+            if name in ("sheep","alpaca"):
+                for x,y in [(21,29),(32,25),(42,28),(27,37),(41,38)]:
+                    o((x-8,y-7,x+8,y+6),body)
+            if name in ("horse","dog","cat","cow"):
+                line([(15,33),(10,28),(9,22-frame)],"#8f6b56",3)
+        hx,hy=(51,23+frame) if name in ("horse","alpaca","goat") else (53,31+frame)
+        if name not in ("silkworm","bee"):
+            o((hx-10,hy-12,hx+10,hy+12),body)
+            if name=="rabbit":
+                o((hx-9,hy-24,hx-3,hy-4),body);o((hx,hy-26,hx+6,hy-6),body)
+            elif name in ("cow","goat"):
+                p([(hx-8,hy-5),(hx-11,hy-17),(hx-3,hy-8)],"#8b7661")
+                p([(hx+5,hy-6),(hx+11,hy-17),(hx+11,hy-5)],"#8b7661")
+            else:
+                p([(hx-9,hy-6),(hx-9,hy-17),(hx-1,hy-8)],body)
+            if name=="duck":
+                o((hx+4,hy+1,hx+15,hy+7),"#dda457")
+            else:
+                o((hx+3,hy+2,hx+13,hy+9),"#b99883")
+        o((hx+3,hy-3,hx+5,hy-1),"#433c32")
+        save(f"{name}-{frame}",image,[37,54])
+
+for row in catalogue["goods"]:
+    name=row["sprite"]
+    if name in manifest:
+        continue
+    image,p,o,line=sprite(80,80)
+    o((14,62,66,73),(55,70,47,50))
+    color=stable_color(name)
+    if any(word in name for word in ("jam","juice","syrup","milk","tea","coffee","cream","yogurt","oil","preserve","sauce","honey")):
+        p([(25,33),(34,22),(50,22),(57,33),(57,64),(24,64)],color)
+        o((24,56,57,68),color)
+        p([(28,20),(54,20),(54,28),(28,28)],"#ad815d")
+        p([(27,43),(54,43),(54,55),(27,55)],"#f7e3b7")
+        line([(29,35),(29,41)],"#ffe4b6",2)
+    elif any(word in name for word in ("feed","sugar","flour","rice","cotton","silk","yarn","wool","fiber","cloth")):
+        o((19,38,61,68),color)
+        p([(26,43),(23,30),(58,30),(53,44)],color)
+        line([(26,41),(54,41)],"#967454",3)
+        for x in (32,39,46):
+            line([(x,49),(x,60)],"#f5dba8")
+    else:
+        o((18,47,63,69),"#a77750")
+        o((19,38,62,63),color)
+        for x in (30,41,52):
+            o((x-2,46,x+2,50),"#f8d9a1")
+        line([(23,57),(55,57)],"#ebc18b")
+    save(name,image,[40,67])
 
 (ASSETS / "assets-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

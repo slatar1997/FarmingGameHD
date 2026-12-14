@@ -83,3 +83,10 @@ button.hud-chip{background:var(--forest)}
 @keyframes feedback{from{transform:translateY(4px);opacity:.3}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.notice[data-visible=true]{animation:none}}
 [data-reduced=true] .notice[data-visible=true]{animation:none}
+.level progress{width:44px;min-width:44px}
+.panel-tabs{display:flex;gap:4px;margin-bottom:7px}
+.panel-tabs button{flex:1;font-size:12px}
+.tutorial{position:absolute;left:var(--left);top:calc(var(--top) + 50px);display:flex;align-items:center;gap:6px;z-index:1;max-width:min(300px,45vw);background:#fff1cf;color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:1px 2px 1px 7px;font-size:12px;box-shadow:0 2px 4px #263b3133}
+.tutorial button{background:transparent;color:var(--ink)}
+.tutorial svg{width:15px;height:15px}
+.notice{top:calc(var(--top) + 98px)}

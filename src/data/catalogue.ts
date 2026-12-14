@@ -9,11 +9,11 @@ export type Recipe = { id: string; building: string; amount: number; inputs: Rec
 export const crops: Crop[] = raw.crops
 export const animals: Animal[] = raw.animals
 export const buildings: Building[] = raw.buildings
-export const recipes = raw.recipes as Recipe[]
+export const recipes = raw.recipes as unknown as Recipe[]
 export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods]
 export const maxLevel = raw.maxLevel
 export function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
-  return Object.fromEntries(rows.map(row => [row.id, row]))
+  return Object.assign(Object.create(null), Object.fromEntries(rows.map(row => [row.id, row])))
 }
 export const cropIndex = byId(crops)
 export const buildingIndex = byId(buildings)

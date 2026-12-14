@@ -10,7 +10,7 @@ test('production preview caches the app and restores a queued job across an offl
   const canvas=page.locator('canvas')
   await canvas.click({position:{x:268,y:195}})
   await expect(page.getByRole('heading',{name:'Feed mill'})).toBeVisible()
-  await page.getByRole('button',{name:'Make',exact:true}).click()
+  await page.getByRole('button',{name:'Make Chicken feed',exact:true}).click()
   await expect(page.getByRole('button',{name:'Collect',exact:true})).toBeDisabled()
   await expect.poll(() => page.evaluate(()=>new Promise<number>((resolve,reject)=>{
     const open=indexedDB.open('farm-village',1)
