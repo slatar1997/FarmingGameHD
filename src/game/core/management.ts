@@ -1,4 +1,4 @@
-import { animalIndex, buildingIndex, cropIndex, crops, goodIndex } from '../../data/catalogue'
+import { animalIndex, buildingIndex, cropIndex, crops, goodIndex, orchardIndex, petIndex } from '../../data/catalogue'
 import { adjacentZone, type Cell } from './grid'
 import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
 
@@ -7,7 +7,7 @@ export type ManagementAction =
   | { type:'buyFeed'; count:number }
   | { type:'place'; definition:string; at:Cell }
   | { type:'move'; object:string; at:Cell }
-  | { type:'buyAnimal'; species:string; shelter:string }
+  | { type:'buyAnimal'|'buyPet'; species:string; shelter:string }
   | { type:'order'|'rejectOrder'; slot:number }
   | { type:'upgradeWarehouse'|'recoverSeeds' }
   | { type:'upgradeQueue'; machine:string }
@@ -58,7 +58,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       if (error) return error
       if (game.coins < row.cost) return 'no-coins'
       spend(game,row.cost)
-      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0 })
+      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,ready:orchardIndex[row.id] ? now+orchardIndex[row.id].seconds*1000 : undefined })
       if (row.id==='bakery') mission(game,'bakery')
       if (row.kind==='decoration') stat(game,'decorated')
       return
@@ -69,6 +69,17 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       const error = obstruction(game,action.at,buildingIndex[object.definition].size,object.id)
       if (error) return error
       Object.assign(object,action.at)
+      return
+    }
+    case 'buyPet': {
+      const pet=petIndex[action.species]
+      const shelter=game.objects.find(row=>row.id===action.shelter)
+      if(!pet||shelter?.definition!=='pet_shelter') return 'unknown'
+      if(pet.level>game.level) return 'locked'
+      if(game.herd.filter(row=>row.shelter===shelter.id).length>=4) return 'full'
+      if(game.coins<pet.cost) return 'no-coins'
+      spend(game,pet.cost)
+      game.herd.push({id:'animal-'+game.nextId++,species:pet.id,shelter:shelter.id})
       return
     }
     case 'buyAnimal': {

@@ -173,7 +173,7 @@ for row in catalogue["buildings"]:
     name = row["sprite"]
     if name in manifest:
         continue
-    if row["kind"] in {"machine","shelter"}:
+    if row["kind"] in {"machine","shelter","pet_shelter"}:
         size = row["size"]
         building(name,"#e7c69b","#b88e6e","#836f60",stable_color(name),
                  "wheel" if "mill" in name or "press" in name else "chimney" if row["kind"]=="machine" else "crate", size)
@@ -303,5 +303,13 @@ for row in catalogue["goods"]:
             o((x-2,46,x+2,50),"#f8d9a1")
         line([(23,57),(55,57)],"#ebc18b")
     save(name,image,[40,67])
+
+image,p,o,line=sprite(34,36)
+o((3,7,32,34),(63,79,49,110))
+o((2,3,31,31),"#886c45")
+o((3,2,30,29),"#f6d37a")
+o((5,4,28,27),"#ffe19d")
+line([(9,15),(14,20),(23,11)],"#496950",3)
+save("ready",image,[17,18])
 
 (ASSETS / "assets-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildingIndex, crops, cropIndex } from '../data/catalogue'
+import { buildingIndex, crops, cropIndex, maxLevel } from '../data/catalogue'
 import { playCue } from '../game/audio'
 import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
 import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
-import { capacity, clock, objectAt, obstruction, stockUsed, xpToNext } from '../game/core/state'
+import { capacity, clock, objectAt, obstruction, readySince, stockUsed, xpToNext } from '../game/core/state'
 import { type MapSprite, type FarmMap } from '../game/renderer/map'
-import { useFarm } from '../store/farm'
+import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
 import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
@@ -31,6 +31,8 @@ const tutorialActions=['plant','harvest','feed','sell','order']
 const decoration: MapSprite[] = [
   { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree' },
   { id:'scenic-flowers',x:23,y:28,sprite:'flower' },{ id:'scenic-trees',x:29,y:20,sprite:'tree' },
+  { id:'scenic-pine-west',x:20,y:29,sprite:'pine' },{ id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
+  { id:'scenic-pine-north',x:23,y:20,sprite:'pine' },
 ]
 export function App() {
   const game = useFarm(state=>state.game)
@@ -39,11 +41,13 @@ export function App() {
   const command = useFarm(state=>state.command)
   const saveStatus = useSaves(state=>state.status)
   const returned = useSaves(state=>state.returned)
+  const [delivery,setDelivery]=useState(0)
   const [preferences,setPreferences]=useState(loadPreferences)
   const lang:Locale=preferences.lang
   function send(action:Action){
     const ok=command(action)
     if(ok){
+      if(action.type==='order' && !preferences.reduced) setDelivery(id=>id+1)
       playCue(action.type,preferences.volume,preferences.muted)
       if(tutorialActions[preferences.tutorialStep]===action.type) setPreferences(current=>({...current,tutorialStep:current.tutorialStep+1}))
     }
@@ -63,18 +67,24 @@ export function App() {
   const selected=game.objects.find(row=>row.id===selection)
   const view=useMemo(()=> {
     const sprites: MapSprite[] = [...decoration.filter(tree=>!objectAt(game,tree))]
+    const shelters=new Map<string,typeof game.herd>()
+    for(const animal of game.herd){
+      const occupants=shelters.get(animal.shelter)
+      if(occupants) occupants.push(animal)
+      else shelters.set(animal.shelter,[animal])
+    }
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
-      sprites.push({...object,size:row.size,sprite:row.sprite,ready:object.jobs[0]?.end<=time})
+      sprites.push({...object,size:row.size,sprite:row.sprite,ready:(object.jobs[0]?.end??Infinity)<=time || (object.ready??Infinity)<=time})
       if(object.plant){
         const plant=object.plant
         const stage=time>=plant.ready?2:time>=plant.planted+(plant.ready-plant.planted)*.33?1:0
         sprites.push({id:object.id+'-crop',x:object.x,y:object.y,sprite:plant.crop+'-'+stage,ready:stage===2})
       }
-      const herd=game.herd.filter(animal=>animal.shelter===object.id)
+      const herd=shelters.get(object.id)??[]
       herd.forEach((animal,index)=>sprites.push({
         id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
-        offset:{x:56-index*15,y:5+index*3},sprite:animal.species+'-'+(animal.ready && animal.ready>time?1+Math.floor(time/1000)%2:0),
+        offset:{x:56-index*15,y:5+index*3},sprite:animal.species+'-0',animated:animal.ready!==undefined && animal.ready>time,
         ready:animal.ready!==undefined && animal.ready<=time,
       }))
     }
@@ -85,13 +95,23 @@ export function App() {
     const media=matchMedia('(orientation: portrait)')
     const orient=()=>{setPortrait(media.matches);map.current?.cancelGesture()}
     media.addEventListener('change',orient)
-    const tick=()=>{ if(!document.hidden){setNow(Date.now());useFarm.getState().refresh()} }
+    let away:number|undefined
+    const tick=()=>{ if(!document.hidden){setNow(observeTime());useFarm.getState().refresh()} }
+    const visibility=()=>{
+      if(document.hidden){away=observeTime();return}
+      if(away!==undefined){
+        const count=readySince(useFarm.getState().game,away,observeTime())
+        if(count) useSaves.setState({returned:count})
+        away=undefined
+      }
+      tick()
+    }
     const interval=window.setInterval(tick,1000)
-    document.addEventListener('visibilitychange',tick)
+    document.addEventListener('visibilitychange',visibility)
     return ()=>{
       media.removeEventListener('change',orient)
       clearInterval(interval)
-      document.removeEventListener('visibilitychange',tick)
+      document.removeEventListener('visibilitychange',visibility)
     }
   },[])
   useEffect(()=>{document.documentElement.lang=lang;savePreferences(preferences)},[lang,preferences])
@@ -141,14 +161,14 @@ export function App() {
   const zoneSelected = placement?.at && zoneOf(placement.at)
   return <main className="game" data-reduced={preferences.reduced}>
     <div className="landscape" inert={portrait}>
-      <FarmCanvas quality={preferences.quality} frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
           mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
           select:tap,sweep,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <header className="map-hud">
         <div className="brand"><Icon name="farm"/><strong>Farm Village</strong></div>
-        <div className="hud-chip level"><span>{tr(lang,'Level','ระดับ')} {game.level}</span><progress aria-label="XP" value={game.xp} max={nextXP}/></div>
+        <div className="hud-chip level"><span>{tr(lang,'Level','ระดับ')} {game.level}</span><progress aria-label="XP" value={game.level===maxLevel?nextXP:game.xp} max={nextXP}/></div>
         <div className="hud-chip"><Icon name="coin"/><strong>{game.coins.toLocaleString(lang)}</strong></div>
         <button className="hud-chip" aria-label={tr(lang,'Open warehouse','เปิดโกดัง')} onClick={()=>selectPanel('inventory')}><Icon name="inventory"/>{stockUsed(game)}/{capacity(game)}</button>
         <button className="hud-chip language" onClick={()=>setPreferences({...preferences,lang:lang==='en'?'th':'en'})} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
@@ -200,6 +220,9 @@ export function App() {
         <button className="secondary" onClick={()=>setPlacement(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
         {zoneSelected!==undefined && <span className="sr-only">{cellKey(placement.at!)}</span>}
       </aside>}
+      {delivery>0 && <div className="truck-departure" key={delivery} aria-hidden="true" onAnimationEnd={()=>setDelivery(0)}>
+        <span className="truck-box"/><span className="truck-cab"/><span className="truck-wheel"/><span className="truck-wheel rear"/>
+      </div>}
       <div className="notice" aria-live="polite" data-visible={feedback}>{feedback && (error?label(lang,errors[error]??errors.unknown):tr(lang,'Done','สำเร็จ'))}</div>
     </div>
     <section className="rotate"><Icon name="farm"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p></section>

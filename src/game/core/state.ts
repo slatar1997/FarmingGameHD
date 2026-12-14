@@ -1,4 +1,4 @@
-import { buildingIndex, maxLevel } from '../../data/catalogue'
+import { buildingIndex, maxLevel, type Counter } from '../../data/catalogue'
 import { centerZone, footprint, inMap, zoneOf, type Cell } from './grid'
 import { starterBuildings } from './starter'
 
@@ -17,7 +17,7 @@ export type Livestock = { id: string; species: string; shelter: string; ready?: 
 export type Order = { lines: Stock; coins: number; xp: number; customer?: string }
 export type OrderSlot = { order?: Order; refillAt: number }
 export type Mission = 'plant' | 'harvest' | 'feed' | 'egg' | 'sell' | 'order' | 'bakery' | 'bread' | 'expand' | 'warehouse'
-export type Stat = 'planted' | 'harvested' | 'fed' | 'collected' | 'crafted' | 'orders' | 'sold' | 'earned' | 'spent' | 'decorated' | 'expanded'
+export type Stat = Counter
 export type Game = {
   schemaVersion: 1
   coins: number
@@ -35,16 +35,16 @@ export type Game = {
   lastTime: number
   stats: Partial<Record<Stat, number>>
   achievements: string[]
-  daily?: { date: string; baseline: Partial<Record<Stat, number>>; claimed: string[] }
+  daily?: { date: string; tasks:string[]; baseline: Partial<Record<Stat, number>>; claimed: string[] }
 }
 
-export const warehouseTiers = [80,120,180,250,350,500]
-export const warehouseCosts = [500,1200,2500,5000,10000]
-export const warehouseLevels = [1,1,1,1,1]
+export const warehouseTiers = [80,120,180,250,350,500,650,800,1000]
+export const warehouseCosts = [500,1200,2500,5000,10000,15000,22000,32000]
+export const warehouseLevels = [1,1,1,1,1,25,35,45]
 export const queueCosts = [500,1000,2000]
 export const queueLevels = [11,14,17]
-export const expansionCosts = [1000,1800,2800,4000,5500,7500,10000,13000]
-export const expansionLevels = [4,6,8,10,12,14,16,18]
+export const expansionCosts = [1000,1800,2800,4000,5500,7500,10000,13000,...Array.from({length:16},(_,index)=>15000+2500*index)]
+export const expansionLevels = [4,6,8,10,12,14,16,18,...Array.from({length:16},(_,index)=>20+2*index)]
 
 export function createGame(now: number, rng = 375193): Game {
   return {
@@ -84,6 +84,7 @@ export function addXP(game: Game, amount: number) {
   game.xp += amount
   while (game.level < maxLevel && game.xp >= xpToNext(game.level)) {
     game.xp -= xpToNext(game.level++)
+    earn(game,20*game.level)
   }
   if (game.level === maxLevel) game.xp = 0
 }
@@ -109,4 +110,10 @@ export function objectAt(game: Game, cell: Cell) {
     const size = buildingIndex[object.definition].size
     return cell.x >= object.x && cell.y >= object.y && cell.x < object.x+size && cell.y < object.y+size
   })
+}
+
+export function readySince(game:Game, after:number, now:number) {
+  const ready=(when:number|undefined)=>when!==undefined&&when>after&&when<=now
+  return game.objects.reduce((total,object)=>total+Number(ready(object.plant?.ready))+Number(ready(object.ready))
+    +object.jobs.filter(job=>ready(job.end)).length,0)+game.herd.filter(animal=>ready(animal.ready)).length
 }

@@ -1,6 +1,6 @@
-import { animalIndex, buildingIndex, cropIndex, goodIndex, maxLevel, recipeIndex } from '../data/catalogue'
+import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
-import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
+import { capacity, stockUsed, warehouseTiers, xpToNext, type Game } from '../game/core/state'
 import { reward } from '../game/core/orders'
 
 export type SaveError = 'invalid' | 'version'
@@ -15,15 +15,26 @@ export function checkSave(value:unknown):CheckedSave {
   const invalid={error:'invalid'} as const
   if(!dictionary(value)) return invalid
   if(value.schemaVersion!==1) return int(value.schemaVersion,1)?{error:'version'}:invalid
-  if(!int(value.level,1,maxLevel) || !int(value.xp,0,xpToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime)
-    || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,5)) return invalid
+  if(!int(value.level,1,maxLevel) || !int(value.xp,0,xpToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime,0,8.64e15)
+    || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,warehouseTiers.length-1)) return invalid
   if(!dictionary(value.stock) || !Object.entries(value.stock).every(([key,n])=>Object.hasOwn(goodIndex,key)&&int(n,1,1000))) return invalid
-  if(!dictionary(value.stats)||!Object.entries(value.stats).every(([key,n])=>
-    ['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded'].includes(key)&&int(n))) return invalid
+  const stats=['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded']
+  const validStats=(record:unknown)=>dictionary(record)&&Object.entries(record).every(([key,n])=>stats.includes(key)&&int(n))
+  if(!validStats(value.stats)) return invalid
+  if(value.daily!==undefined){
+    const daily=value.daily
+    if(!dictionary(daily)||typeof daily.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(daily.date)
+      ||!Array.isArray(daily.tasks)||daily.tasks.length!==3||!unique(daily.tasks)||!daily.tasks.every(key=>id(key)&&Object.hasOwn(dailyIndex,key))
+      ||!Array.isArray(daily.claimed)||!unique(daily.claimed)||!daily.claimed.every(key=>Array.isArray(daily.tasks)&&daily.tasks.includes(key))
+      ||!validStats(daily.baseline)) return invalid
+    for(const [key,count] of Object.entries(daily.baseline as Record<string,number>)){
+      if(count>((value.stats as Record<string,number>)[key]??0)) return invalid
+    }
+  }
   if(!Array.isArray(value.zones) || !value.zones.length || value.zones.length>25 || value.zones[0]!==centerZone || !unique(value.zones)
     || !value.zones.every((zone:unknown,i)=>int(zone,0,24)&&(i===0|| (value.zones as number[]).slice(0,i).some(other=>adjacentZone(zone,other))))) return invalid
   if(!Array.isArray(value.missions)||!unique(value.missions)||!value.missions.every(mission=>['plant','harvest','feed','egg','sell','order','bakery','bread','expand','warehouse'].includes(mission))
-    || !Array.isArray(value.achievements)||!unique(value.achievements)||!value.achievements.every(id)) return invalid
+    || !Array.isArray(value.achievements)||!unique(value.achievements)||!value.achievements.every(key=>id(key)&&Object.hasOwn(achievementIndex,key))) return invalid
   if(!Array.isArray(value.objects)||value.objects.length<1||value.objects.length>2500||!Array.isArray(value.herd)||value.herd.length>10000
     ||!Array.isArray(value.orders)||value.orders.length!==6) return invalid
   const occupied=new Set<string>()
@@ -43,7 +54,7 @@ export function checkSave(value:unknown):CheckedSave {
       if(row.kind!=='plot'||!dictionary(plant)||!id(plant.crop)||!Object.hasOwn(cropIndex,plant.crop)||!int(plant.planted,0,value.lastTime)
         ||!int(plant.ready)||plant.ready-plant.planted!==cropIndex[plant.crop].seconds*1000) return invalid
     }
-    if(object.ready!==undefined && !int(object.ready)) return invalid
+    if(orchardIndex[row.id] ? !int(object.ready) : object.ready!==undefined) return invalid
     let previous=0
     for(const job of object.jobs){
       if(!dictionary(job)||!id(job.recipe)||!Object.hasOwn(recipeIndex,job.recipe)||!int(job.start,previous)||!int(job.end,job.start+1)) return invalid
@@ -56,8 +67,8 @@ export function checkSave(value:unknown):CheckedSave {
   const herdIds=new Set<string>()
   const counts=new Map<string,number>()
   for(const animal of value.herd){
-    if(!dictionary(animal)||!id(animal.id)||herdIds.has(animal.id)||!id(animal.species)||!Object.hasOwn(animalIndex,animal.species)
-      ||!id(animal.shelter)||definitions.get(animal.shelter)!==animalIndex[animal.species].shelter
+    if(!dictionary(animal)||!id(animal.id)||(herdIds.has(animal.id)||definitions.has(animal.id))||!id(animal.species)||(!Object.hasOwn(animalIndex,animal.species)&&!Object.hasOwn(petIndex,animal.species))
+      ||!id(animal.shelter)||definitions.get(animal.shelter)!==(animalIndex[animal.species]?.shelter??'pet_shelter')
       ||(animal.ready!==undefined&&!int(animal.ready))||(animal.petFed!==undefined&&!int(animal.petFed,0,value.lastTime))) return invalid
     herdIds.add(animal.id)
     const count=(counts.get(animal.shelter)??0)+1
@@ -71,6 +82,7 @@ export function checkSave(value:unknown):CheckedSave {
     if(!dictionary(order)||!dictionary(order.lines)) return invalid
     const lines=Object.entries(order.lines)
     if(lines.length<1||lines.length>3||!lines.every(([item,n])=>Object.hasOwn(goodIndex,item)&&int(n,1,6))) return invalid
+    if(order.customer!==undefined && (!id(order.customer)||!Object.hasOwn(customerIndex,order.customer))) return invalid
     const expected=reward(order.lines as Record<string,number>)
     if(expected.coins!==order.coins||expected.xp!==order.xp) return invalid
   }

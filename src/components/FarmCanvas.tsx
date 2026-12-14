@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { FarmMap, type MapFrame, type MapOptions } from '../game/renderer/map'
 
-type Props = { frame: MapFrame; options: Omit<MapOptions, 'status'>; quality?: 'auto' | 'low' | 'high'; controls?: (map?: FarmMap) => void }
-export function FarmCanvas({ frame, options, quality = 'auto', controls }: Props) {
+type Props = { frame: MapFrame; options: Omit<MapOptions, 'status'>; quality?: 'auto' | 'low' | 'high'; reduced?:boolean; controls?: (map?: FarmMap) => void }
+export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, controls }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const map = useRef<FarmMap | undefined>(undefined)
   const callbacks = useRef(options)
@@ -34,5 +34,12 @@ export function FarmCanvas({ frame, options, quality = 'auto', controls }: Props
   }, [])
   useEffect(() => { map.current?.update(frame) }, [frame])
   useEffect(() => { map.current?.setQuality(quality) }, [quality])
+  useEffect(() => {
+    const preference=matchMedia('(prefers-reduced-motion: reduce)')
+    const sync=()=>map.current?.setReducedMotion(reduced||preference.matches)
+    sync()
+    preference.addEventListener('change',sync)
+    return ()=>preference.removeEventListener('change',sync)
+  },[reduced])
   return <div className="farm-map" ref={ref}>{fault && <p className="map-fault" role="alert">{fault}</p>}</div>
 }

@@ -587,6 +587,636 @@
     "source": "tools/draw_sprites.py",
     "sha256": "4f1f3a05f5f2c035e9542137e8d628e521a0f8669709624c0f9873806e921c2a"
   },
+  "rice-0": {
+    "path": "/assets/rice-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "rice-1": {
+    "path": "/assets/rice-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "rice-2": {
+    "path": "/assets/rice-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3624b192e94331ba7d9ee809dd48ccad0dca83e3a0d464300896603a193ba179"
+  },
+  "onion-0": {
+    "path": "/assets/onion-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "onion-1": {
+    "path": "/assets/onion-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "onion-2": {
+    "path": "/assets/onion-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b68b4676c440e301c966ee5e067462b33abaa4742a91281428cc45c598f8b37d"
+  },
+  "lettuce-0": {
+    "path": "/assets/lettuce-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "lettuce-1": {
+    "path": "/assets/lettuce-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "lettuce-2": {
+    "path": "/assets/lettuce-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "00f79f65f036b620024383049cff31e77288e434a083cf9e67df656e746b1f8c"
+  },
+  "cucumber-0": {
+    "path": "/assets/cucumber-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "cucumber-1": {
+    "path": "/assets/cucumber-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "cucumber-2": {
+    "path": "/assets/cucumber-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3c96f7f96e41927e5467d871d507c01e877d35fbc876d5069c7282ab7605fb3a"
+  },
+  "pepper-0": {
+    "path": "/assets/pepper-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "pepper-1": {
+    "path": "/assets/pepper-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "pepper-2": {
+    "path": "/assets/pepper-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5fa31d333a88805e1295bda629914c0e45e8a2a2dbd330bd62a270191d2105c1"
+  },
+  "garlic-0": {
+    "path": "/assets/garlic-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "garlic-1": {
+    "path": "/assets/garlic-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "garlic-2": {
+    "path": "/assets/garlic-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1c321c1274725c0ded88f64a6afc3ab155965550cfbc3ef26bff1d85ea70713b"
+  },
+  "cotton-0": {
+    "path": "/assets/cotton-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "cotton-1": {
+    "path": "/assets/cotton-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "cotton-2": {
+    "path": "/assets/cotton-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f9e192d8fcdcc8255c204fab72f528350682fec20a276a36f08dde27f8f1dbc0"
+  },
+  "peanut-0": {
+    "path": "/assets/peanut-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "peanut-1": {
+    "path": "/assets/peanut-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "peanut-2": {
+    "path": "/assets/peanut-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "de4e87b69b1376b827689c2979d5526602926ca09917ceb620ca2b0554c80a64"
+  },
+  "coffee-0": {
+    "path": "/assets/coffee-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "coffee-1": {
+    "path": "/assets/coffee-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "coffee-2": {
+    "path": "/assets/coffee-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "62cd1960ecec8cbc1b8f2572ba6230a79eb4ee7438fc06c7c9e5e8c5c6c5665e"
+  },
+  "tea-0": {
+    "path": "/assets/tea-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "tea-1": {
+    "path": "/assets/tea-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "tea-2": {
+    "path": "/assets/tea-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "add1644b59183daf1e98da1f421ec59995489c70de2731e8d407511cad7f97cf"
+  },
+  "cabbage-0": {
+    "path": "/assets/cabbage-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "cabbage-1": {
+    "path": "/assets/cabbage-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "cabbage-2": {
+    "path": "/assets/cabbage-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8235f0c487aa3111d984153a1e9354483b9a055245e553d548a569303513a206"
+  },
+  "broccoli-0": {
+    "path": "/assets/broccoli-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "broccoli-1": {
+    "path": "/assets/broccoli-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "broccoli-2": {
+    "path": "/assets/broccoli-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "506a010fb3aa5c432a34d6bdf493b245653d81a63a955a447e78250dddb65d64"
+  },
+  "pineapple-0": {
+    "path": "/assets/pineapple-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "pineapple-1": {
+    "path": "/assets/pineapple-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "pineapple-2": {
+    "path": "/assets/pineapple-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1dde5711b17f1be5aecd1adada40ad2ba25e77fc0c1c3c9edade9ff47056600a"
+  },
+  "eggplant-0": {
+    "path": "/assets/eggplant-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "eggplant-1": {
+    "path": "/assets/eggplant-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "eggplant-2": {
+    "path": "/assets/eggplant-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "dc9e8a134062cbc9d6e3afe3fecfcea6e10a7d1f6c8dea41985df5abea9af38e"
+  },
+  "sunflower-0": {
+    "path": "/assets/sunflower-0.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761c03142c1ed49c5ce6574777f41a084adb94b1f64a2ccffe9f9b5d72ee485d"
+  },
+  "sunflower-1": {
+    "path": "/assets/sunflower-1.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "38db101c05f5ece8973ed79b3e7fe9879a70c98a607aef4d216142f7bc3fe4b8"
+  },
+  "sunflower-2": {
+    "path": "/assets/sunflower-2.png",
+    "width": 96,
+    "height": 77,
+    "anchor": [
+      48,
+      57
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b785ab8e14a0dae3979107834af85e3860774963f1303714cb7ae64cc2071ede"
+  },
   "chicken-0": {
     "path": "/assets/chicken-0.png",
     "width": 56,
@@ -1049,6 +1679,874 @@
     "source": "tools/draw_sprites.py",
     "sha256": "03f3145dfde84dc1cdc5d2c324bec5b8b79ba01fe399831b4265b312191a9c08"
   },
+  "orchard_apple": {
+    "path": "/assets/orchard_apple.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "70721f6ac7851d4891f132d3e947ee4059dfd35be20648927a1a7973e8097933"
+  },
+  "orchard_orange": {
+    "path": "/assets/orchard_orange.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "122b88510187350c84f32a1cbcaf263056cc68b53f5bcd78a916fd77318cf27f"
+  },
+  "orchard_pear": {
+    "path": "/assets/orchard_pear.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7e01a771c1f551fd8b32957f87c77d4a88b3357444477dc2a6d41043ea24a9ec"
+  },
+  "orchard_peach": {
+    "path": "/assets/orchard_peach.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "77eed1b7e6f188d125c35a785f07c9f8272ab2e41ada6f13fbf44170b5c847b7"
+  },
+  "orchard_cherry": {
+    "path": "/assets/orchard_cherry.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "70721f6ac7851d4891f132d3e947ee4059dfd35be20648927a1a7973e8097933"
+  },
+  "orchard_mango": {
+    "path": "/assets/orchard_mango.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4dc8025ba1171c2df65bc8dcba15333577b1e09ee8970eed6abeb865ea3795cf"
+  },
+  "orchard_coconut": {
+    "path": "/assets/orchard_coconut.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "89591a3024b0c043f7eddd017b3064c7b88c68407920b3008cde98bc17a3ad29"
+  },
+  "orchard_lemon": {
+    "path": "/assets/orchard_lemon.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "122b88510187350c84f32a1cbcaf263056cc68b53f5bcd78a916fd77318cf27f"
+  },
+  "duck_shelter": {
+    "path": "/assets/duck_shelter.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "20cd4c21912d1f8ffaf72b179f7ce0b14d8a93c1ca139325c0e6d8639f57eb54"
+  },
+  "goat_shelter": {
+    "path": "/assets/goat_shelter.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5c44a82201d1e1c093821d3fc8e3f743beafdeb791414963a82d68a0a8358c01"
+  },
+  "alpaca_shelter": {
+    "path": "/assets/alpaca_shelter.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6b74ea846c8a58addafc12ae714a5672ae44a4474636f60d8b986c88839352a2"
+  },
+  "silkworm_shelter": {
+    "path": "/assets/silkworm_shelter.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5c44a82201d1e1c093821d3fc8e3f743beafdeb791414963a82d68a0a8358c01"
+  },
+  "juicer": {
+    "path": "/assets/juicer.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ef38b51f5e89d60fae00b35a1a2f65341687d4735aeb853124d7ccecf12a4a71"
+  },
+  "oil_press": {
+    "path": "/assets/oil_press.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "68b833a882245a10fc051c0018b7c8c1ca49ddd938e71e99488ac0fc90793db4"
+  },
+  "rice_mill": {
+    "path": "/assets/rice_mill.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "bb2c59690bb49a8557717eedcf0c69b5dbc3bb264f63c8837e721f0998819b2c"
+  },
+  "coffee_roaster": {
+    "path": "/assets/coffee_roaster.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "193401481aff1915570c993d2b2385c5c285282b26c8587542c65227a8abf272"
+  },
+  "tea_house": {
+    "path": "/assets/tea_house.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "788728313a1072d53e471eb4201174c6a6449376b250e5c7dc7ea918c184514f"
+  },
+  "salad_kitchen": {
+    "path": "/assets/salad_kitchen.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "14e5fa4a5350f1bb823d927ed6c0acdec7b604ac8735b7d56d115f1b329f5104"
+  },
+  "confectionery": {
+    "path": "/assets/confectionery.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "2187b7bbce8b10c0bf5fea0f3bfd315c4f6a7419a220108b85bad6deca521b85"
+  },
+  "textile_workshop": {
+    "path": "/assets/textile_workshop.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a34a634464c9e4be90c9fe4907c4f28baa90ca525dabc0de6aad5ab6f7b7140d"
+  },
+  "preserve_kitchen": {
+    "path": "/assets/preserve_kitchen.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ef38b51f5e89d60fae00b35a1a2f65341687d4735aeb853124d7ccecf12a4a71"
+  },
+  "fence_low": {
+    "path": "/assets/fence_low.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f74521cdb26f7273610ae13957dbf199effc4216b6e5e136119061e285ba9edd"
+  },
+  "fence_tall": {
+    "path": "/assets/fence_tall.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "35a895de3605167c4954b1101f7d342da201c79531ecc2b2577fa06d608c37e6"
+  },
+  "fence_split": {
+    "path": "/assets/fence_split.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5e1fb1e76d03e87c9a714f122c5dead12908e1115e1cf656199a8cd8f1c1942c"
+  },
+  "picket_white": {
+    "path": "/assets/picket_white.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c09fa215da65aae591d537b2f1a0d3cba297b772a0dbc2fa61989dc452142ad1"
+  },
+  "gate_double": {
+    "path": "/assets/gate_double.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8cfb7ed3ac1a0e6e3fd1494dd615fdf4ddb68017f22ebdd541b594c09a554fc3"
+  },
+  "arch_vine": {
+    "path": "/assets/arch_vine.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "35a895de3605167c4954b1101f7d342da201c79531ecc2b2577fa06d608c37e6"
+  },
+  "trellis_pea": {
+    "path": "/assets/trellis_pea.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c09fa215da65aae591d537b2f1a0d3cba297b772a0dbc2fa61989dc452142ad1"
+  },
+  "stone_wall": {
+    "path": "/assets/stone_wall.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5e1fb1e76d03e87c9a714f122c5dead12908e1115e1cf656199a8cd8f1c1942c"
+  },
+  "path_clay": {
+    "path": "/assets/path_clay.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761e8f39577e54e23826f89641ee2eaf322e30708a3a55de3230b559996f321d"
+  },
+  "brick_path": {
+    "path": "/assets/brick_path.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f84909e505b95c97bf53101e2056fbea877cfe0cf3a69588323295eeae29cbc7"
+  },
+  "boardwalk": {
+    "path": "/assets/boardwalk.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5e7009dc76c0e06c9ec266e663bcf81f573559eda91b9fe300ac69aacebf46b2"
+  },
+  "gravel_path": {
+    "path": "/assets/gravel_path.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7de54dd4144397f29b2c9813cfb23a3aee09b904f1e28b8d85380af767bc0017"
+  },
+  "stepping_slate": {
+    "path": "/assets/stepping_slate.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7de54dd4144397f29b2c9813cfb23a3aee09b904f1e28b8d85380af767bc0017"
+  },
+  "pond_corner": {
+    "path": "/assets/pond_corner.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f268ef8b54f3c03af21531cec2890575fcac2d5a95e1ba8e51a4172a1bdbaffb"
+  },
+  "rose_bush": {
+    "path": "/assets/rose_bush.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "89591a3024b0c043f7eddd017b3064c7b88c68407920b3008cde98bc17a3ad29"
+  },
+  "tulip_bed": {
+    "path": "/assets/tulip_bed.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "77eed1b7e6f188d125c35a785f07c9f8272ab2e41ada6f13fbf44170b5c847b7"
+  },
+  "orchid_pot": {
+    "path": "/assets/orchid_pot.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4dc8025ba1171c2df65bc8dcba15333577b1e09ee8970eed6abeb865ea3795cf"
+  },
+  "hedge_round": {
+    "path": "/assets/hedge_round.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "122b88510187350c84f32a1cbcaf263056cc68b53f5bcd78a916fd77318cf27f"
+  },
+  "tree_birch": {
+    "path": "/assets/tree_birch.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a9f8c8fa655a363ab61e466a2d4add1af1feb470ef0bb78b9e873e945c1aeb9d"
+  },
+  "tree_willow": {
+    "path": "/assets/tree_willow.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7e01a771c1f551fd8b32957f87c77d4a88b3357444477dc2a6d41043ea24a9ec"
+  },
+  "tree_maple": {
+    "path": "/assets/tree_maple.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4dc8025ba1171c2df65bc8dcba15333577b1e09ee8970eed6abeb865ea3795cf"
+  },
+  "planter_herbs": {
+    "path": "/assets/planter_herbs.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "77eed1b7e6f188d125c35a785f07c9f8272ab2e41ada6f13fbf44170b5c847b7"
+  },
+  "bench_curved": {
+    "path": "/assets/bench_curved.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "761d9094ac830ac1af72cf436839dd0f7f70b457502e7dbd33c66ebc7c116a67"
+  },
+  "bench_backless": {
+    "path": "/assets/bench_backless.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "0ea25ec4b0a3777081771e9587ab2a1310722e7f333914ef6cf83a403a278de1"
+  },
+  "chair_cottage": {
+    "path": "/assets/chair_cottage.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "76065d313010b2f01e6efd329ea73a337448a9e80059ca2db10b88175995a060"
+  },
+  "stool_wood": {
+    "path": "/assets/stool_wood.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b9548cfee7a0ffd3a58d39c34797c3ba92308440c4d1749366d47b51331ab8d7"
+  },
+  "picnic_table": {
+    "path": "/assets/picnic_table.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d63c39d8b3b80424907ebf86773ebf2894cdb73abd4255c41f91d160357befe7"
+  },
+  "swing_seat": {
+    "path": "/assets/swing_seat.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "76065d313010b2f01e6efd329ea73a337448a9e80059ca2db10b88175995a060"
+  },
+  "lamp_hanging": {
+    "path": "/assets/lamp_hanging.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "871e6fd8738aadb74ae148759d5ccf82797d37777f6ff2655bd52f6ded116a62"
+  },
+  "lamp_double": {
+    "path": "/assets/lamp_double.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5eeecf63ef928a6883b44cd6f018a815d018d5f27e8b558655e3dee2224c283a"
+  },
+  "fountain_stone": {
+    "path": "/assets/fountain_stone.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "857c82c594f9775f96b40a0fee2b361e2db690e0caf25da16c2c62b50870b983"
+  },
+  "birdbath": {
+    "path": "/assets/birdbath.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "aad6372d130ed2b4a252aebf475afbe8ed4168ddd10ce8dd995344b153cffbb0"
+  },
+  "barrel_half": {
+    "path": "/assets/barrel_half.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "86c2defada5c64d9f4d2d98e6efb5d8b95f3fe31ce9a0ed6dbf3e1d8280540ee"
+  },
+  "crate_stack": {
+    "path": "/assets/crate_stack.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "30615b46f1a6543b648e264717ea0e354d276e2e5f61f5cdcda2b753294a0643"
+  },
+  "hay_bale_round": {
+    "path": "/assets/hay_bale_round.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8512b45babcd7ca074cc2e6c73819ee126a35df098d732e65f8f1c0ccf374023"
+  },
+  "sign_farm": {
+    "path": "/assets/sign_farm.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1d0cfcc8eb71a1f5f28509ce3044923e785b8597a6027253f24c05f1e793dcdb"
+  },
+  "wagon_cargo": {
+    "path": "/assets/wagon_cargo.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3f9d0cb90dea44c458bb41653d353f1b1ac918d5ecf847e76ee80c71d26a0558"
+  },
+  "watering_can_copper": {
+    "path": "/assets/watering_can_copper.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4efc5b51b2a56f60655ee187c5d09d22f1480f849669c6bd44f55380b87713d7"
+  },
+  "scarecrow_patch": {
+    "path": "/assets/scarecrow_patch.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b49ae2953eb0aff860f4d1dc02541df5ce8e9ec8ba7cef608963b90a114b1774"
+  },
+  "windmill_wood": {
+    "path": "/assets/windmill_wood.png",
+    "width": 96,
+    "height": 104,
+    "anchor": [
+      48,
+      85
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8d6c7ffb6712ab4c79eaa12a0a72be9817eb74da3ad2f60db6c1cfd7cd0ad2b9"
+  },
+  "pet_shelter": {
+    "path": "/assets/pet_shelter.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5c44a82201d1e1c093821d3fc8e3f743beafdeb791414963a82d68a0a8358c01"
+  },
   "cow-0": {
     "path": "/assets/cow-0.png",
     "width": 74,
@@ -1174,6 +2672,342 @@
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
     "sha256": "307f07acad65756ebce4f9319c6e8bc4496adca606d38d9f9343704dc68dfe78"
+  },
+  "duck-0": {
+    "path": "/assets/duck-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "878540ad59c700b428d2e941db254a1b6dfaee0be593ff514c12f08885146eae"
+  },
+  "duck-1": {
+    "path": "/assets/duck-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d4bec4e953fa7e4c2b2c0d696571a498cb2946d1217d2c84c850a8bfb2bb3a1d"
+  },
+  "duck-2": {
+    "path": "/assets/duck-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1af94b0eff584b27a5d3f58646d9d5c322480a51afb6d5d6655178fde79146a1"
+  },
+  "goat-0": {
+    "path": "/assets/goat-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "35dae42ef09b2845a6eb7f29130cd3228abae97ef40befa832c8b9ed4fd4b182"
+  },
+  "goat-1": {
+    "path": "/assets/goat-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d06bc1d6cad8b61c93b27c12047ebd9a2bff80f6ad0610a02a30df9953d97696"
+  },
+  "goat-2": {
+    "path": "/assets/goat-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c65b777320798c908630b1c40c54962c674ee75a460979a34eb0a1dcc11cc90b"
+  },
+  "alpaca-0": {
+    "path": "/assets/alpaca-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7b04f49cfe9f29c071c373e447d17f973017136ca6adb31195730d73a2867e09"
+  },
+  "alpaca-1": {
+    "path": "/assets/alpaca-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ebbbffdea0989ebf50163e720d10143b6a3fdb05d3eb9f1ece94ab016edd767d"
+  },
+  "alpaca-2": {
+    "path": "/assets/alpaca-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "407b4407f10e373c866bb644aeeb4e5dafccbfb4970e531a59b6e88fcd8bd5af"
+  },
+  "silkworm-0": {
+    "path": "/assets/silkworm-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "19ba92fb6fcb420fa0050f13af9e2be9c8f1e58dd0f364917a18a9f08e8771b4"
+  },
+  "silkworm-1": {
+    "path": "/assets/silkworm-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6b14d6841f846f5814126bd9d22f4172a4eff640c0fb425b4f4611022e1c1a09"
+  },
+  "silkworm-2": {
+    "path": "/assets/silkworm-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b62051d4cb4fc88589648e4dc9b3a1666e9a95127790849f255a54f36f24efff"
+  },
+  "dog-0": {
+    "path": "/assets/dog-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1099a84bc07a178b5b546e1d3f05c84739c99b495624f14ae7b6767778c778ba"
+  },
+  "dog-1": {
+    "path": "/assets/dog-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d79951efa40a3076985b72128172478d0f8680981cf9ef16d1927e5e587f5456"
+  },
+  "dog-2": {
+    "path": "/assets/dog-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6dcb0a5946351cf8cb92259ad5e8bf813b1c7aafecb17e0e66b74d9d45416b6e"
+  },
+  "cat-0": {
+    "path": "/assets/cat-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "75d545a42683dd0438a19de4dff0dfa7f747b76baa27e704705a86957b40cbd9"
+  },
+  "cat-1": {
+    "path": "/assets/cat-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e21ad5992117a41017ef47da0688a1b8ece1cc36c07b835a06ecde809bc331da"
+  },
+  "cat-2": {
+    "path": "/assets/cat-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "20ba9870f21e99595fedd8dd40e40b76e257fb531529e409114bfa6473849fda"
+  },
+  "rabbit-0": {
+    "path": "/assets/rabbit-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1aaeb8b1386ddc18c131111ffa72506ac916c725389f0ccb4a8acd6b64f202b7"
+  },
+  "rabbit-1": {
+    "path": "/assets/rabbit-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "221527ac7d613113f518ba6a21e6a025a416dc0c82f727934fcdab2ebb0dcb12"
+  },
+  "rabbit-2": {
+    "path": "/assets/rabbit-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "097fa34b49a81082bee699c08b14299f3461ba2d3c5643f2570856780d86a859"
+  },
+  "horse-0": {
+    "path": "/assets/horse-0.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "0366b5802393774e3edd9b50eb06aac79db3103b8709f67c0aaba14b0050a600"
+  },
+  "horse-1": {
+    "path": "/assets/horse-1.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "1c200a05feecd2c6aa343ebafaac0150102cb3276362d8de76fd178318b485cc"
+  },
+  "horse-2": {
+    "path": "/assets/horse-2.png",
+    "width": 74,
+    "height": 66,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "cc31561be75007f7a69f7efa03e6bcd9358983777657bfb44c27bbe4de9734eb"
   },
   "milk": {
     "path": "/assets/milk.png",
@@ -1524,5 +3358,957 @@
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
     "sha256": "5dcd29b907268b443aa364c3c369ffdb57a78fb6e8d2831a18ec8d1dea3b5994"
+  },
+  "apple": {
+    "path": "/assets/apple.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+  },
+  "orange": {
+    "path": "/assets/orange.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+  },
+  "pear": {
+    "path": "/assets/pear.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ff0829211630a2aad64b1623ae81427a4f322d6f05ba384bcd1724a2762e9356"
+  },
+  "peach": {
+    "path": "/assets/peach.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "cherry": {
+    "path": "/assets/cherry.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+  },
+  "mango": {
+    "path": "/assets/mango.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6577aff242b22a946dd5acf76a2d0ec7fb57cf04c219011be1c47b98af215df5"
+  },
+  "coconut": {
+    "path": "/assets/coconut.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3e5cd382f82e8e93e43039da1b8ee84e91d28fb69afb350ad4cca1fb9851a019"
+  },
+  "lemon": {
+    "path": "/assets/lemon.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+  },
+  "duck_egg": {
+    "path": "/assets/duck_egg.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ff0829211630a2aad64b1623ae81427a4f322d6f05ba384bcd1724a2762e9356"
+  },
+  "duck_feed": {
+    "path": "/assets/duck_feed.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9009361219c5965cc0d3fe9736f6fa979f3600ed1c39c96967f626de39faceef"
+  },
+  "goat_milk": {
+    "path": "/assets/goat_milk.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "goat_feed": {
+    "path": "/assets/goat_feed.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7733871ab9978bca21eb7463e3f29497ab6543ca14a5f422424920c9e129d3e3"
+  },
+  "alpaca_fiber": {
+    "path": "/assets/alpaca_fiber.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ec76dc487e2406cd25310e0360a124cb6b02cef6c605783c40ef0a6e05d0c511"
+  },
+  "alpaca_feed": {
+    "path": "/assets/alpaca_feed.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7733871ab9978bca21eb7463e3f29497ab6543ca14a5f422424920c9e129d3e3"
+  },
+  "silk": {
+    "path": "/assets/silk.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b725ed277f975d7841ea32ff722393597583b5a3d9561cfda96dd35c3f521d04"
+  },
+  "silkworm_feed": {
+    "path": "/assets/silkworm_feed.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "db9a7f6157b3727ea25e73ae84726af07507feb3163eb3e196c028eef536dc58"
+  },
+  "apple_juice": {
+    "path": "/assets/apple_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "854e403c39407a95704eba011beb1b920a6575d81a829b84af3163ecf89577cd"
+  },
+  "orange_juice": {
+    "path": "/assets/orange_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "pear_juice": {
+    "path": "/assets/pear_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "peach_juice": {
+    "path": "/assets/peach_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5dcd29b907268b443aa364c3c369ffdb57a78fb6e8d2831a18ec8d1dea3b5994"
+  },
+  "mango_juice": {
+    "path": "/assets/mango_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "80d9bbb69ccc3f813c0c9b7896c1c62cb23d69d63267c7c30085a055ea46aa8f"
+  },
+  "pineapple_juice": {
+    "path": "/assets/pineapple_juice.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "soybean_oil": {
+    "path": "/assets/soybean_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a28cac39d6df7651569ce4baee15b6b2f20881b88a250cf819e8147c45289848"
+  },
+  "corn_oil": {
+    "path": "/assets/corn_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "peanut_oil": {
+    "path": "/assets/peanut_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "854e403c39407a95704eba011beb1b920a6575d81a829b84af3163ecf89577cd"
+  },
+  "sunflower_oil": {
+    "path": "/assets/sunflower_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "coconut_oil": {
+    "path": "/assets/coconut_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "chili_oil": {
+    "path": "/assets/chili_oil.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a28cac39d6df7651569ce4baee15b6b2f20881b88a250cf819e8147c45289848"
+  },
+  "rice_flour": {
+    "path": "/assets/rice_flour.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "b725ed277f975d7841ea32ff722393597583b5a3d9561cfda96dd35c3f521d04"
+  },
+  "rice_noodles": {
+    "path": "/assets/rice_noodles.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c6fb9493f16a141f9553bbabaf86a9f14be9a047613a01ecad36710763b28ca4"
+  },
+  "rice_crackers": {
+    "path": "/assets/rice_crackers.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "84e60d9ed5b2a2839fab43b1395f66143774368c5a05ee745a53a11ff7600dd0"
+  },
+  "rice_cereal": {
+    "path": "/assets/rice_cereal.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6b2e6065e8a5c94c0f4d8968f6c1b25e422bb6c8f50a56f56a56cbac035401cd"
+  },
+  "rice_cakes": {
+    "path": "/assets/rice_cakes.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c6fb9493f16a141f9553bbabaf86a9f14be9a047613a01ecad36710763b28ca4"
+  },
+  "rice_bran": {
+    "path": "/assets/rice_bran.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6b2e6065e8a5c94c0f4d8968f6c1b25e422bb6c8f50a56f56a56cbac035401cd"
+  },
+  "roasted_coffee": {
+    "path": "/assets/roasted_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5dcd29b907268b443aa364c3c369ffdb57a78fb6e8d2831a18ec8d1dea3b5994"
+  },
+  "ground_coffee": {
+    "path": "/assets/ground_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3f04a2dbde6a93703dfffa461b40cbb0c34bda983c9c6eaea06f989bc7bd89ed"
+  },
+  "black_coffee": {
+    "path": "/assets/black_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "milk_coffee": {
+    "path": "/assets/milk_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "iced_coffee": {
+    "path": "/assets/iced_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "sweet_milk_coffee": {
+    "path": "/assets/sweet_milk_coffee.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "80d9bbb69ccc3f813c0c9b7896c1c62cb23d69d63267c7c30085a055ea46aa8f"
+  },
+  "dried_tea": {
+    "path": "/assets/dried_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a28cac39d6df7651569ce4baee15b6b2f20881b88a250cf819e8147c45289848"
+  },
+  "green_tea": {
+    "path": "/assets/green_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "9b99259cd5f18f86faeec49e3aba8b94f3785986732c34296fb6ffdb56176a4c"
+  },
+  "milk_tea": {
+    "path": "/assets/milk_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3f04a2dbde6a93703dfffa461b40cbb0c34bda983c9c6eaea06f989bc7bd89ed"
+  },
+  "lemon_tea": {
+    "path": "/assets/lemon_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "80d9bbb69ccc3f813c0c9b7896c1c62cb23d69d63267c7c30085a055ea46aa8f"
+  },
+  "peach_tea": {
+    "path": "/assets/peach_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "854e403c39407a95704eba011beb1b920a6575d81a829b84af3163ecf89577cd"
+  },
+  "iced_tea": {
+    "path": "/assets/iced_tea.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "garden_salad": {
+    "path": "/assets/garden_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "cucumber_salad": {
+    "path": "/assets/cucumber_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+  },
+  "cabbage_salad": {
+    "path": "/assets/cabbage_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3e5cd382f82e8e93e43039da1b8ee84e91d28fb69afb350ad4cca1fb9851a019"
+  },
+  "broccoli_salad": {
+    "path": "/assets/broccoli_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "egg_salad": {
+    "path": "/assets/egg_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "fruit_salad": {
+    "path": "/assets/fruit_salad.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+  },
+  "honey_candy": {
+    "path": "/assets/honey_candy.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "559cd842331e74b8eb39c36634c13ceebbdd17c64e959e1a3d78aff491ee24a3"
+  },
+  "fruit_candy": {
+    "path": "/assets/fruit_candy.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "caramel": {
+    "path": "/assets/caramel.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "172deea9c8fa68cf23228aee297bd93bf15c8af4ef5fe6b239284f525b9e2e1b"
+  },
+  "coconut_sweets": {
+    "path": "/assets/coconut_sweets.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6577aff242b22a946dd5acf76a2d0ec7fb57cf04c219011be1c47b98af215df5"
+  },
+  "peanut_brittle": {
+    "path": "/assets/peanut_brittle.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "568d49cea559e47184bdbb3eb6f1c297b378a9df341b7bf6f5ae42d51759ca5d"
+  },
+  "cotton_yarn": {
+    "path": "/assets/cotton_yarn.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6b2e6065e8a5c94c0f4d8968f6c1b25e422bb6c8f50a56f56a56cbac035401cd"
+  },
+  "cotton_cloth": {
+    "path": "/assets/cotton_cloth.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "84e60d9ed5b2a2839fab43b1395f66143774368c5a05ee745a53a11ff7600dd0"
+  },
+  "alpaca_yarn": {
+    "path": "/assets/alpaca_yarn.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "db9a7f6157b3727ea25e73ae84726af07507feb3163eb3e196c028eef536dc58"
+  },
+  "silk_thread": {
+    "path": "/assets/silk_thread.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "84e60d9ed5b2a2839fab43b1395f66143774368c5a05ee745a53a11ff7600dd0"
+  },
+  "silk_cloth": {
+    "path": "/assets/silk_cloth.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "db9a7f6157b3727ea25e73ae84726af07507feb3163eb3e196c028eef536dc58"
+  },
+  "apple_preserve": {
+    "path": "/assets/apple_preserve.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a28cac39d6df7651569ce4baee15b6b2f20881b88a250cf819e8147c45289848"
+  },
+  "mango_preserve": {
+    "path": "/assets/mango_preserve.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "854e403c39407a95704eba011beb1b920a6575d81a829b84af3163ecf89577cd"
+  },
+  "orange_marmalade": {
+    "path": "/assets/orange_marmalade.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3e5cd382f82e8e93e43039da1b8ee84e91d28fb69afb350ad4cca1fb9851a019"
+  },
+  "pickled_cucumber": {
+    "path": "/assets/pickled_cucumber.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "13b64b3aad28fbbf8c32f31944720711b4f3468aefaf7f4a943ea60f73642c29"
+  },
+  "tomato_sauce": {
+    "path": "/assets/tomato_sauce.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      67
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "df98d307406aedde528fe26de21d2164e9fc851399597933100393331eb8b93b"
+  },
+  "ready": {
+    "path": "/assets/ready.png",
+    "width": 34,
+    "height": 36,
+    "anchor": [
+      17,
+      18
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d96eee4139c10d142575763a8405dfd621f34fc0b459f0d34402d6752b27cb92"
   }
 }

@@ -1,4 +1,4 @@
-import { animals, cropIndex, goodIndex, goods, recipeIndex } from '../../data/catalogue'
+import { animals, cropIndex, customers, goodIndex, goods, orchards, recipeIndex } from '../../data/catalogue'
 import { capacity, type Game, type Order, type Stock } from './state'
 
 function random(game: Game) {
@@ -10,6 +10,7 @@ export function obtainable(game: Game, id: string, seen = new Set<string>()): bo
   const good = goodIndex[id]
   if (!good || good.level > game.level || seen.has(id)) return false
   if (cropIndex[id]) return true
+  if (orchards.some(orchard=>orchard.id===id && game.objects.some(object=>object.definition===orchard.building))) return true
   const next = new Set(seen).add(id)
   const recipe = recipeIndex[id]
   if (recipe && game.level >= recipe.level && game.objects.some(object => object.definition === recipe.building)
@@ -31,6 +32,8 @@ export function refreshOrders(game: Game, now: number) {
     choices ??= goods.filter(good=>obtainable(game,good.id)).map(good=>good.id)
     if (!choices.length) continue
     const pool = [...choices]
+    const possible = customers.filter(customer=>customer.likes.some(item=>pool.includes(item)))
+    const customer = possible[Math.floor(random(game)*possible.length)]
     const count = Math.min(pool.length,1+Math.floor(random(game)*3))
     const budget = Math.max(3,Math.floor(capacity(game)/3))
     let lines: Stock = {}
@@ -39,7 +42,9 @@ export function refreshOrders(game: Game, now: number) {
       const candidates = [...pool]
       let remaining = budget
       for (let line=0; line<count; line++) {
-        const [id] = candidates.splice(Math.floor(random(game)*candidates.length),1)
+        const preferred=line===0 ? candidates.filter(item=>customer?.likes.includes(item)) : []
+        const index=preferred.length?candidates.indexOf(preferred[Math.floor(random(game)*preferred.length)]):Math.floor(random(game)*candidates.length)
+        const [id] = candidates.splice(index,1)
         const quantity = 1+Math.floor(random(game)*Math.min(6,remaining-(count-line-1)))
         lines[id] = quantity
         remaining -= quantity
@@ -48,6 +53,6 @@ export function refreshOrders(game: Game, now: number) {
         Object.keys(other.order.lines).length === count && Object.entries(lines).every(([id,n])=>other.order?.lines[id] === n))
       if (!duplicate) break
     }
-    slot.order = { lines,...reward(lines) }
+    slot.order = { lines,...reward(lines),customer:customer?.id }
   }
 }

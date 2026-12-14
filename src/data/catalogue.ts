@@ -1,5 +1,10 @@
 import raw from './catalogue.json'
 
+export type Orchard = { id: string; building: string; seconds: number; level: number }
+export type Pet = { id: string; name: Name; level: number; cost: number; food: string }
+export type Customer = { id: string; name: Name; likes: string[] }
+export type Counter = 'planted'|'harvested'|'fed'|'collected'|'crafted'|'orders'|'sold'|'earned'|'spent'|'decorated'|'expanded'
+export type Goal = { id: string; stat: Counter; name: Name; threshold: number; coins: number; xp: number }
 export type Name = readonly string[]
 export type Crop = { id: string; name: Name; seconds: number; price: number; level: number; color: string }
 export type Animal = { id: string; name: Name; seconds: number; cost: number; level: number; feed: string; product: string; shelter: string }
@@ -11,6 +16,11 @@ export const animals: Animal[] = raw.animals
 export const buildings: Building[] = raw.buildings
 export const recipes = raw.recipes as unknown as Recipe[]
 export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods]
+export const orchards: Orchard[] = raw.orchards
+export const pets: Pet[] = raw.pets
+export const customers: Customer[] = raw.customers
+export const achievements = raw.achievements as Goal[]
+export const dailyTasks = raw.dailyTasks as Goal[]
 export const maxLevel = raw.maxLevel
 export function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
   return Object.assign(Object.create(null), Object.fromEntries(rows.map(row => [row.id, row])))
@@ -20,9 +30,14 @@ export const buildingIndex = byId(buildings)
 export const animalIndex = byId(animals)
 export const goodIndex = byId(goods)
 export const recipeIndex = byId(recipes)
+export const orchardIndex = Object.assign(Object.create(null),Object.fromEntries(orchards.map(row=>[row.building,row]))) as Record<string,Orchard>
+export const petIndex = byId(pets)
+export const customerIndex = byId(customers)
+export const achievementIndex = byId(achievements)
+export const dailyIndex = byId(dailyTasks)
 
 export function validateCatalogue() {
-  for (const rows of [crops, animals, buildings, goods, recipes]) {
+  for (const rows of [crops, animals, buildings, goods, recipes, orchards, pets]) {
     const ids = new Set<string>()
     for (const row of rows) {
       if (!/^[a-z][a-z0-9_]*$/.test(row.id) || ids.has(row.id) || !Number.isInteger(row.level) || row.level < 1 || row.level > maxLevel) {
@@ -43,6 +58,24 @@ export function validateCatalogue() {
     if (buildingIndex[animal.shelter]?.kind !== 'shelter' || !goodIndex[animal.product] || !recipeIndex[animal.feed]
       || Math.max(buildingIndex[animal.shelter].level, recipeIndex[animal.feed].level) > animal.level) throw Error('Invalid animal: ' + animal.id)
   }
+  for (const orchard of orchards) {
+    if (buildingIndex[orchard.building]?.kind !== 'orchard' || goodIndex[orchard.id]?.level !== orchard.level
+      || buildingIndex[orchard.building].level !== orchard.level || orchard.seconds <= 0) throw Error('Invalid orchard: ' + orchard.id)
+  }
+  for (const pet of pets) {
+    if (!goodIndex[pet.food] || goodIndex[pet.food].level > pet.level) throw Error('Invalid pet food: ' + pet.id)
+  }
+  for (const customer of customers) {
+    if (!customer.likes.length || customer.likes.some(id=>!goodIndex[id])) throw Error('Invalid customer: ' + customer.id)
+  }
+  for (const goals of [achievements,dailyTasks]) {
+    if (new Set(goals.map(goal=>goal.id)).size !== goals.length
+      || goals.some(goal=>![goal.threshold,goal.coins,goal.xp].every(n=>Number.isSafeInteger(n)&&n>0))) throw Error('Invalid challenge rewards')
+  }
+  if (crops.length !== 25 || orchards.length !== 8 || animals.length !== 8 || pets.length !== 4
+    || buildings.filter(row=>row.kind==='machine').length !== 15 || buildings.filter(row=>row.kind==='decoration').length !== 60
+    || recipes.length !== 80 || recipes.filter(row=>row.building==='feed').length !== 8
+    || customers.length !== 20 || achievements.length !== 50 || maxLevel !== 50) throw Error('Incomplete P2 catalogue')
   const visited = new Set<string>()
   function visit(id: string, path: Set<string>) {
     if (path.has(id)) throw Error('Recipe dependency cycle: ' + id)

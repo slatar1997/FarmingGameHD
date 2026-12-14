@@ -1,4 +1,4 @@
-import { animalIndex, cropIndex, recipeIndex } from '../../data/catalogue'
+import { animalIndex, cropIndex, orchardIndex, petIndex, recipeIndex } from '../../data/catalogue'
 import { addXP, adjustStock, capacity, hasStock, mission, stat, stockUsed, type Game } from './state'
 
 export type ProductionAction =
@@ -7,9 +7,34 @@ export type ProductionAction =
   | { type: 'feed' | 'collectAnimal'; animal: string }
   | { type: 'enqueue'; machine: string; recipe: string }
   | { type: 'collectJob'; machine: string }
+  | { type: 'collectFruit'; object: string }
+  | { type: 'feedPet'; animal: string }
 
 export function production(game: Game, action: ProductionAction, now: number): string | undefined {
   switch (action.type) {
+    case 'collectFruit': {
+      const object=game.objects.find(row=>row.id===action.object)
+      const orchard=object && orchardIndex[object.definition]
+      if(!object || !orchard) return 'unknown'
+      if(object.ready===undefined || object.ready>now) return 'not-ready'
+      if(stockUsed(game)+2>capacity(game)) return 'full'
+      adjustStock(game,{[orchard.id]:2},1)
+      object.ready=now+orchard.seconds*1000
+      stat(game,'harvested')
+      addXP(game,1)
+      return
+    }
+    case 'feedPet': {
+      const animal=game.herd.find(row=>row.id===action.animal)
+      const pet=animal&&petIndex[animal.species]
+      if(!animal||!pet) return 'unknown'
+      if(animal.petFed!==undefined&&animal.petFed+21600000>now) return 'not-ready'
+      if(!hasStock(game,{[pet.food]:1})) return 'no-stock'
+      adjustStock(game,{[pet.food]:1},-1)
+      animal.petFed=now
+      addXP(game,5)
+      return
+    }
     case 'plant': {
       const plot = game.objects.find(item => item.id === action.plot && item.definition === 'plot')
       const crop = cropIndex[action.crop]

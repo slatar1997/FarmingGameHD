@@ -23,7 +23,7 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
     {offline.update && <button onClick={async()=>{if(!await applyUpdate()) setMessage(tr(lang,'Save failed. Update postponed.','บันทึกไม่สำเร็จ จึงเลื่อนการอัปเดต'))}}>{tr(lang,'Save and update','บันทึกและอัปเดต')}</button>}
     <div className="actions">
       <button onClick={()=>exportSave(saves==='corrupt')}>{saves==='corrupt'?tr(lang,'Export recovery data','ส่งออกข้อมูลกู้คืน'):tr(lang,'Export save','ส่งออกเซฟ')}</button>
-      <label className="file-button">{tr(lang,'Import save','นำเข้าเซฟ')}<input type="file" accept=".json,application/json" disabled={saves==='read-only'||saves==='corrupt'||saves==='loading'} onChange={async event=>{
+      <label className="file-button">{tr(lang,'Import save','นำเข้าเซฟ')}<input type="file" accept=".json,application/json" disabled={saves==='read-only'||saves==='loading'} onChange={async event=>{
         const file=event.target.files?.[0]
         event.target.value=''
         if(!file) return

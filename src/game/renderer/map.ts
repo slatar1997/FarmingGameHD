@@ -4,7 +4,7 @@ import { cellKey, mapSize, project, unproject, zoneOf, type Cell } from '../core
 
 type SpriteAsset = { path: string; width: number; height: number; anchor: number[] }
 const assets: Record<string, SpriteAsset> = manifest
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animated?: boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean } }
 type TouchMode = 'browse' | 'sweep' | 'place' | 'blocked'
 export type MapOptions = {
@@ -41,6 +41,9 @@ export class FarmMap {
   private zones = ''
   private previousFrame = ''
   private frame = 0
+  private animationTimer = 0
+  private animated: MapSprite[] = []
+  private reduceMotion = false
   private holdTimer = 0
   private disposed = false
   private contextLost = false
@@ -85,6 +88,7 @@ export class FarmMap {
     if (document.hidden) {
       cancelAnimationFrame(this.frame)
       this.frame = 0
+      clearTimeout(this.animationTimer)
       this.cancelGesture()
     } else this.invalidate()
   }
@@ -107,6 +111,11 @@ export class FarmMap {
     this.resolution = next
     this.low = quality === 'low'
     this.resize()
+  }
+
+  setReducedMotion(value:boolean) {
+    this.reduceMotion=value
+    this.invalidate()
   }
 
   recenter() {
@@ -198,9 +207,10 @@ export class FarmMap {
       mesh.material.opacity = .66
     }
     const size = sprite.size ?? 1
+    const scale = size >= 3 && asset.width >= 192 ? 1.25 : 1
     const at = project({ x: sprite.x + size - 1, y: sprite.y + size - 1 })
-    mesh.position.set(at.x + asset.width / 2 - asset.anchor[0] + (sprite.offset?.x ?? 0), -at.y - asset.height / 2 + asset.anchor[1] - (sprite.offset?.y ?? 0), 0)
-    mesh.scale.set(asset.width, asset.height, 1)
+    mesh.position.set(at.x + (asset.width / 2 - asset.anchor[0])*scale + (sprite.offset?.x ?? 0), -at.y - (asset.height / 2 - asset.anchor[1])*scale - (sprite.offset?.y ?? 0), 0)
+    mesh.scale.set(asset.width*scale, asset.height*scale, 1)
     mesh.renderOrder = order
   }
 
@@ -208,6 +218,7 @@ export class FarmMap {
     const key = JSON.stringify(snapshot)
     if (key === this.previousFrame) return
     this.previousFrame = key
+    this.animated=snapshot.objects.filter(sprite=>sprite.animated)
     const zones = snapshot.zones.join(',')
     if (zones !== this.zones) {
       this.zones = zones
@@ -222,7 +233,7 @@ export class FarmMap {
       next.add(sprite.id)
       if (sprite.ready) {
         const id = 'ready:' + sprite.id
-        this.put(id, { ...sprite, sprite: 'flower', offset: { x: 23, y: -28 } }, this.markers, 100000, '#ffe18c')
+        this.put(id, { ...sprite, sprite: 'ready', offset: { x: 15, y: -37 } }, this.markers, 100000, '#ffe18c')
         next.add(id)
       }
     })
@@ -265,7 +276,20 @@ export class FarmMap {
     this.camera.bottom = -this.camera.top
     this.camera.position.set(this.center.x, -this.center.y, 10)
     this.camera.updateProjectionMatrix()
+    clearTimeout(this.animationTimer)
+    let active=false
+    for(const sprite of this.animated){
+      const mesh=this.plane.get(sprite.id)
+      if(!mesh) continue
+      const visible=Math.abs(mesh.position.x-this.center.x)*this.zoom<this.width/2+64
+        && Math.abs(-mesh.position.y-this.center.y)*this.zoom<this.height/2+64
+      if(!visible) continue
+      const stage=this.reduceMotion?0:Math.floor(time/170)%3
+      mesh.material=this.getMaterial(sprite.sprite.replace(/-0$/,'-'+stage))
+      active ||= !this.reduceMotion
+    }
     this.renderer.render(this.scene, this.camera)
+    if(active) this.animationTimer=window.setTimeout(this.invalidate,170)
   }
 
   private wheel = (event: WheelEvent) => {
@@ -359,6 +383,7 @@ export class FarmMap {
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.frame)
+    clearTimeout(this.animationTimer)
     this.cancelGesture()
     this.observer.disconnect()
     document.removeEventListener('visibilitychange', this.visibility)

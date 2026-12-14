@@ -90,3 +90,15 @@ button.hud-chip{background:var(--forest)}
 .tutorial button{background:transparent;color:var(--ink)}
 .tutorial svg{width:15px;height:15px}
 .notice{top:calc(var(--top) + 98px)}
+.truck-departure{position:absolute;z-index:2;bottom:calc(var(--bottom) + 65px);left:25%;width:78px;height:39px;pointer-events:none;animation:truck-away 1.2s ease-in forwards;filter:drop-shadow(0 4px 1px #29483d55)}
+.truck-box,.truck-cab,.truck-wheel{position:absolute;display:block}
+.truck-box{width:46px;height:27px;background:#e7ba73;border:2px solid #8c653f;bottom:8px;left:4px;border-radius:5px}
+.truck-cab{width:22px;height:24px;background:#7a9f81;border:2px solid #45634c;bottom:8px;left:49px;border-radius:6px 9px 3px 0}
+.truck-cab::before{content:"";display:block;background:#b2d2c4;width:10px;height:8px;margin:3px;border-radius:2px}
+.truck-wheel{width:12px;height:12px;background:#515047;border:2px solid #b4a58b;border-radius:50%;bottom:3px;left:54px}
+.truck-wheel.rear{left:12px}
+@keyframes truck-away{0%{transform:translateX(0);opacity:1}80%{opacity:1}100%{transform:translateX(76vw);opacity:0}}
+@media(prefers-reduced-motion:reduce){.truck-departure{display:none;animation:none}}
+[data-reduced=true] .truck-departure{display:none;animation:none}
+@media(max-width:932px){.sheet{top:calc(var(--top) + 49px)}}
+@media(max-width:640px){.panel-tabs button{padding:3px 4px;min-width:44px}.sheet-body{padding:6px}}

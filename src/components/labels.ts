@@ -15,6 +15,7 @@ export const errors: Record<string,Name> = {
   'max':['Already at maximum.','ถึงระดับสูงสุดแล้ว'],
   'unknown':['That action is unavailable.','ยังทำรายการนี้ไม่ได้'],
   'read-only':['This tab is read-only.','แท็บนี้เปิดสำหรับอ่านเท่านั้น'],
+  'claimed':['Reward already claimed.','รับรางวัลแล้ว'],
   'bad-quantity':['Choose a valid quantity.','เลือกจำนวนที่ถูกต้อง'],
   'recovery-unavailable':['Seed recovery is only available when you are stranded.','รับเมล็ดกู้เกมได้เมื่อไม่มีทางเลือกอื่น'],
 }

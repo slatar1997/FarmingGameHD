@@ -1,6 +1,6 @@
-import { useFarm } from '../store/farm'
+import { observeTime, useFarm } from '../store/farm'
 import { checkSave } from './validate'
-import { type Game } from '../game/core/state'
+import { readySince, type Game } from '../game/core/state'
 import { create } from 'zustand'
 
 type Snapshot = { revision:number; game:unknown }
@@ -54,7 +54,10 @@ function write(game:Game):Promise<boolean>{
         return
       }
       next=revision+1
-      if(existing&&'game' in checkSave(existing.game)) store.put(existing,'backup')
+      if(existing){
+        if('game' in checkSave(existing.game)) store.put(existing,'backup')
+        else store.put(existing,'recovery')
+      }
       store.put({revision:next,game},'primary')
     }
     transaction.onabort=()=>{
@@ -97,23 +100,20 @@ export async function startSaves(){
     const game='game' in first?first.game: 'game' in previous && first.error!=='version'?previous.game:undefined
     if(game){
       const now=Date.now()
-      const ready=(when:number|undefined)=>when!==undefined&&when>game.lastTime&&when<=now
-      const count=game.objects.reduce((total,object)=>total+Number(ready(object.plant?.ready))+Number(ready(object.ready))+object.jobs.filter(job=>ready(job.end)).length,0)
-        +game.herd.filter(animal=>ready(animal.ready)).length
+      const count=readySince(game,game.lastTime,now)
       status=writer&&'error' in first?'backup':status
       useFarm.getState().load(game)
       useSaves.setState({returned:count})
     }else if(primary||backup){
-      status='corrupt'
-      writer=false
+      status=writer?'corrupt':'read-only'
     }
     useSaves.setState({status})
-    useFarm.setState({writable:writer})
+    useFarm.setState({writable:writer && status!=='corrupt'})
     useFarm.subscribe((next,old)=>{
       if(next.game!==old.game&&next.writable) void enqueue(next.game)
     })
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&writer) void flushSave()
+      if(document.hidden&&useFarm.getState().writable) void flushSave()
     })
     if(writer&&status==='ready') void flushSave()
   }catch{
@@ -122,15 +122,16 @@ export async function startSaves(){
   }
 }
 export function flushSave(){
-  const {game}=useFarm.getState()
-  return enqueue({...game,lastTime:Math.max(game.lastTime,Date.now())})
+  const {game,writable}=useFarm.getState()
+  if(!writable) return Promise.resolve(false)
+  return enqueue({...game,lastTime:Math.max(game.lastTime,observeTime())})
 }
 export async function replaceSave(game:Game){
   if(!writer || !('game' in checkSave(game))) return false
-  const before=useFarm.getState().game
+  const before=useFarm.getState()
   useFarm.setState({writable:false})
   if(!await enqueue(game)){
-    useFarm.setState({game:before,writable:writer})
+    useFarm.setState({game:before.game,writable:writer&&before.writable})
     return false
   }
   useFarm.getState().load(game)
@@ -138,7 +139,8 @@ export async function replaceSave(game:Game){
   return true
 }
 export function exportSave(recovery=false){
-  const data=recovery?raw:useFarm.getState().game
+  const game=useFarm.getState().game
+  const data=recovery?raw:{...game,lastTime:Math.max(game.lastTime,observeTime())}
   if(data===undefined) return
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
   const link=document.createElement('a')
