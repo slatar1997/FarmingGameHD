@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { project } from '../src/game/core/grid'
+import { starterSave } from './fixtures/farm'
 
 test.use({hasTouch:true})
 
@@ -10,6 +11,34 @@ async function gridPoint(page:Page,x:number,y:number){
   const zoom=Math.max(.45,Math.min(1.2,canvas.width/890,canvas.height/610))
   return {x:canvas.x+canvas.width/2+(point.x-center.x)*zoom,y:canvas.y+canvas.height/2+(point.y-center.y)*zoom}
 }
+
+test('recovers a zero-coin farm from the Market and plants again by touch',async({page})=>{
+  await page.clock.install()
+  await page.goto('/')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const save={...starterSave(await page.evaluate(()=>Date.now())),coins:0,stock:{}}
+  await button('Settings').click()
+  await page.locator('input[type=file]').setInputFiles({name:'stranded.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(save))})
+  await button('Replace farm').click()
+  await expect(page.getByText('Save restored.',{exact:true})).toBeVisible()
+  await button('Close panel').click()
+  await button('Menu').click()
+  await button('Market').click()
+  await button('Recover starter seeds').click()
+  await expect(button('Recover starter seeds')).toHaveCount(0)
+  await expect(page.locator('.capacity')).toContainText('4 / 80')
+  await button('Close panel').click()
+  await button('Plant').click()
+  await button('Wheat').click()
+  const plot=await gridPoint(page,24,25)
+  await page.touchscreen.tap(plot.x,plot.y)
+  await expect(page.locator('.notice')).toContainText('Planted')
+  await button('Plant').click()
+  await page.clock.fastForward(31000)
+  await page.touchscreen.tap(plot.x,plot.y)
+  await button('Warehouse').click()
+  await expect(page.locator('.item-row').filter({hasText:'Wheat'})).toContainText('3 ×')
+})
 
 test('swipes to feed and collect from multiple chickens without repeat actions',async({page,context})=>{
   await page.clock.install()

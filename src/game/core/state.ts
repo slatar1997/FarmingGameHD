@@ -39,11 +39,11 @@ export type Game = {
 }
 
 export const warehouseTiers = [80,120,180,250,350,500,650,800,1000]
-export const warehouseCosts = [500,1200,2500,5000,10000,15000,22000,32000]
-export const warehouseLevels = [1,1,1,1,1,25,35,45]
+export const warehouseCosts = [500,1100,2200,4200,8000,13000,18500,27000]
+export const warehouseLevels = [1,4,8,13,19,25,35,45]
 export const queueCosts = [500,1000,2000]
 export const queueLevels = [11,14,17]
-export const expansionCosts = [1000,1800,2800,4000,5500,7500,10000,13000,...Array.from({length:16},(_,index)=>15000+2500*index)]
+export const expansionCosts = [1000,1800,2800,4000,5500,7500,10000,13000,...Array.from({length:16},(_,index)=>14500+1750*index)]
 export const expansionLevels = [4,6,8,10,12,14,16,18,...Array.from({length:16},(_,index)=>20+2*index)]
 
 export function createGame(now: number, rng = 375193): Game {

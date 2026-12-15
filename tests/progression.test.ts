@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { act } from '../src/game/core/actions'
-import { addXP, createGame, expansionCosts, xpToNext } from '../src/game/core/state'
+import { addXP, createGame, expansionCosts, warehouseCosts, xpToNext } from '../src/game/core/state'
 import { animals, buildings, crops, recipes } from '../src/data/catalogue'
 
 it('retains the full initial crop, livestock, machine and recipe tables',()=>{
@@ -21,4 +21,16 @@ it('carries XP into the next level and lets only valid adjacent land unlock at t
   expect(expanded.game.coins).toBe(game.coins-expansionCosts[0]+20)
   expect(expanded.game.zones).toEqual([12,13])
   expect(act(expanded.game,{type:'place',definition:'plot',at:{x:30,y:22}},1).ok).toBe(true)
+})
+
+it('keeps the early thresholds and unlocks the second capacity tier at level 4',()=>{
+  expect(xpToNext(10)).toBe(1850)
+  expect(xpToNext(35)).toBe(15850)
+  const starter={...createGame(0),coins:5000}
+  const first=act(starter,{type:'upgradeWarehouse'},0)
+  expect(first.ok).toBe(true)
+  expect(act(first.game,{type:'upgradeWarehouse'},0)).toMatchObject({ok:false,error:'locked'})
+  const later={...first.game,level:4}
+  const second=act(later,{type:'upgradeWarehouse'},0)
+  expect(second.game).toMatchObject({warehouseTier:2,coins:later.coins-warehouseCosts[1]})
 })

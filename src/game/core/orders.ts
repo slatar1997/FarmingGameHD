@@ -19,9 +19,23 @@ export function obtainable(game: Game, id: string, seen = new Set<string>()): bo
     game.herd.some(owned => owned.species === animal.id) && (animal.feed === 'chicken_feed' || obtainable(game,animal.feed,next)))
 }
 
-export function reward(lines: Stock): Pick<Order,'coins'|'xp'> {
-  const value = Object.entries(lines).reduce((sum,[id,units]) => sum+goodIndex[id].price*units,0)
+// Quotes already saved before the balance update still pay their original value.
+const previousPrices:Readonly<Record<string,number>> = {tomato_pie:90,cake:72,strawberry_pie:130}
+export function reward(lines: Stock, previous=false): Pick<Order,'coins'|'xp'> {
+  const value = Object.entries(lines).reduce((sum,[id,units]) => sum+units*(
+    previous&&Object.hasOwn(previousPrices,id)?previousPrices[id]:goodIndex[id].price),0)
   return { coins: Math.ceil(value*135/100), xp: Math.max(5,Math.ceil(value/4)) }
+}
+
+const longCycleLimits = new Map([
+  ...orchards.map(row=>[row.id,3] as const),
+  ...animals.filter(row=>row.seconds>=600).map(row=>[row.product,3] as const),
+])
+
+export function orderLineLimit(id:string) {
+  const recipe=recipeIndex[id]
+  if(recipe && recipe.seconds>=420) return Math.min(6,3*recipe.amount)
+  return longCycleLimits.get(id)??6
 }
 
 export function refreshOrders(game: Game, now: number) {
@@ -45,7 +59,7 @@ export function refreshOrders(game: Game, now: number) {
         const preferred=line===0 ? candidates.filter(item=>customer?.likes.includes(item)) : []
         const index=preferred.length?candidates.indexOf(preferred[Math.floor(random(game)*preferred.length)]):Math.floor(random(game)*candidates.length)
         const [id] = candidates.splice(index,1)
-        const quantity = 1+Math.floor(random(game)*Math.min(6,remaining-(count-line-1)))
+        const quantity = 1+Math.floor(random(game)*Math.min(orderLineLimit(id),remaining-(count-line-1)))
         lines[id] = quantity
         remaining -= quantity
       }

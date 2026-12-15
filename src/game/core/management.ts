@@ -1,4 +1,5 @@
-import { animalIndex, buildingIndex, cropIndex, crops, goodIndex, orchardIndex, petIndex } from '../../data/catalogue'
+import { animalIndex, buildingIndex, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice } from '../../data/catalogue'
+import { hasClaimableReward } from './challenges'
 import { adjacentZone, type Cell } from './grid'
 import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
 
@@ -17,10 +18,10 @@ function positive(n: number) { return Number.isSafeInteger(n) && n > 0 && n <= 1
 
 export function canRecover(game: Game) {
   if (game.objects.some(object => object.plant || object.jobs.length || object.ready !== undefined)) return false
-  if (game.herd.some(animal => animal.ready !== undefined)) return false
-  if (Object.keys(game.stock).some(id => goodIndex[id]?.level <= game.level && quantity(game,id) > 0)) return false
+  if (game.herd.some(animal => animalIndex[animal.species] && animal.ready !== undefined)) return false
+  if (Object.keys(game.stock).some(id => goodIndex[id] && quantity(game,id)>0) || hasClaimableReward(game)) return false
   return game.objects.some(object=>object.definition==='plot')
-    && crops.filter(crop=>crop.level<=game.level).every(crop=>game.coins<crop.price*2)
+    && crops.filter(crop=>crop.level<=game.level).every(crop=>game.coins<seedPrice(crop))
     && stockUsed(game)+4<=capacity(game)
 }
 
@@ -32,7 +33,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       const id = action.type === 'buySeed' ? action.item : 'chicken_feed'
       const seed = cropIndex[id]
       if (action.type === 'buySeed' && (!seed || seed.level > game.level)) return 'locked'
-      const price = action.type === 'buySeed' ? seed.price*2 : 10
+      const price = action.type === 'buySeed' ? seedPrice(seed) : starterFeedPrice
       if (price*action.count > game.coins) return 'no-coins'
       if (stockUsed(game)+action.count > capacity(game)) return 'full'
       spend(game,price*action.count)
@@ -41,7 +42,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
     }
     case 'sell': {
       const item = goodIndex[action.item]
-      if (!item || item.level > game.level) return 'locked'
+      if (!item) return 'locked'
       if (!positive(action.count)) return 'bad-quantity'
       if (quantity(game,item.id)<action.count) return 'no-stock'
       adjustStock(game,{[item.id]:action.count},-1)

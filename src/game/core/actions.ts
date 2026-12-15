@@ -2,7 +2,8 @@ import { challenge, localDay, refreshDaily, type ChallengeAction } from './chall
 import { management, type ManagementAction } from './management'
 import { refreshOrders } from './orders'
 import { production, type ProductionAction } from './production'
-import { clock, type Game } from './state'
+import { maxLevel } from '../../data/catalogue'
+import { addXP, clock, xpToNext, type Game } from './state'
 
 export type Action = ProductionAction | ManagementAction | ChallengeAction
 export type Result = { ok: true; game: Game } | { ok: false; game: Game; error: string }
@@ -19,8 +20,10 @@ export function act(game: Game, action: Action, observed: number): Result {
 }
 export function reconcile(game: Game, observed: number): Game {
   const now = clock(game,observed)
-  if (game.daily && game.daily.date>=localDay(now) && !game.orders.some(slot=>!slot.order && slot.refillAt<=now)) return game
+  const carryXP=game.level<maxLevel && game.xp>=xpToNext(game.level)
+  if (!carryXP && game.daily && game.daily.date>=localDay(now) && !game.orders.some(slot=>!slot.order && slot.refillAt<=now)) return game
   const next = structuredClone(game)
+  if(carryXP) addXP(next,0)
   refreshOrders(next,now)
   refreshDaily(next,now)
   next.lastTime = now

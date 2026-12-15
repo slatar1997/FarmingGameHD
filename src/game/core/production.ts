@@ -10,6 +10,10 @@ export type ProductionAction =
   | { type: 'collectFruit'; object: string }
   | { type: 'feedPet'; animal: string }
 
+export function cycleXP(seconds:number,level:number,minimum:number) {
+  return Math.max(minimum,Math.floor(seconds*(60+level)/2700))
+}
+
 export function production(game: Game, action: ProductionAction, now: number): string | undefined {
   switch (action.type) {
     case 'collectFruit': {
@@ -21,7 +25,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       adjustStock(game,{[orchard.id]:2},1)
       object.ready=now+orchard.seconds*1000
       stat(game,'harvested')
-      addXP(game,1)
+      addXP(game,cycleXP(orchard.seconds,orchard.level,1))
       return
     }
     case 'feedPet': {
@@ -52,9 +56,10 @@ export function production(game: Game, action: ProductionAction, now: number): s
       const plot = game.objects.find(item => item.id === action.plot)
       if (!plot?.plant || now < plot.plant.ready) return 'not-ready'
       if (stockUsed(game)+2 > capacity(game)) return 'full'
-      adjustStock(game, { [plot.plant.crop]: 2 }, 1)
+      const crop=cropIndex[plot.plant.crop]
+      adjustStock(game, { [crop.id]: 2 }, 1)
       delete plot.plant
-      addXP(game,1)
+      addXP(game,cycleXP(crop.seconds,crop.level,1))
       stat(game,'harvested')
       mission(game,'harvest')
       return
@@ -78,7 +83,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if (stockUsed(game)+1 > capacity(game)) return 'full'
       adjustStock(game, { [species.product]: 1 }, 1)
       delete animal.ready
-      addXP(game,2)
+      addXP(game,cycleXP(species.seconds,species.level,2))
       stat(game,'collected')
       if (species.product === 'egg') mission(game,'egg')
       return
@@ -103,7 +108,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if (stockUsed(game)+recipe.amount > capacity(game)) return 'full'
       building.jobs.shift()
       adjustStock(game,{ [recipe.id]:recipe.amount },1)
-      addXP(game,2)
+      addXP(game,cycleXP(recipe.seconds,recipe.level,2))
       stat(game,'crafted')
       if (recipe.id === 'bread') mission(game,'bread')
       return

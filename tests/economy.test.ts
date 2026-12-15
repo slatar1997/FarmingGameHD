@@ -1,33 +1,76 @@
 import { expect, it } from 'vitest'
-import { goodIndex, recipes } from '../src/data/catalogue'
+import { buildingIndex, recipeIndex } from '../src/data/catalogue'
 import { reward } from '../src/game/core/orders'
-import { act } from '../src/game/core/actions'
-import { createGame } from '../src/game/core/state'
+import { act, type Action } from '../src/game/core/actions'
+import { createGame, type Game } from '../src/game/core/state'
+import { auditEconomy } from '../tools/audit-economy'
 
-it('audits recipe opportunity cost and executes a representative profitable route at levels 1, 10, 20, 35 and 50',()=>{
-  const audits=recipes.map(recipe=>{
-    const price=goodIndex[recipe.id].price*recipe.amount
-    const cost=Object.entries(recipe.inputs).reduce((sum,[id,count])=>sum+goodIndex[id].price*count,0)
-    return { recipe,margin:price-cost,profitPerMinute:(price-cost)*60/recipe.seconds }
-  })
-  expect(audits.filter(row=>row.margin<=0).map(row=>[row.recipe.id,row.margin])).toEqual([['tomato_pie',-23]])
-  expect(reward({tomato_pie:1}).coins).toBe(122)
-  expect(audits.every(row=>Number.isFinite(row.profitPerMinute))).toBe(true)
+function apply(game:Game,action:Action,now:number) {
+  const result=act(game,action,now)
+  expect(result.ok,JSON.stringify(action)).toBe(true)
+  return result.game
+}
+
+it('audits all prices, dependency chains and profitable machine investments at unlock',()=>{
+  const audit=auditEconomy()
+  expect(audit.issues).toEqual([])
+  expect(audit.machines.every(row=>row.unlockRecoveryMinutes!<=650)).toBe(true)
+  expect(audit.recipes.find(row=>row.id==='tomato_pie')).toMatchObject({inputCost:113,revenue:140,net:27,profitPerMinute:5.4})
+  expect(reward({tomato_pie:1})).toEqual({coins:189,xp:35})
+  expect(audit.milestones.map(row=>row.availableRecipes)).toEqual([1,24,52,80,80])
+  expect(audit.milestones.map(row=>row.warehouseCapacity)).toEqual([120,250,500,800,1000])
+})
+
+it('executes a profitable timed route at levels 1, 10, 20, 35 and 50',()=>{
+  const audits=auditEconomy().recipes
   const routes=[[1,'chicken_feed'],[10,'strawberry_jam'],[20,'milk_coffee'],[35,'tomato_sauce'],[50,'silk_cloth']] as const
   for(const [level,id] of routes){
-    const {recipe,margin}=audits.find(row=>row.recipe.id===id)!
+    const recipe=recipeIndex[id]
+    const audit=audits.find(row=>row.id===id)!
     expect(recipe.level).toBeLessThanOrEqual(level)
-    const time=100000
-    const game={...createGame(time),level,stock:{...recipe.inputs},coins:100000,missions:['sell','bread'] as const}
-    const object={x:23,y:22,id:'audit-machine',definition:recipe.building,jobs:[],queueTier:0}
-    const initial={...game,missions:[...game.missions],objects:[...game.objects,object]}
-    const queued=act(initial,{type:'enqueue',machine:object.id,recipe:id},time)
-    expect(queued.ok,id).toBe(true)
-    const ready=time+recipe.seconds*1000
-    const collect=act(queued.game,{type:'collectJob',machine:object.id},ready)
-    expect(collect.ok,id).toBe(true)
-    const sale=act(collect.game,{type:'sell',item:id,count:recipe.amount},ready)
-    expect(sale.ok,id).toBe(true)
-    expect(sale.game.coins-initial.coins).toBeGreaterThanOrEqual(margin)
+    const now=100000
+    const game:Game={...createGame(now),level,stock:{...recipe.inputs},missions:['sell','bread']}
+    game.coins+=buildingIndex[recipe.building].cost
+    const initial=recipe.building==='feed'?game:
+      apply(game,{type:'place',definition:recipe.building,at:{x:23,y:22}},now)
+    const machine=initial.objects.find(object=>object.definition===recipe.building)!.id
+    const queued=apply(initial,{type:'enqueue',machine,recipe:id},now)
+    expect(queued.stock).toEqual({})
+    const ready=now+recipe.seconds*1000
+    expect(act(queued,{type:'collectJob',machine},ready-1).ok).toBe(false)
+    const collected=apply(queued,{type:'collectJob',machine},ready)
+    expect(collected.stock[id]).toBe(recipe.amount)
+    expect(collected.xp).toBe(level===50?0:audit.xp)
+    const sale=apply(collected,{type:'sell',item:id,count:recipe.amount},ready)
+    expect(sale.coins-initial.coins).toBe(audit.revenue)
+    expect(audit.revenue-audit.inputCost).toBeGreaterThan(0)
   }
+})
+
+it('restarts from zero with no seed or feed, and cannot claim recovery while another reward is ready',()=>{
+  const bare:Game={...createGame(0),stock:{},coins:0,missions:['plant','harvest','feed','egg','sell']}
+  const eligible={...bare,stats:{planted:5}}
+  expect(act(eligible,{type:'recoverSeeds'},0)).toMatchObject({ok:false,error:'recovery-unavailable',game:eligible})
+  expect(apply(eligible,{type:'claimAchievement',id:'planted_1'},0).coins).toBe(40)
+  let game=apply(bare,{type:'recoverSeeds'},0)
+  expect(act(game,{type:'recoverSeeds'},0).ok).toBe(false)
+  game=apply(game,{type:'plant',plot:'plot-1',crop:'wheat'},0)
+  game=apply(game,{type:'plant',plot:'plot-2',crop:'corn'},0)
+  game=apply(game,{type:'harvest',plot:'plot-1'},30000)
+  game=apply(game,{type:'harvest',plot:'plot-2'},60000)
+  game=apply(game,{type:'enqueue',machine:'starter-mill',recipe:'chicken_feed'},60000)
+  game=apply(game,{type:'collectJob',machine:'starter-mill'},90000)
+  game=apply(game,{type:'feed',animal:'hen-1'},90000)
+  game=apply(game,{type:'collectAnimal',animal:'hen-1'},210000)
+  game=apply(game,{type:'sell',item:'egg',count:1},210000)
+  expect(game).toMatchObject({coins:12,stock:{wheat:2,corn:2,chicken_feed:2}})
+  expect(apply(game,{type:'buyFeed',count:1},210000).coins).toBe(2)
+})
+
+it('allows an older imported inventory to free full storage even if the item unlock is above the farm level',()=>{
+  const bare={...createGame(0),stock:{silk_cloth:80},coins:0}
+  expect(act(bare,{type:'recoverSeeds'},0)).toMatchObject({ok:false,error:'recovery-unavailable'})
+  const sold=apply(bare,{type:'sell',item:'silk_cloth',count:3},0)
+  expect(sold.stock.silk_cloth).toBe(77)
+  expect(apply(sold,{type:'buySeed',item:'wheat',count:1},0).stock.wheat).toBe(1)
 })

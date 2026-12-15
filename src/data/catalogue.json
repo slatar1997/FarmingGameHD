@@ -376,8 +376,8 @@
         "Silkworm",
         "หนอนไหม"
       ],
-      "seconds": 1800,
-      "cost": 4000,
+      "seconds": 1500,
+      "cost": 2400,
       "level": 28,
       "feed": "silkworm_feed",
       "product": "silk",
@@ -909,7 +909,7 @@
       ],
       "kind": "shelter",
       "size": 2,
-      "cost": 2500,
+      "cost": 1800,
       "level": 22,
       "sprite": "alpaca_shelter"
     },
@@ -921,7 +921,7 @@
       ],
       "kind": "shelter",
       "size": 2,
-      "cost": 4000,
+      "cost": 2000,
       "level": 28,
       "sprite": "silkworm_shelter"
     },
@@ -945,7 +945,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 3700,
+      "cost": 3000,
       "level": 15,
       "sprite": "oil_press"
     },
@@ -957,7 +957,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 4400,
+      "cost": 2400,
       "level": 16,
       "sprite": "rice_mill"
     },
@@ -993,7 +993,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 6500,
+      "cost": 4200,
       "level": 21,
       "sprite": "salad_kitchen"
     },
@@ -1005,7 +1005,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 7200,
+      "cost": 3000,
       "level": 24,
       "sprite": "confectionery"
     },
@@ -1017,7 +1017,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 7900,
+      "cost": 3000,
       "level": 27,
       "sprite": "textile_workshop"
     },
@@ -1029,7 +1029,7 @@
       ],
       "kind": "machine",
       "size": 2,
-      "cost": 8600,
+      "cost": 4000,
       "level": 32,
       "sprite": "preserve_kitchen"
     },
@@ -1663,7 +1663,7 @@
         "Tomato pie",
         "พายมะเขือเทศ"
       ],
-      "price": 90,
+      "price": 140,
       "level": 5,
       "sprite": "tomato_pie"
     },
@@ -1673,7 +1673,7 @@
         "Cake",
         "เค้ก"
       ],
-      "price": 72,
+      "price": 80,
       "level": 6,
       "sprite": "cake"
     },
@@ -1683,7 +1683,7 @@
         "Strawberry pie",
         "พายสตรอว์เบอร์รี"
       ],
-      "price": 130,
+      "price": 150,
       "level": 8,
       "sprite": "strawberry_pie"
     },
@@ -3715,7 +3715,7 @@
       ],
       "threshold": 25,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "harvested_3",
@@ -3727,7 +3727,7 @@
       ],
       "threshold": 100,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "harvested_4",
@@ -3739,7 +3739,7 @@
       ],
       "threshold": 500,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "harvested_5",
@@ -3751,7 +3751,7 @@
       ],
       "threshold": 2000,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "planted_1",
@@ -3775,7 +3775,7 @@
       ],
       "threshold": 25,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "planted_3",
@@ -3787,7 +3787,7 @@
       ],
       "threshold": 100,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "planted_4",
@@ -3799,7 +3799,7 @@
       ],
       "threshold": 500,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "planted_5",
@@ -3811,7 +3811,7 @@
       ],
       "threshold": 2000,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "fed_1",
@@ -3835,7 +3835,7 @@
       ],
       "threshold": 15,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "fed_3",
@@ -3847,7 +3847,7 @@
       ],
       "threshold": 50,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "fed_4",
@@ -3859,7 +3859,7 @@
       ],
       "threshold": 200,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "fed_5",
@@ -3871,7 +3871,7 @@
       ],
       "threshold": 800,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "collected_1",
@@ -3895,7 +3895,7 @@
       ],
       "threshold": 15,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "collected_3",
@@ -3907,7 +3907,7 @@
       ],
       "threshold": 50,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "collected_4",
@@ -3919,7 +3919,7 @@
       ],
       "threshold": 200,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "collected_5",
@@ -3931,7 +3931,7 @@
       ],
       "threshold": 800,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "crafted_1",
@@ -3955,7 +3955,7 @@
       ],
       "threshold": 20,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "crafted_3",
@@ -3967,7 +3967,7 @@
       ],
       "threshold": 80,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "crafted_4",
@@ -3979,7 +3979,7 @@
       ],
       "threshold": 300,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "crafted_5",
@@ -3991,7 +3991,7 @@
       ],
       "threshold": 1200,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "orders_1",
@@ -4015,7 +4015,7 @@
       ],
       "threshold": 10,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "orders_3",
@@ -4027,7 +4027,7 @@
       ],
       "threshold": 40,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "orders_4",
@@ -4039,7 +4039,7 @@
       ],
       "threshold": 150,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "orders_5",
@@ -4051,7 +4051,7 @@
       ],
       "threshold": 500,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "sold_1",
@@ -4075,7 +4075,7 @@
       ],
       "threshold": 50,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "sold_3",
@@ -4087,7 +4087,7 @@
       ],
       "threshold": 250,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "sold_4",
@@ -4099,7 +4099,7 @@
       ],
       "threshold": 1000,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "sold_5",
@@ -4111,7 +4111,7 @@
       ],
       "threshold": 5000,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "earned_1",
@@ -4135,7 +4135,7 @@
       ],
       "threshold": 1500,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "earned_3",
@@ -4147,7 +4147,7 @@
       ],
       "threshold": 7500,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "earned_4",
@@ -4159,7 +4159,7 @@
       ],
       "threshold": 40000,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "earned_5",
@@ -4171,7 +4171,7 @@
       ],
       "threshold": 200000,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "decorated_1",
@@ -4195,7 +4195,7 @@
       ],
       "threshold": 5,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "decorated_3",
@@ -4207,7 +4207,7 @@
       ],
       "threshold": 15,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "decorated_4",
@@ -4219,7 +4219,7 @@
       ],
       "threshold": 35,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "decorated_5",
@@ -4231,7 +4231,7 @@
       ],
       "threshold": 60,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     },
     {
       "id": "expanded_1",
@@ -4255,7 +4255,7 @@
       ],
       "threshold": 3,
       "coins": 160,
-      "xp": 20
+      "xp": 25
     },
     {
       "id": "expanded_3",
@@ -4267,7 +4267,7 @@
       ],
       "threshold": 8,
       "coins": 360,
-      "xp": 30
+      "xp": 75
     },
     {
       "id": "expanded_4",
@@ -4279,7 +4279,7 @@
       ],
       "threshold": 16,
       "coins": 640,
-      "xp": 40
+      "xp": 200
     },
     {
       "id": "expanded_5",
@@ -4291,7 +4291,7 @@
       ],
       "threshold": 24,
       "coins": 1000,
-      "xp": 50
+      "xp": 600
     }
   ],
   "dailyTasks": [
@@ -4315,7 +4315,7 @@
       ],
       "threshold": 3,
       "coins": 35,
-      "xp": 10
+      "xp": 12
     },
     {
       "id": "sold",
@@ -4337,7 +4337,7 @@
       ],
       "threshold": 2,
       "coins": 45,
-      "xp": 10
+      "xp": 14
     },
     {
       "id": "collected",
@@ -4348,7 +4348,7 @@
       ],
       "threshold": 2,
       "coins": 45,
-      "xp": 10
+      "xp": 16
     },
     {
       "id": "crafted",
@@ -4359,7 +4359,7 @@
       ],
       "threshold": 2,
       "coins": 55,
-      "xp": 10
+      "xp": 20
     },
     {
       "id": "orders",
@@ -4370,7 +4370,7 @@
       ],
       "threshold": 1,
       "coins": 65,
-      "xp": 10
+      "xp": 24
     }
   ]
 }

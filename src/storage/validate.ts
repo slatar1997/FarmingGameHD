@@ -1,6 +1,6 @@
-import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
+import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, previousXPToNext, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
-import { capacity, stockUsed, warehouseTiers, xpToNext, type Game } from '../game/core/state'
+import { capacity, stockUsed, warehouseTiers, type Game } from '../game/core/state'
 import { reward } from '../game/core/orders'
 
 export type SaveError = 'invalid' | 'version'
@@ -15,7 +15,7 @@ export function checkSave(value:unknown):CheckedSave {
   const invalid={error:'invalid'} as const
   if(!dictionary(value)) return invalid
   if(value.schemaVersion!==1) return int(value.schemaVersion,1)?{error:'version'}:invalid
-  if(!int(value.level,1,maxLevel) || !int(value.xp,0,xpToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime,0,8.64e15)
+  if(!int(value.level,1,maxLevel) || !int(value.xp,0,previousXPToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime,0,8.64e15)
     || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,warehouseTiers.length-1)) return invalid
   if(!dictionary(value.stock) || !Object.entries(value.stock).every(([key,n])=>Object.hasOwn(goodIndex,key)&&int(n,1,1000))) return invalid
   const stats=['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded']
@@ -83,8 +83,12 @@ export function checkSave(value:unknown):CheckedSave {
     const lines=Object.entries(order.lines)
     if(lines.length<1||lines.length>3||!lines.every(([item,n])=>Object.hasOwn(goodIndex,item)&&int(n,1,6))) return invalid
     if(order.customer!==undefined && (!id(order.customer)||!Object.hasOwn(customerIndex,order.customer))) return invalid
-    const expected=reward(order.lines as Record<string,number>)
-    if(expected.coins!==order.coins||expected.xp!==order.xp) return invalid
+    const linesStock=order.lines as Record<string,number>
+    const expected=reward(linesStock)
+    if(expected.coins!==order.coins||expected.xp!==order.xp){
+      const previous=reward(linesStock,true)
+      if(previous.coins!==order.coins||previous.xp!==order.xp) return invalid
+    }
   }
   const game=value as Game
   if(game.objects.some(object=>object.id.startsWith('object-')&&Number(object.id.slice(7))>=game.nextId)

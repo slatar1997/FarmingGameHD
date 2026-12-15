@@ -40,6 +40,9 @@ export const customerIndex = byId(customers)
 export const achievementIndex = byId(achievements)
 export const dailyIndex = byId(dailyTasks)
 export const missionIndex = byId(missions)
+export const seedPrice = (crop: Crop) => crop.price*2
+export const starterFeedPrice = 10
+export const previousXPToNext = (level:number) => 50*level+15*level*(level-1)
 
 export function validateCatalogue() {
   for (const rows of [crops, animals, buildings, goods, recipes, orchards, pets]) {
@@ -81,7 +84,8 @@ export function validateCatalogue() {
     || buildings.filter(row=>row.kind==='machine').length !== 15 || buildings.filter(row=>row.kind==='decoration').length !== 60
     || recipes.length !== 80 || recipes.filter(row=>row.building==='feed').length !== 8
     || customers.length !== 20 || achievements.length !== 50 || maxLevel !== 50) throw Error('Incomplete P2 catalogue')
-  if(levels.length!==maxLevel || levels.some((row,index)=>row.level!==index+1 || row.nextXP!==50*row.level+15*row.level*(row.level-1) || row.reward!==20*row.level)) throw Error('Invalid level progression')
+  if(levels.length!==maxLevel || levels.some((row,index)=>row.level!==index+1 ||
+    row.nextXP!==previousXPToNext(row.level)-6*Math.max(0,row.level-10)**2 || row.reward!==20*row.level)) throw Error('Invalid level progression')
   if(missions.length!==10 || Object.keys(missionIndex).length!==10 || missions.some(row=>row.coins!==20||row.xp!==10)) throw Error('Invalid mission reward data')
   for (const entry of [...buildings,...goods]) if(!Object.hasOwn(sprites,entry.sprite)) throw Error('Unmapped art: ' + entry.id)
   for (const creature of [...animals,...pets]) for (let stage=0;stage<3;stage++) {

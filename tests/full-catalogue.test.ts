@@ -10,7 +10,7 @@ function apply(game:Game,command:Action,now:number) {
   expect(result.ok,JSON.stringify(command)).toBe(true)
   return result.game
 }
-it('retains 25 canonical recipes and prices all 51 new non-feed goods at a 20% or greater margin',()=>{
+it('retains 25 canonical recipes and prices the 51 expansion goods at a 20% or greater margin',()=>{
   const gdd=readFileSync('GDD.md','utf8')
   const canonical=[...gdd.matchAll(/^- (\w+) \| (\w+):(\d+) \| (.+?) \|(\d+)\|(\d+)\|(\d+)$/gm)]
   expect(canonical).toHaveLength(25)
@@ -19,9 +19,11 @@ it('retains 25 canonical recipes and prices all 51 new non-feed goods at a 20% o
       id,building,amount:Number(amount),seconds:Number(seconds),level:Number(level),
       inputs:Object.fromEntries(inputs.split(' ').map(token=>{const [ingredient,n]=token.split(':');return [ingredient,Number(n)]})),
     })
-    expect(goodIndex[id].price).toBe(Number(price))
+    const balancedPrices:Record<string,number>={tomato_pie:140,cake:80,strawberry_pie:150}
+    expect(goodIndex[id].price).toBe(balancedPrices[id]??Number(price))
   }
-  const later=recipes.filter(recipe=>buildings.find(building=>building.id===recipe.building)!.cost>=3000)
+  const canonicalIds=new Set(canonical.map(row=>row[2]))
+  const later=recipes.filter(recipe=>!canonicalIds.has(recipe.id)&&recipe.building!=='feed')
   expect(later).toHaveLength(51)
   for(const recipe of later){
     const cost=Object.entries(recipe.inputs).reduce((sum,[id,n])=>sum+goodIndex[id].price*n,0)
@@ -72,7 +74,7 @@ it('supports all 24 purchases, the level cap and the final warehouse tier',()=>{
   expect(game.level).toBe(50)
   expect(game.xp).toBe(0)
   expect(expansionCosts).toHaveLength(24)
-  expect(expansionCosts.slice(8)).toEqual(Array.from({length:16},(_,i)=>15000+i*2500))
+  expect(expansionCosts.slice(8)).toEqual(Array.from({length:16},(_,i)=>14500+i*1750))
   expect(expansionLevels.at(-1)).toBe(50)
   const path=[13,14,9,4,3,2,1,0,5,6,7,8,11,10,15,16,17,18,19,24,23,22,21,20]
   for(const zone of path) game=apply(game,{type:'expand',zone},0)

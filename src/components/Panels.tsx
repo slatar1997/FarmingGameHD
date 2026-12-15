@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex } from '../data/catalogue'
+import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex, seedPrice, starterFeedPrice } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
 import { adjacentZone } from '../game/core/grid'
 import { canRecover } from '../game/core/management'
@@ -36,7 +36,7 @@ export function Market({game,lang,send}:Props) {
   const unavailable=free===0?tr(lang,'Storage full','โกดังเต็ม'):tr(lang,'Need more coins','เหรียญไม่พอ')
   const feed=goodIndex.chicken_feed
   const seedRow=(crop:typeof crops[number])=>{
-    const price=crop.price*2
+    const price=seedPrice(crop)
     const name=label(lang,crop.name)
     return <Row key={crop.id} sprite={crop.id+'-2'} name={name}
       detail={<>{price} {coin} · {quantity(game,crop.id)} {tr(lang,'owned','ในโกดัง')}
@@ -51,18 +51,18 @@ export function Market({game,lang,send}:Props) {
     <PanelTabs label={tr(lang,'Market actions','รายการในตลาด')} active={selling?'sell':'buy'}
       items={[[ 'buy',tr(lang,'Buy supplies','ซื้อเสบียง')],['sell',tr(lang,'Sell stock','ขายสินค้า')]]}
       choose={id=>setSelling(id==='sell')}/>
+    {canRecover(game) && <button onClick={()=>send({type:'recoverSeeds'})}>{tr(lang,'Recover starter seeds','รับเมล็ดกู้เกม')}</button>}
     {selling ? <Inventory game={game} lang={lang} send={send} now={0} market/> : <>
     {crops.filter(crop=>crop.level<=game.level).map(seedRow)}
-    <Row sprite={feed.sprite} name={tr(lang,'Starter chicken feed','อาหารไก่สำรอง')} detail={<>{10} {coin} · {quantity(game,feed.id)} {tr(lang,'owned','ในโกดัง')}
-      {(free===0||game.coins<10)&&<Status tone="warning">{unavailable}</Status>}</>}>
-      <Trade lang={lang} name={label(lang,feed.name)} buy price={10} max={Math.min(free,Math.floor(game.coins/10))}
+    <Row sprite={feed.sprite} name={tr(lang,'Starter chicken feed','อาหารไก่สำรอง')} detail={<>{starterFeedPrice} {coin} · {quantity(game,feed.id)} {tr(lang,'owned','ในโกดัง')}
+      {(free===0||game.coins<starterFeedPrice)&&<Status tone="warning">{unavailable}</Status>}</>}>
+      <Trade lang={lang} name={label(lang,feed.name)} buy price={starterFeedPrice} max={Math.min(free,Math.floor(game.coins/starterFeedPrice))}
         commit={count=>send({type:'buyFeed',count})}/>
     </Row>
     {crops.some(crop=>crop.level>game.level) && <details className="locked-seeds">
       <summary>{tr(lang,'Locked seeds','เมล็ดที่ยังไม่ปลดล็อก')}</summary>
       {crops.filter(crop=>crop.level>game.level).map(seedRow)}
     </details>}
-    {canRecover(game) && <button onClick={()=>send({type:'recoverSeeds'})}>{tr(lang,'Recover starter seeds','รับเมล็ดกู้เกม')}</button>}
     </>}
   </>
 }
@@ -113,7 +113,7 @@ export function Inventory({game,lang,send,market=false}:Props & {market?:boolean
     {filtered.length ? <div className="inventory-grid">{filtered.map(good=><Row className="stock-card" key={good.id} sprite={good.sprite} name={label(lang,good.name)}
       detail={<><strong className="stock-quantity">{quantity(game,good.id)} ×</strong> · {good.price} {tr(lang,'coins each','เหรียญต่อชิ้น')}
         {good.level>game.level&&<Status>{tr(lang,'Level ','ระดับ ')}{good.level}</Status>}</>}>
-      <Trade lang={lang} name={label(lang,good.name)} price={good.price} max={good.level<=game.level?quantity(game,good.id):0}
+      <Trade lang={lang} name={label(lang,good.name)} price={good.price} max={quantity(game,good.id)}
         commit={count=>send({type:'sell',item:good.id,count})}/>
     </Row>)}</div> : <p className="empty">{stock.length?tr(lang,'No matching items','ไม่พบสินค้า'):tr(lang,'Your warehouse is empty.','โกดังยังว่างอยู่')}</p>}
     {!market&&<aside className="warehouse-upgrade">

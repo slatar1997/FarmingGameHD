@@ -10,7 +10,8 @@
     "build:pages": "npm run build -- --mode pages --outDir dist-pages",
     "preview:pages": "vite preview --mode pages --outDir dist-pages",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "audit:economy": "vite-node --script tools/audit-economy.ts"
   },
   "dependencies": {
     "@fontsource/mali": "^5.2.0",
