@@ -33,7 +33,30 @@ const decoration: MapSprite[] = [
   { id:'scenic-flowers',x:23,y:28,sprite:'flower' },
   { id:'scenic-pine-west',x:20,y:29,sprite:'pine' },{ id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
   { id:'scenic-pine-north',x:23,y:20,sprite:'pine' },
+  { id:'scenic-willow',x:21,y:28,sprite:'tree_willow' },{ id:'scenic-stones',x:28,y:21,sprite:'stone' },
+  { id:'scenic-shrub',x:26,y:29,sprite:'shrub' },{ id:'scenic-maple',x:29,y:29,sprite:'tree_maple' },
+  { id:'scenic-tulips',x:20,y:25,sprite:'tulip_bed' },{ id:'scenic-tree-east',x:29,y:22,sprite:'tree_birch' },
 ]
+const meadow:MapSprite[] = [
+  {id:'meadow-pine-west',x:19,y:23,sprite:'pine',scale:.78},
+  {id:'meadow-stone-west',x:19,y:26,sprite:'stone',scale:.68},
+  {id:'meadow-shrubs-southwest',x:20,y:30,sprite:'shrub',scale:.64},
+  {id:'meadow-willow-south',x:23,y:31,sprite:'tree_willow',scale:.77},
+  {id:'meadow-stones-south',x:27,y:31,sprite:'stone',scale:.83},
+  {id:'meadow-pine-east',x:31,y:24,sprite:'pine',scale:.73},
+  {id:'meadow-shrubs-east',x:30,y:27,sprite:'shrub',scale:.63},
+  {id:'meadow-flowers-east',x:30,y:29,sprite:'flower',scale:.72},
+  {id:'meadow-stones-north',x:22,y:19,sprite:'stone',scale:.75},
+  {id:'meadow-birch-north',x:27,y:19,sprite:'tree_birch',scale:.72},
+]
+const roads:Cell[] = [
+  ...Array.from({length:7},(_,i)=>({x:23+i,y:24})),
+  {x:23,y:23},{x:23,y:22},{x:23,y:21},{x:24,y:21},
+  {x:23,y:25},{x:23,y:26},{x:23,y:27},{x:24,y:27},
+  {x:26,y:23},{x:26,y:22},{x:27,y:22},{x:28,y:22},
+]
+const directions=[[1,0],[0,1],[-1,0],[0,-1]] as const
+const dirt=new Set(['path','path_clay'])
 export function App() {
   const game = useFarm(state=>state.game)
   const error = useFarm(state=>state.error)
@@ -72,7 +95,15 @@ export function App() {
   const time=clock(game,now)
   const selected=game.objects.find(row=>row.id===selection)
   const view=useMemo(()=> {
-    const sprites: MapSprite[] = [...decoration.filter(tree=>!objectAt(game,tree))]
+    const sprites:MapSprite[]=meadow.filter(prop=>!objectAt(game,prop))
+    sprites.push(...decoration.filter(tree=>game.zones.includes(zoneOf(tree))&&!objectAt(game,tree)))
+    const paths=roads.filter(cell=>game.zones.includes(zoneOf(cell))&&!objectAt(game,cell))
+    const pathKeys=new Set([...paths,...game.objects.filter(object=>dirt.has(buildingIndex[object.definition].sprite))].map(cellKey))
+    const roadSprite=({x,y}:Cell,clay=false)=>{
+      const mask=directions.reduce((value,[dx,dy],bit)=>value|(pathKeys.has(cellKey({x:x+dx,y:y+dy}))?1<<bit:0),0)
+      return (clay?'clay-road-':'dirt-road-')+mask
+    }
+    for(const cell of paths) sprites.push({...cell,id:'scenic-road-'+cellKey(cell),sprite:roadSprite(cell),ground:true})
     const shelters=new Map<string,typeof game.herd>()
     for(const animal of game.herd){
       const occupants=shelters.get(animal.shelter)
@@ -81,7 +112,7 @@ export function App() {
     }
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
-      const named=row.kind!=='plot' && row.kind!=='decoration'
+      const named=!['plot','decoration','orchard'].includes(row.kind)
       const herd=shelters.get(object.id)??[]
       const machineReady=row.kind==='machine' && (object.jobs[0]?.end??Infinity)<=time
       const collectable=machineReady || herd.some(animal=>(animal.ready??Infinity)<=time)
@@ -89,8 +120,13 @@ export function App() {
         object.jobs.length ? tr(lang,'Working','กำลังผลิต') : tr(lang,'Idle','ว่าง') :
         row.kind==='shelter' && herd.length ? collectable ? tr(lang,'Ready','พร้อมเก็บ') :
         herd.some(animal=>animal.ready===undefined) ? tr(lang,'Hungry','หิว') : tr(lang,'Working','กำลังผลิต') : undefined
-      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite:row.sprite,machine:row.kind==='machine',
-        label:named?label(lang,row.name):undefined,status,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen:row.kind==='shelter'||row.kind==='pet_shelter',ready:(object.jobs[0]?.end??Infinity)<=time || (object.ready??Infinity)<=time})
+      const pen=row.kind==='shelter'||row.kind==='pet_shelter'
+      const orchardRipe=row.kind==='orchard' && (object.ready??Infinity)<=time
+      const path=dirt.has(row.sprite)
+      const sprite=path?roadSprite(object,row.sprite==='path_clay'):orchardRipe?row.sprite+'-ripe':row.sprite
+      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',ground:path,
+        label:named?label(lang,row.name):undefined,status,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=time || (object.ready??Infinity)<=time})
+      if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(object.plant){
         const plant=object.plant
         const stage=time>=plant.ready?2:time>=plant.planted+(plant.ready-plant.planted)*.33?1:0

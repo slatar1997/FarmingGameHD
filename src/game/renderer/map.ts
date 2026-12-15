@@ -1,18 +1,20 @@
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
-import { animalOffset, chickenPose } from './animalMotion'
+import { animalPose, chickenPose } from './animalMotion'
 import { BuildingSigns } from './buildingSigns'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
-import { cellKey, mapSize, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
+import { cellKey, inMap, mapSize, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
 
 type AtlasFrame = { x:number; y:number; w:number; h:number; anchor:number[] }
 const assets:Record<string,AtlasFrame>=atlas.frames
+const nearby=[[1,0],[0,1],[-1,0],[0,-1]] as const
+const lockedGrass=[4,6,7,8]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'plant' | 'place' | 'blocked'
 type Sweep = 'plant' | 'harvest'
@@ -86,13 +88,13 @@ export class FarmMap {
     if(this.renderer){
       this.canvas=this.renderer.domElement
       this.canvas.dataset.renderer='webgl'
-      this.scene.background=new THREE.Color('#a7af87')
+      this.scene.background=new THREE.Color('#aeb987')
       this.texture=new THREE.TextureLoader().load(publicAsset('/assets/scene-atlas.png'),this.invalidate,undefined,failed)
       this.texture.colorSpace=THREE.SRGBColorSpace
       this.texture.minFilter=THREE.LinearFilter
       this.texture.generateMipmaps=false
       this.material=new THREE.MeshBasicMaterial({map:this.texture,transparent:true,depthWrite:false,depthTest:false,vertexColors:true})
-      const terrain=new QuadBatch(this.material,0,2500,false)
+      const terrain=new QuadBatch(this.material,0,3600,false)
       const floor=new QuadBatch(this.material,1,2800)
       const objects=new QuadBatch(this.material,2,13000)
       const markers=new QuadBatch(this.material,3,13002)
@@ -214,8 +216,8 @@ export class FarmMap {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint) {
-    batch.quad(left,top,left+asset.w*scale,top-asset.h*scale,
+  private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint,bleed=0) {
+    batch.quad(left-bleed,top+bleed,left+asset.w*scale+bleed,top-asset.h*scale-bleed,
       (asset.x+.5)/atlas.size,1-(asset.y+.5)/atlas.size,
       (asset.x+asset.w-.5)/atlas.size,1-(asset.y+asset.h-.5)/atlas.size,tint)
   }
@@ -224,9 +226,17 @@ export class FarmMap {
     this.terrain.clear()
     const unlocked=new Set(zones)
     for(let y=0;y<mapSize;y++) for(let x=0;x<mapSize;x++){
-      const name=unlocked.has(zoneOf({x,y}))?'grass-'+((x*3+y*7+x*y)%4):'grass-4'
+      const variation=((x*374761393)^(y*668265263)^((x*y)*1274126177))>>>0
+      const index=(variation^(variation>>>13))&3
+      const open=unlocked.has(zoneOf({x,y}))
       const at=project({x,y})
-      this.atlasQuad(this.terrain,assets[name],at.x-48,-at.y+24,1)
+      this.atlasQuad(this.terrain,assets['grass-'+(open?index:lockedGrass[index])],at.x-48,-at.y+24,1,undefined,1.2)
+      if(!open) nearby.forEach(([dx,dy],bit)=>{
+        const neighbor={x:x+dx,y:y+dy}
+        if(!inMap(neighbor)||!unlocked.has(zoneOf(neighbor))) return
+        const edge=assets['meadow-edge-'+bit]
+        this.atlasQuad(this.terrain,edge,at.x-edge.anchor[0],-at.y+edge.anchor[1],1)
+      })
     }
     this.terrain.finish()
   }
@@ -235,7 +245,7 @@ export class FarmMap {
     const asset=assets[name]
     if(!asset) return false
     const size=sprite.size??1
-    const scale=sprite.animalSlot!==undefined ? (sprite.sprite==='chicken-0' ? .94 : .79) : size>=3&&asset.w>=192 ? 1.25 : 1
+    const scale=sprite.scale??(sprite.animalSlot!==undefined?(sprite.sprite==='chicken-0' ? .94 : .79):size>=3?1.25:1)
     const at=project({x:sprite.x+size-1,y:sprite.y+size-1})
     const left=at.x-asset.anchor[0]*scale+(sprite.offset?.x??0)
     const top=-at.y+asset.anchor[1]*scale-(sprite.offset?.y??0)
@@ -256,7 +266,7 @@ export class FarmMap {
       this.buildTerrain(snapshot.zones)
     }
     const objects=[...snapshot.objects].sort((a,b)=>
-      (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||a.id.localeCompare(b.id))
+      (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||Number(!!a.front)-Number(!!b.front)||a.id.localeCompare(b.id))
     if (snapshot.pauseMotion && this.pauseStarted===undefined) this.pauseStarted=performance.now()
     if (!snapshot.pauseMotion && this.pauseStarted!==undefined) {
       this.pausedDuration+=performance.now()-this.pauseStarted
@@ -275,15 +285,20 @@ export class FarmMap {
     this.objects.clear()
     this.markers.clear()
     let active=0
-    const stage=this.reduceMotion?0:Math.floor(time/170)%3
+    let breezeVisible=false
     for(const sprite of objects){
       const slot=sprite.animalSlot
       const animal=slot!==undefined
       const chicken=animal&&sprite.sprite==='chicken-0'?chickenPose(slot,time,this.reduceMotion):undefined
-      const posed=animal?{...sprite,offset:chicken?.offset??animalOffset(slot,time,this.reduceMotion)}:sprite
-      const name=chicken?.frame??(animal&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite)
-      const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen?this.floor:this.objects,posed,name)
+      const pose=animal&&!chicken?animalPose(slot,time,this.reduceMotion):undefined
+      const posed=chicken||pose?{...sprite,offset:(chicken??pose)!.offset}:sprite
+      const breeze=sprite.sprite+'-breeze'
+      const sways=!animal && !this.reduceMotion && !!assets[breeze]
+      const cropName=sways && Math.sin(time/720+sprite.x*.85+sprite.y*.66)>.4?breeze:sprite.sprite
+      const name=chicken?.frame??(pose?sprite.sprite.slice(0,-1)+pose.frame+(pose.left?'-left':''):cropName)
+      const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen||sprite.ground?this.floor:this.objects,posed,name)
       if(!visible) continue
+      breezeVisible ||= sways
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')
       if(animal&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
     }
@@ -292,6 +307,7 @@ export class FarmMap {
       const tint=preview.valid?available:invalid
       for(const cell of footprint(preview,preview.size??1)) this.drawSprite(this.floor,{...cell,id:preview.id,sprite:'grass-5'},'grass-5',tint)
       this.drawSprite(this.markers,preview,preview.sprite,tint)
+      if(assets[preview.sprite+'-front']) this.drawSprite(this.markers,preview,preview.sprite+'-front',tint)
     }
     for(const [key,pulse] of this.pulses){
       if(pulse.until<=frameTime){this.pulses.delete(key);continue}
@@ -302,7 +318,7 @@ export class FarmMap {
     this.floor.finish()
     this.objects.finish()
     this.markers.finish()
-    return active
+    return active || (breezeVisible ? .5 : 0)
   }
 
   private invalidate = () => {
@@ -327,7 +343,7 @@ export class FarmMap {
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
     if(this.pulses.size) this.animationTimer=window.setTimeout(this.invalidate,this.reduceMotion?240:32)
-    else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,this.low?65:active===2?24:55)
+    else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,active===.5?230:this.low?65:active===2?24:55)
   }
 
   private wheel = (event: WheelEvent) => {

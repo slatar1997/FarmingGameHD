@@ -1,13 +1,17 @@
 import { project, type Cell } from '../core/grid'
 
-export function animalOffset(slot: number, time: number, reduced: boolean): Cell {
+export function animalPose(slot: number, time: number, reduced: boolean) {
   const column = slot % 2
   const row = slot < 2 ? 1 - column : column
   const phase = time / (690 + slot * 62) + slot * 1.83
-  return project({
-    x: -.84 + column * .69 + (reduced ? 0 : Math.cos(phase) * .19),
-    y: -.87 + row * .68 + (reduced ? 0 : Math.sin(phase) * .20),
-  })
+  return {
+    offset:project({
+      x:-.98+column*.81+(reduced?0:Math.cos(phase)*.13),
+      y:-.98+row*.79+(reduced?0:Math.sin(phase)*.15),
+    }),
+    left:!reduced && -Math.sin(phase)*.13-Math.cos(phase)*.15<0,
+    frame:reduced?0:Math.floor(time/260+slot)%3,
+  }
 }
 
 type Perch = readonly [x: number, y: number]

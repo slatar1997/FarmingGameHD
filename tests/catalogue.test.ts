@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { buildings, crops, goods, validateCatalogue } from '../src/data/catalogue'
+import { animals, buildings, crops, goods, orchards, pets, validateCatalogue } from '../src/data/catalogue'
 import assets from '../public/assets/assets-manifest.json'
 import atlas from '../public/assets/scene-atlas.json'
 
@@ -11,10 +11,28 @@ describe('catalogue', () => {
     expect(crops.slice(0, 3).map(crop => crop.id)).toEqual(['wheat', 'corn', 'carrot'])
   })
   it('packs world textures into one padded sprite sheet',()=>{
-    const frames:Record<string,{x:number;y:number;w:number;h:number}>=atlas.frames
+    const frames:Record<string,{x:number;y:number;w:number;h:number;anchor:number[]}>=atlas.frames
     for(const row of buildings) expect(frames[row.sprite],row.id).toBeDefined()
     for(const crop of crops) for(let stage=0;stage<3;stage++) expect(frames[crop.id+'-'+stage]).toBeDefined()
-    for(const frame of Object.values(frames)){
+    for(const orchard of orchards) expect(frames[orchard.building+'-ripe'],orchard.id).toBeDefined()
+    for(const species of [...animals,...pets].filter(row=>row.id!=='chicken')){
+      for(let pose=0;pose<3;pose++){
+        expect(frames[species.id+'-'+pose]).toBeDefined()
+        expect(frames[species.id+'-'+pose+'-left']).toBeDefined()
+      }
+    }
+    for(const row of buildings.filter(row=>row.kind==='shelter'||row.kind==='pet_shelter')) expect(frames[row.sprite+'-front']).toBeDefined()
+    for(let mask=0;mask<16;mask++){
+      expect(frames['dirt-road-'+mask]).toBeDefined()
+      expect(frames['clay-road-'+mask]).toBeDefined()
+    }
+    expect(frames['wheat-2-breeze']).toBeDefined()
+    expect(createHash('sha256').update(readFileSync('public/assets/scene-atlas.png')).digest('hex')).toBe(atlas.sha256)
+    const packed=Object.values(frames)
+    for(const [index,frame] of packed.entries()){
+      expect(packed.slice(index+1).some(other=>
+        frame.x-2<other.x+other.w+2 && frame.x+frame.w+2>other.x-2 &&
+        frame.y-2<other.y+other.h+2 && frame.y+frame.h+2>other.y-2)).toBe(false)
       expect(frame.x).toBeGreaterThanOrEqual(2)
       expect(frame.y).toBeGreaterThanOrEqual(2)
       expect(frame.x+frame.w+2).toBeLessThanOrEqual(atlas.size)
@@ -22,8 +40,11 @@ describe('catalogue', () => {
     }
   })
   it('maps all visible buildings and goods to checked local sprite files', () => {
-    const declared: Record<string, { path: string; sha256: string }> = assets
-    for (const row of [...buildings, ...goods]) expect(declared[row.sprite], row.id).toBeDefined()
+    const declared: Record<string, { path: string; sha256: string; atlasOnly?:boolean }> = assets
+    for (const row of [...buildings, ...goods]){
+      expect(declared[row.sprite],row.id).toBeDefined()
+      expect(declared[row.sprite].atlasOnly,row.id).not.toBe(true)
+    }
     for (const asset of Object.values(declared)) {
       const path = 'public' + asset.path
       expect(existsSync(path), path).toBe(true)

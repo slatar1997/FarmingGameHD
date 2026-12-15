@@ -5,7 +5,12 @@ import json
 from pathlib import Path
 from random import Random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
+from farm_terrain_art import terrain
+from farm_botany_art import crop_art, orchard_art
+from farm_animal_art import animal_art
+from farm_decoration_art import decoration_art
+from farm_item_art import item_art
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets"
@@ -29,32 +34,31 @@ def sprite(width, height):
 
     return image, polygon, oval, line
 
-def save(name, image, anchor, footprint=1):
+def save(name, image, anchor, footprint=1, trim=False, transparent_rgb=None):
     image = image.resize((image.width//S, image.height//S), Image.Resampling.LANCZOS)
+    if transparent_rgb is not None:
+        invisible=image.getchannel("A").point(lambda alpha:255 if alpha==0 else 0)
+        image.paste((*ImageColor.getrgb(transparent_rgb),0),(0,0,image.width,image.height),invisible)
+    source_size = [image.width,image.height]
+    if trim:
+        l,t,r,b=image.getchannel("A").getbbox()
+        l,t,r,b=max(0,l-2),max(0,t-2),min(image.width,r+2),min(image.height,b+2)
+        image=image.crop((l,t,r,b))
+        anchor=[anchor[0]-l,anchor[1]-t]
     file = ASSETS / f"{name}.png"
     image.save(file, optimize=True)
     manifest[name] = dict(path=f"/assets/{file.name}", width=image.width, height=image.height,
                           anchor=anchor, footprint=footprint, author="Farm Village project",
                           license="CC0-1.0", source="tools/draw_sprites.py",
                           sha256=sha256(file.read_bytes()).hexdigest())
+    if trim:
+        manifest[name].update(sourceSize=source_size, trimOffset=[l,t])
 
-for i, color in enumerate(("#93bf72", "#8fba6c", "#99c478", "#90bd73", "#a8ad86", "#dab989")):
-    image, p, o, line = sprite(96, 48)
-    p([(48,0),(96,24),(48,48),(0,24)], color)
-    rng = Random(i)
-    for n in range(26):
-        x, y = rng.randrange(9,88), rng.randrange(6,43)
-        if abs(x-48)/48 + abs(y-24)/24 < .87:
-            o((x,y,x+2,y+1), ("#c3d495","#739d62","#bfd594")[n%3] if i<5 else "#c4a473")
-    save(f"grass-{i}", image, [48,24])
+terrain(sprite, save)
 
-image, p, o, line = sprite(96, 48)
-p([(48,0),(96,24),(48,48),(0,24)], "#a46d41")
-p([(48,2),(91,24),(48,44),(5,24)], "#c2935c")
-for x in (18,29,40,51,62):
-    p([(x,20),(x+4,18),(x+25,29),(x+21,31)], "#a47248")
-    line([(x+1,19),(x+22,30)],"#dcaf72")
-save("soil",image,[48,24])
+def mix(color, other, weight):
+    first, second = ImageColor.getrgb(color), ImageColor.getrgb(other)
+    return tuple(round(a*(1-weight)+b*weight) for a,b in zip(first,second))
 
 def structure(row):
     name = row["sprite"]
@@ -74,6 +78,13 @@ def structure(row):
         poly([(x,Y,z),(X,Y,z),(X,Y,z+h),(x,Y,z+h)],wall)
         poly([(X,y,z),(X,Y,z),(X,Y,z+h),(X,y,z+h)],side)
         poly([(x,y,z+h),(X,y,z+h),(X,Y,z+h),(x,Y,z+h)],top)
+        if h>=22:
+            for level in range(5,h-2,7):
+                rail((x,Y,z+level),(X,Y,z+level),mix(wall,"#825e4d",.16),1)
+                rail((X,y,z+level),(X,Y,z+level),mix(side,"#644d41",.17),1)
+            rail((x,Y,z+h-2),(X,Y,z+h-2),mix(wall,"#fff2cb",.51),2)
+            rail((X,y,z+h-2),(X,Y,z+h-2),mix(side,"#f7d6ab",.35),2)
+            rail((X,Y,z+1),(X,Y,z+h),mix(side,"#fff0cd",.34),2)
 
     def gable(x,y,w,d,z,h,front,side):
         X,Y=x+w,y+d
@@ -81,6 +92,16 @@ def structure(row):
         poly([(x,Y,z),(X,Y,z),(mid,Y,z+h)],front)
         poly([(mid,y,z+h),(X,y,z),(X,Y,z),(mid,Y,z+h)],side)
         poly([(x,y,z),(mid,y,z+h),(mid,Y,z+h),(x,Y,z)],front)
+        for i in range(1,5):
+            ratio=i/5
+            near=mid+(X-mid)*ratio
+            level=z+h*(1-ratio)
+            rail((near,y,level),(near,Y,level),mix(side,"#513e38",.30),1)
+            far=mid+(x-mid)*ratio
+            rail((far,y,level),(far,Y,level),mix(front,"#fce0aa",.27),1)
+            for shift in range((i%2)*4+3,round(d),11):
+                v=y+shift
+                rail((near,v,level),(near+3,v,level-2),mix(side,"#ffe2bb",.23),1)
         rail((mid,y,z+h),(mid,Y,z+h),"#f6deaa",2)
         rail((X,y,z),(X,Y,z),"#634b49",2)
 
@@ -119,8 +140,15 @@ def structure(row):
         rail((x+width/2,y,z),(x+width/2,y,z+13),"#fff1cb",2)
         rail((x,y,z+6),(x+width,y,z+6),"#fff1cb",2)
 
-    poly([(-80,-79,0),(10,-79,0),(10,10,0),(-80,10,0)],"#62724f")
-    poly([(-77,-77,2),(7,-77,2),(7,7,2),(-77,7,2)],"#bda071")
+    for width, alpha in [(94,25),(90,39),(86,44)]:
+        a,b=-34-width/2,-34+width/2
+        poly([(a+2,a+4,0),(b+2,a+4,0),(b+2,b+4,0),(a+2,b+4,0)],(67,75,46,alpha))
+    poly([(-79,-78,1),(9,-78,1),(9,9,1),(-79,9,1)],"#a38e62")
+    poly([(-77,-77,3),(7,-77,3),(7,7,3),(-77,7,3)],"#d3b583")
+    rng = Random(name)
+    for _ in range(34):
+        sx, sy = pt(rng.randrange(-73,5),rng.randrange(-73,5),3)
+        o((sx,sy,sx+2,sy+1),rng.choice(["#b49a69","#dfc593","#c5ab79"]))
 
     if row["kind"] in {"shelter","pet_shelter"}:
         grounds={
@@ -163,8 +191,17 @@ def structure(row):
         for x,y in [(-61,-13),(-45,-6),(-25,-59)]:
             sx,sy=pt(x,y)
             line([(sx-2,sy),(sx,sy-4),(sx+2,sy)],"#817b4f")
+        if name not in ("hive","silkworm_shelter"):
+            block(-30,-18,16,7,5,"#ac885f","#86684f","#edcc92")
+            front(-28,-11,12,3,2,"#ad774e")
+            sx,sy=pt(-20,-15,5)
+            o((sx-4,sy-2,sx+4,sy+1),"#849d8a" if name=="duck_shelter" else "#e3b778")
+        save(name,image,[96,144],row["size"])
+        image,p,o,line=sprite(192,160)
         fence((5,-70),(5,5),"#c39b6a")
         fence((-70,5),(5,5),"#ead0a0")
+        save(name+"-front",image,[96,144],row["size"])
+        return
     else:
         palettes={
             "house":("#eed7a5","#c19b70","#ce7356","#a85142"),
@@ -243,6 +280,39 @@ def structure(row):
         if name in {"loom","textile_workshop"}:
             for i,color in enumerate(("#dbb890","#c0777b","#7e9eb7")):
                 front(x+22+i*6,Y,4,15,27,color)
+        if name in {"dairy","rice_mill","oil_press"}:
+            for y_offset in (-32,-16):
+                rail((-9,y_offset,30),(1,y_offset,30),mix(roof,"#fff2c7",.33),3)
+        if name=="sugar":
+            for i in range(4):
+                rail((-10,-25+i*4,1),(10,-12+i*3,2),"#8f9e60",4)
+                rail((4,-16+i*3,2),(10,-12+i*3,2),"#d0ca81",2)
+        if name=="coffee_roaster":
+            tank(-8,-6,19,17,"#93654d","#d6a675")
+            rail((-10,-9,17),(-1,-9,17),"#f2cca1",2)
+        if name=="juicer":
+            tank(-6,-7,18,22,"#b7814f","#f6c278")
+            sx,sy=pt(-48,Y+13,5)
+            for dx,dy in [(-6,0),(0,-3),(6,1)]:
+                o((sx+dx-4,sy+dy-3,sx+dx+4,sy+dy+4),"#e3a052")
+                o((sx+dx-2,sy+dy-2,sx+dx,sy+dy),"#f9cd88")
+        if name in {"tea_house","salad_kitchen"}:
+            for v in (-19,-6):
+                block(-3,v,13,9,6,"#a2845b","#795f46","#d3bc82")
+                for j in range(3):
+                    sx,sy=pt(-2+j*4,v+4,7)
+                    o((sx-3,sy-6,sx+4,sy+1),"#88ac6e" if j%2 else "#a6c382")
+        if name=="confectionery":
+            sx,sy=pt(-7,-8,15)
+            o((sx-10,sy-10,sx+10,sy+9),"#d88b96")
+            o((sx-7,sy-8,sx+7,sy+6),"#ffe1b7")
+            line([(sx-3,sy-4),(sx+3,sy-3),(sx+4,sy+1),(sx,sy+3),(sx-3,sy)],"#c77586",2)
+            line([(sx,sy+8),(sx,sy+19)],"#946d55",3)
+        if name=="textile_workshop":
+            for j,color in enumerate(("#ce8c8c","#8daaae","#d2b574")):
+                v=-19+j*6
+                rail((-4,v,19),(10,v,19),"#9e7656",2)
+                poly([(-2,v,18),(8,v,18),(8,v,4),(-2,v,4)],color)
         if name in {"jam","preserve_kitchen","oil_press"}:
             for pos in (-48,-34,-20):
                 sx,sy=pt(pos,Y+11,8)
@@ -254,23 +324,8 @@ for row in catalogue["buildings"]:
     if row["kind"] in {"house","warehouse","machine","shelter","pet_shelter"}:
         structure(row)
 
-crops = {row["id"]: row["color"] for row in catalogue["crops"]}
-for name, color in crops.items():
-    for stage in range(3):
-        image,p,o,line=sprite(96,77)
-        for x,y in [(38,57),(49,61),(59,54),(48,47),(28,52)]:
-            o((x-6,y-2,x+6,y+2),(58,67,43,72))
-            h=8+stage*7
-            line([(x,y),(x+1,y-h)],"#517b47",2)
-            p([(x,y-6),(x-8,y-h+4),(x-2,y-h+6),(x+1,y-3)],"#73a45b")
-            p([(x,y-8),(x+8,y-h+1),(x+5,y-h+7)],"#a5bc68")
-            if stage==2:
-                if name in ("carrot","potato","peanut","garlic","onion"):
-                    p([(x-5,y-7),(x+4,y-7),(x,y+1)], color)
-                else:
-                    o((x-4,y-h-5,x+4,y-h+6), color)
-                    line([(x-1,y-h-4),(x-1,y-h+2)],"#ffe199")
-        save(f"{name}-{stage}",image,[48,57])
+crop_art(sprite, save)
+orchard_art(sprite, save)
 
 # Feet, shadow and feathers keep a fixed ground pivot across the whole rig.
 def draw_chicken(name, phase=None, dip=0, yaw=1, reverse=False):
@@ -347,193 +402,12 @@ for direction in ("right","left"):
         draw_chicken(name,dip=dip,reverse=reverse)
         chicken_animation.append(name)
 
-for name, color in [("egg","#fff0cf"),("sack","#c09159"),("bread","#d7a15a"),("tree","#619651"),("pine","#4d7d52"),("flower","#eaa781")]:
-    image,p,o,line=sprite(96,104)
-    o((25,80,76,95),(55,78,45,70))
-    if name in ("tree","pine"):
-        p([(44,62),(52,59),(53,88),(44,89)],"#8c674b")
-        if name=="tree":
-            o((15,19,79,71),"#507d4d")
-            o((18,17,75,64),color)
-            o((26,12,62,51),"#79a85d")
-            o((31,22,42,30),"#91b76c")
-        else:
-            for y in (61,44,28):
-                p([(48,y-20),(77,y+13),(48,y+24),(20,y+11)],color)
-                p([(48,y-20),(48,y+24),(20,y+11)],"#719c5c")
-    elif name=="flower":
-        for x,y in [(33,81),(48,75),(59,83)]:
-            line([(x,y+8),(x,y-5)],"#638d4e",2)
-            o((x-5,y-9,x+5,y+1), color)
-            o((x-2,y-6,x+2,y-2),"#ffe1ae")
-    elif name=="egg":
-        o((31,42,65,88),"#c6ad80"); o((32,40,63,84),color); o((39,48,49,61),"#fff7e2")
-    elif name=="sack":
-        o((24,50,71,87),color)
-        p([(36,60),(31,43),(65,43),(60,60)],"#e0b67b")
-        line([(36,55),(60,55)],"#875c3d",3)
-        line([(46,68),(52,76)],"#f4d090",3)
-    else:
-        o((21,48,78,86),"#a77546"); o((21,44,77,80),color)
-        for x in (36,49,62):
-            line([(x-4,53),(x+1,62)],"#ffe0a6",3)
-    save(name,image,[48,85])
-
-def stable_color(id):
-    choices = ["#db9f65","#b9a78b","#c47a61","#93a876","#cdb56b","#9d8792","#91a3a4","#ce947f"]
-    return choices[sum(ord(c)*(i+1) for i,c in enumerate(id)) % len(choices)]
-
-for row in catalogue["buildings"]:
-    name = row["sprite"]
-    if name in manifest:
-        continue
-    image,p,o,line=sprite(96,104)
-    o((17,77,79,96),(55,78,45,70))
-    cr=stable_color(name)
-    if row["kind"]=="orchard" or name.startswith(("tree","shrub","hedge","rose","tulip","orchid","planter")):
-        p([(44,58),(52,61),(54,87),(46,90)],"#876046")
-        o((18,30,79,79),"#60884e")
-        o((23,23,72,72),"#7fa360")
-        o((31,21,62,59),"#99b56f")
-        for x,y in [(36,45),(62,48),(51,61)]:
-            o((x-4,y-4,x+4,y+4),cr)
-    elif name.startswith(("path","pond","stepping","gravel","brick","boardwalk")):
-        p([(48,60),(82,78),(48,95),(14,78)],"#bdad7a")
-        p([(48,62),(77,78),(48,92),(19,78)],"#81b6b0" if "pond" in name else cr)
-        for x,y in [(36,77),(49,82),(58,75)]:
-            line([(x-3,y),(x+3,y)],"#e4d6ab")
-    elif name.startswith(("fence","gate","trellis","arch","rail","picket","stone_wall","hedge_gate")):
-        for x,y in [(24,74),(47,85),(70,73)]:
-            p([(x,y),(x+4,y-3),(x+7,y),(x+7,y-26),(x+4,y-31),(x,y-28)],"#ac7c54")
-            line([(x+4,y-27),(x+4,y-4)],"#d3ac7d")
-        for offset in (12,22):
-            line([(27,74-offset),(50,85-offset),(74,73-offset)],cr,4)
-    elif name.startswith(("lamp","sign","scarecrow","windmill","weaving","flag")):
-        line([(48,89),(48,46)],"#846044",4)
-        if "windmill" in name:
-            p([(37,88),(61,88),(56,58),(42,58)],"#d0a875")
-            for a,b in [((48,57),(65,38)),((48,57),(30,38)),((48,57),(65,74)),((48,57),(30,74))]:
-                line([a,b],cr,4)
-        elif "scarecrow" in name:
-            line([(28,59),(69,58)],cr,6); o((40,37,57,54),"#dfae64"); line([(37,39),(61,39)],"#806045",3)
-        else:
-            p([(36,48),(48,39),(61,45),(62,59),(48,66),(36,60)],cr)
-            line([(48,43),(48,62)],"#f5dfab")
-    elif name.startswith(("bench","chair","stool","picnic","seat","swing","table")):
-        line([(27,78),(27,88)],"#7f5b44",3); line([(66,78),(66,90)],"#7f5b44",3)
-        p([(25,72),(43,62),(73,77),(55,87)],cr)
-        line([(25,68),(55,83),(69,76)],"#dcbd8e",3)
-    elif name.startswith(("well","barrel","watering","fountain","birdbath","planter_pot")):
-        p([(30,65),(64,65),(65,85),(48,91),(32,85)],cr)
-        o((30,58,65,75),"#f1cf92");o((35,62,60,72),"#7ca49e")
-        if "well" in name:
-            line([(32,69),(32,47),(62,47),(62,69)],"#916748",3)
-            p([(26,48),(47,34),(70,48),(48,57)],"#b57e5d")
-    elif "stone" in name:
-        p([(24,84),(32,65),(52,60),(72,74),(64,88),(43,92)],"#888d80")
-        p([(32,65),(52,60),(64,72),(47,80)],"#a6aa97")
-    else:
-        p([(26,64),(50,52),(72,65),(48,78)],cr)
-        p([(26,64),(48,78),(48,92),(26,80)],"#a7754e")
-        p([(48,78),(72,65),(72,80),(48,92)],"#8b654d")
-        for d in (4,10):
-            line([(28,65+d),(47,77+d),(70,66+d)],"#d2a777")
-        if name.startswith(("cart","wagon")):
-            o((26,77,41,93),"#756253");o((53,78,68,94),"#756253")
-    save(name,image,[48,85])
+decoration_art(sprite, save, [row for row in catalogue["buildings"] if row["kind"]=="decoration"])
 
 creatures = [row["id"] for row in catalogue["animals"]] + [row["id"] for row in catalogue.get("pets",[])]
-for name in creatures:
-    if name=="chicken":
-        continue
-    body={"cow":"#f5e6cb","sheep":"#e9dfbe","bee":"#efbe56","duck":"#f2deaa","goat":"#d0b291","alpaca":"#dcb690","silkworm":"#d5ddab",
-          "dog":"#ba966e","cat":"#c9a188","rabbit":"#ddd1b9","horse":"#b17c64"}[name]
-    for frame in range(3):
-        image,p,o,line=sprite(74,66)
-        o((7,48,67,59),(54,72,43,60))
-        legs = name not in ("bee","silkworm")
-        if legs:
-            for x,y in [(22,48),(32,49),(48,47),(56,46)]:
-                line([(x,y-7),(x+frame%2,y+7)],"#83654e",3)
-        if name in ("bee","silkworm"):
-            for i in range(4):
-                o((13+i*8,29+i%2*3,40+i*8,51+i%2*3),body if i%2==0 or name=="silkworm" else "#947249")
-            if name=="bee":
-                o((21,20+frame,42,34+frame),"#ebe5cf");o((39,19+frame,56,33+frame),"#f1ead6")
-        else:
-            o((13,27,57,51),body)
-            if name=="cow":
-                o((20,28,34,42),"#8d7466");o((43,39,53,50),"#8d7466")
-            if name in ("sheep","alpaca"):
-                for x,y in [(21,29),(32,25),(42,28),(27,37),(41,38)]:
-                    o((x-8,y-7,x+8,y+6),body)
-            if name in ("horse","dog","cat","cow"):
-                line([(15,33),(10,28),(9,22-frame)],"#8f6b56",3)
-        hx,hy=(51,23+frame) if name in ("horse","alpaca","goat") else (53,31+frame)
-        if name not in ("silkworm","bee"):
-            o((hx-10,hy-12,hx+10,hy+12),body)
-            if name=="rabbit":
-                o((hx-9,hy-24,hx-3,hy-4),body);o((hx,hy-26,hx+6,hy-6),body)
-            elif name in ("cow","goat"):
-                p([(hx-8,hy-5),(hx-11,hy-17),(hx-3,hy-8)],"#8b7661")
-                p([(hx+5,hy-6),(hx+11,hy-17),(hx+11,hy-5)],"#8b7661")
-            else:
-                p([(hx-9,hy-6),(hx-9,hy-17),(hx-1,hy-8)],body)
-            if name=="duck":
-                o((hx+4,hy+1,hx+15,hy+7),"#dda457")
-            else:
-                o((hx+3,hy+2,hx+13,hy+9),"#b99883")
-        o((hx+3,hy-3,hx+5,hy-1),"#433c32")
-        save(f"{name}-{frame}",image,[37,54])
+animal_art(sprite, save, creatures)
 
-fruits = {
-    "apple": ("#d96b52","#ef9e77"), "orange": ("#edaa56","#f8c578"),
-    "pear": ("#9bb264","#c3d28a"), "peach": ("#e69f84","#f7c4a0"),
-    "cherry": ("#bb5d63","#e8898a"), "mango": ("#dfaa54","#efd486"),
-    "coconut": ("#9f795c","#d6b398"), "lemon": ("#e6c65f","#f4e18f"),
-}
-for row in catalogue["goods"]:
-    name=row["sprite"]
-    if name in manifest:
-        continue
-    image,p,o,line=sprite(80,80)
-    o((14,62,66,73),(55,70,47,50))
-    color=stable_color(name)
-    if name in fruits:
-        skin,light=fruits[name]
-        if name=="cherry":
-            o((21,43,44,65),skin);o((39,46,62,69),skin)
-            line([(32,46),(42,29),(52,49)],"#6f804e",2)
-            o((25,47,31,52),light);o((43,50,49,55),light)
-        elif name=="pear":
-            o((24,37,56,68),skin);o((31,28,49,52),skin)
-            line([(40,30),(43,22)],"#8d6747",2)
-            o((31,43,42,58),light)
-        else:
-            o((19,32,61,69),skin)
-            o((23,36,55,61),light)
-            o((29,39,53,63),skin)
-            line([(41,34),(44,26)],"#86674a",2)
-            p([(42,31),(51,23),(56,24),(51,31)],"#77975d")
-    elif any(word in name for word in ("jam","juice","syrup","milk","tea","coffee","cream","yogurt","oil","preserve","sauce","honey")):
-        p([(25,33),(34,22),(50,22),(57,33),(57,64),(24,64)],color)
-        o((24,56,57,68),color)
-        p([(28,20),(54,20),(54,28),(28,28)],"#ad815d")
-        p([(27,43),(54,43),(54,55),(27,55)],"#f7e3b7")
-        line([(29,35),(29,41)],"#ffe4b6",2)
-    elif any(word in name for word in ("feed","sugar","flour","rice","cotton","silk","yarn","wool","fiber","cloth")):
-        o((19,38,61,68),color)
-        p([(26,43),(23,30),(58,30),(53,44)],color)
-        line([(26,41),(54,41)],"#967454",3)
-        for x in (32,39,46):
-            line([(x,49),(x,60)],"#f5dba8")
-    else:
-        o((18,47,63,69),"#a77750")
-        o((19,38,62,63),color)
-        for x in (30,41,52):
-            o((x-2,46,x+2,50),"#f8d9a1")
-        line([(23,57),(55,57)],"#ebc18b")
-    save(name,image,[40,67])
+item_art(sprite,save,catalogue["goods"])
 
 image,p,o,line=sprite(34,36)
 o((3,7,32,34),(63,79,49,110))
@@ -543,24 +417,41 @@ o((5,4,28,27),"#ffe19d")
 line([(9,15),(14,20),(23,11)],"#496950",3)
 save("ready",image,[17,18])
 
-(ASSETS / "assets-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
-
 # Pack scene sprites into one sheet. Product thumbnails stay available separately.
 scene_ids = {row["sprite"] for row in catalogue["buildings"]}
 scene_ids.update(f"{crop['id']}-{frame}" for crop in catalogue["crops"] for frame in range(3))
 scene_ids.update(f"{creature}-{frame}" for creature in creatures for frame in range(3))
 scene_ids.update(chicken_animation)
-scene_ids.update(["tree","pine","flower","ready",*(f"grass-{i}" for i in range(6))])
-atlas_size = 2048
-pad = 2
-atlas = Image.new("RGBA",(atlas_size,atlas_size))
-frames = {}
-x = y = shelf = 0
-for name in sorted(scene_ids,key=lambda name:(-manifest[name]["height"],name)):
-    entry = manifest[name]
+scene_ids.update(name for name in manifest if name.endswith(("-left","-ripe","-front","-breeze")) or
+                 name.startswith(("grass-","meadow-edge-","dirt-road-","clay-road-")))
+scene_ids.add("ready")
+thumbnails=({row["sprite"] for row in catalogue["buildings"]+catalogue["goods"]}
+            | {row["id"]+"-2" for row in catalogue["crops"]}
+            | {name+"-0" for name in creatures})
+for name in scene_ids-thumbnails:
+    manifest[name]["atlasOnly"]=True
+(ASSETS / "assets-manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
+
+atlas_size=2048
+pad=2
+atlas=Image.new("RGBA",(atlas_size,atlas_size))
+frames={}
+packed=[]
+for name in scene_ids:
+    entry=manifest[name]
     with Image.open(ASSETS / f"{name}.png") as source:
-        image = source.convert("RGBA")
-    w,h = image.size
+        image=source.convert("RGBA")
+    # The chicken rig uses a shared canvas and pivot through the entire gait.
+    if name.startswith("chicken-"):
+        packed.append((name,image,entry["anchor"]))
+        continue
+    l,t,r,b=image.getchannel("A").getbbox()
+    image=image.crop((l,t,r,b))
+    packed.append((name,image,[entry["anchor"][0]-l,entry["anchor"][1]-t]))
+
+x=y=shelf=0
+for name,image,anchor in sorted(packed,key=lambda value:(-value[1].height,value[0])):
+    w,h=image.size
     if x+w+pad*2>atlas_size:
         x=0
         y+=shelf
@@ -577,8 +468,14 @@ for name in sorted(scene_ids,key=lambda name:(-manifest[name]["height"],name)):
     ]
     for bounds,position,size in edges:
         atlas.paste(image.crop(bounds).resize(size,Image.Resampling.NEAREST),position)
-    frames[name]={"x":ax,"y":ay,"w":w,"h":h,"anchor":entry["anchor"]}
+    for source_x,sheet_x in ((0,x),(w-1,ax+w)):
+        for source_y,sheet_y in ((0,y),(h-1,ay+h)):
+            atlas.paste(image.getpixel((source_x,source_y)),(sheet_x,sheet_y,sheet_x+pad,sheet_y+pad))
+    frames[name]={"x":ax,"y":ay,"w":w,"h":h,"anchor":anchor}
     x+=w+pad*2
     shelf=max(shelf,h+pad*2)
-atlas.save(ASSETS / "scene-atlas.png",optimize=True)
-(ASSETS / "scene-atlas.json").write_text(json.dumps({"size":atlas_size,"frames":frames},separators=(",",":"))+"\n")
+
+atlas_file=ASSETS / "scene-atlas.png"
+atlas.save(atlas_file,optimize=True)
+(ASSETS / "scene-atlas.json").write_text(json.dumps({"size":atlas_size,"padding":pad,
+    "sha256":sha256(atlas_file.read_bytes()).hexdigest(),"frames":frames},separators=(",",":"))+"\n")

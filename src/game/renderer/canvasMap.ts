@@ -44,7 +44,7 @@ export class CanvasMap {
     const context=this.context
     const ratio=this.ratio
     context.setTransform(ratio,0,0,ratio,0,0)
-    context.fillStyle='#a7af87'
+    context.fillStyle='#aeb987'
     context.fillRect(0,0,width,height)
     if(!this.source.complete||!this.source.naturalWidth) return
     const atlasSize=this.source.naturalWidth
