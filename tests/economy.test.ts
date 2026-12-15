@@ -17,7 +17,7 @@ it('audits all prices, dependency chains and profitable machine investments at u
   expect(audit.machines.every(row=>row.unlockRecoveryMinutes!<=650)).toBe(true)
   expect(audit.recipes.find(row=>row.id==='tomato_pie')).toMatchObject({inputCost:113,revenue:140,net:27,profitPerMinute:5.4})
   expect(reward({tomato_pie:1})).toEqual({coins:189,xp:35})
-  expect(audit.milestones.map(row=>row.availableRecipes)).toEqual([1,24,52,80,80])
+  expect(audit.milestones.map(row=>row.availableRecipes)).toEqual([1,25,55,84,84])
   expect(audit.milestones.map(row=>row.warehouseCapacity)).toEqual([120,250,500,800,1000])
 })
 

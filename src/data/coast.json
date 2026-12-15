@@ -1,0 +1,42 @@
+{
+  "facilities": {
+    "fish": { "level": 8, "cost": 250, "name": ["Fishing cove", "อ่าวตกปลา"] },
+    "boat": { "level": 16, "cost": 1200, "name": ["Boat delivery", "ส่งสินค้าทางเรือ"] },
+    "shop": { "level": 7, "cost": 150, "name": ["Roadside shop", "ร้านริมทาง"] }
+  },
+  "rods": [
+    { "level": 8, "cost": 0, "name": ["Bamboo rod", "คันเบ็ดไม้ไผ่"] },
+    { "level": 12, "cost": 450, "name": ["River rod", "คันเบ็ดแม่น้ำ"] },
+    { "level": 18, "cost": 900, "name": ["Deep-water rod", "คันเบ็ดน้ำลึก"] }
+  ],
+  "bait": [
+    { "id": "crumb_bait", "name": ["Crumb bait", "เหยื่อขนมปัง"], "level": 8, "price": 3, "cost": 6, "seconds": 25, "rest": 15 },
+    { "id": "river_lure", "name": ["River lure", "เหยื่อล่อแม่น้ำ"], "level": 12, "price": 7, "cost": 14, "seconds": 35, "rest": 20 }
+  ],
+  "fish": [
+    { "id": "pond_perch", "name": ["Pond perch", "ปลาเพิร์ช"], "price": 16, "level": 8, "rod": 0, "bait": "crumb_bait", "weight": 5, "color": "#da9c52" },
+    { "id": "silver_carp", "name": ["Silver carp", "ปลาคาร์ปเงิน"], "price": 22, "level": 8, "rod": 0, "bait": "crumb_bait", "weight": 3, "color": "#88c9bf" },
+    { "id": "river_trout", "name": ["River trout", "ปลาเทราต์"], "price": 30, "level": 12, "rod": 1, "bait": "crumb_bait", "weight": 3, "color": "#ef9987" },
+    { "id": "reed_pike", "name": ["Reed pike", "ปลาไพก์"], "price": 46, "level": 12, "rod": 1, "bait": "river_lure", "weight": 5, "color": "#91b66b" },
+    { "id": "golden_koi", "name": ["Golden koi", "ปลาโคอิทอง"], "price": 64, "level": 16, "rod": 1, "bait": "river_lure", "weight": 3, "color": "#f2cb64" },
+    { "id": "river_salmon", "name": ["River salmon", "ปลาแซลมอนแม่น้ำ"], "price": 85, "level": 18, "rod": 2, "bait": "river_lure", "weight": 2, "color": "#df796d" }
+  ],
+  "goods": [
+    { "id": "fish_stew", "name": ["Fish stew", "สตูว์ปลา"], "price": 62, "level": 8, "sprite": "fish_stew" },
+    { "id": "trout_pie", "name": ["Trout pie", "พายปลาเทราต์"], "price": 126, "level": 12, "sprite": "trout_pie" },
+    { "id": "smoked_pike", "name": ["Smoked pike", "ปลาไพก์รมควัน"], "price": 110, "level": 12, "sprite": "smoked_pike" },
+    { "id": "lemon_salmon", "name": ["Lemon salmon", "แซลมอนเลมอน"], "price": 330, "level": 32, "sprite": "lemon_salmon" }
+  ],
+  "recipes": [
+    { "id": "fish_stew", "building": "bakery", "amount": 1, "inputs": { "pond_perch": 1, "tomato": 1, "carrot": 1 }, "seconds": 240, "level": 8 },
+    { "id": "trout_pie", "building": "bakery", "amount": 1, "inputs": { "river_trout": 1, "wheat": 2, "butter": 1 }, "seconds": 360, "level": 12 },
+    { "id": "smoked_pike", "building": "bakery", "amount": 1, "inputs": { "reed_pike": 1, "sugar": 1 }, "seconds": 420, "level": 12 },
+    { "id": "lemon_salmon", "building": "preserve_kitchen", "amount": 1, "inputs": { "river_salmon": 1, "lemon": 1 }, "seconds": 720, "level": 32 }
+  ],
+  "tuning": {
+    "moor": 1200000, "sail": 300000,
+    "listingSlots": 4, "listingLimit": 10,
+    "petPlay": 5400000, "petRest": 3600000,
+    "petGiftStep": 6, "petGiftCoins": 24, "petGiftXP": 6
+  }
+}

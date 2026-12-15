@@ -11,6 +11,7 @@ from farm_botany_art import crop_art, orchard_art
 from farm_animal_art import animal_art
 from farm_decoration_art import decoration_art
 from farm_item_art import item_art
+from farm_coast_art import coast_art
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets"
@@ -446,6 +447,7 @@ creatures = [row["id"] for row in catalogue["animals"]] + [row["id"] for row in 
 animal_art(sprite, save, creatures)
 
 item_art(sprite,save,catalogue["goods"])
+coast_art(sprite, save, json.loads((ROOT / "src/data/coast.json").read_text()))
 
 image,p,o,line=sprite(34,36)
 o((3,7,32,34),(63,79,49,110))

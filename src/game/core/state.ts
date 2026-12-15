@@ -1,5 +1,6 @@
 import { buildingIndex, levels, maxLevel, missionIndex, type Counter } from '../../data/catalogue'
 import { centerZone, footprint, inMap, zoneOf, type Cell } from './grid'
+import type { CoastState } from './coast'
 import { starterBuildings } from './starter'
 
 export type Stock = Record<string, number>
@@ -13,7 +14,7 @@ export type FarmObject = Cell & {
   queueTier: number
   ready?: number
 }
-export type Livestock = { id: string; species: string; shelter: string; ready?: number; petFed?: number }
+export type Livestock = { id: string; species: string; shelter: string; ready?: number; petFed?: number; petPlayed?:number; bond?:number; giftBond?:number }
 export type Order = { lines: Stock; coins: number; xp: number; customer?: string }
 export type OrderSlot = { order?: Order; refillAt: number }
 export type Mission = 'plant' | 'harvest' | 'feed' | 'egg' | 'sell' | 'order' | 'bakery' | 'bread' | 'expand' | 'warehouse'
@@ -35,6 +36,7 @@ export type Game = {
   lastTime: number
   stats: Partial<Record<Stat, number>>
   achievements: string[]
+  coast?:CoastState
   daily?: { date: string; tasks:string[]; baseline: Partial<Record<Stat, number>>; claimed: string[] }
 }
 

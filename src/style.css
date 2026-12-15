@@ -677,3 +677,29 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 [data-reduced="true"] :is(.reward-flights,.sheet-exit) { display: none; }
 
 .farm-sign img { display: inline-block; object-fit: contain; margin-inline-start: 3px; vertical-align: middle; }
+
+.coast-content { display: grid; gap: 8px; }
+.coast-scene { position: relative; overflow: hidden; border-radius: 13px; border: 1px solid #b6ad85; background: #81bfc4; }
+.coast-water { width: 100%; height: clamp(62px, 16vh, 110px); object-fit: cover; display: block; }
+.coast-boat { position: absolute; width: 34%; right: 12%; bottom: 4%; pointer-events: none; max-height: 70%; object-fit: contain; }
+.coast-boat[data-phase="berthed"] { animation: berth 2.1s ease-out both, afloat 3.6s 2.1s ease-in-out infinite alternate; }
+.coast-boat[data-phase="sailing"] { animation: sail 2.3s ease-in both; }
+@keyframes berth { from { transform: translateX(130%); } to { transform: translateX(0); } }
+@keyframes afloat { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes sail { to { transform: translateX(150%); opacity: 0; } }
+.coast-float { position: absolute; left: 59%; top: 69%; width: 8px; height: 9px; border-radius: 5px; background: #e9d1a1; border-bottom: 4px solid #b85747; animation: afloat 1.5s ease-in-out infinite alternate; }
+.coast-actions { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+.coast-details { padding-inline: 4px; }
+.stall-form { display: grid; gap: 7px; background: #f3e9cb; padding: 9px; border-radius: 12px; }
+.stall-form label { display: grid; gap: 4px; min-width: 0; }
+.stall-form :is(select,input) { width: 100%; min-width: 0; min-height: 44px; }
+.stall-form p { margin: 0; }
+.stall-pricing { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.farm-environment,.farm-night,.farm-rain { position: absolute; inset: 0; pointer-events: none; }
+.farm-environment { overflow: hidden; }
+.farm-night { background: linear-gradient(145deg,#273c6a,#15233f); transition: opacity 12s linear; }
+.farm-rain { inset: -100px -55px; background: url('/assets/coast-rain.png') repeat; opacity: .8; animation: rainfall .8s linear infinite; }
+@keyframes rainfall { to { transform: translate(-48px, 96px); } }
+.game:is([data-reduced="true"],[data-quality="low"]) :is(.coast-boat,.coast-float,.farm-rain),.farm-environment[data-low="true"] .farm-rain { animation: none; }
+.game:is([data-reduced="true"],[data-quality="low"]) .coast-boat[data-phase="sailing"] { visibility: hidden; }
+[data-reduced="true"] .farm-night { transition: none; }

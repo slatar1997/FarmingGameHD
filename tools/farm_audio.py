@@ -74,7 +74,23 @@ def ambience():
     write("meadow-air.wav", track)
 
 
+def drizzle():
+    rng = Random(4269)
+    length = 8
+    track = [0.0] * (length * RATE)
+    last = low = 0.0
+    for index in range(len(track)):
+        noise = rng.uniform(-1, 1)
+        low += .17 * (noise - low)
+        time = index / RATE
+        seam = min(1, time * 6, (length - time) * 6)
+        track[index] = seam * ((noise - low) * .035 + low * .13 + (noise-last) * .015)
+        last = noise
+    write("cove-rain.wav", track)
+
+
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
     music()
     ambience()
+    drizzle()

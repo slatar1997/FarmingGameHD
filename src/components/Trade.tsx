@@ -35,3 +35,20 @@ export function Trade({lang,name,price,max,buy,commit}:{lang:Locale;name:string;
       <button className="secondary" onClick={()=>setReview(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button></small>}
   </div>
 }
+
+export function CoinAction({lang,text,price,disabled,commit}:{
+  lang:Locale;text:string;price:number;disabled:boolean;commit:()=>boolean
+}){
+  const [review,setReview]=useState(false)
+  if(!review||disabled) return <button disabled={disabled} onClick={()=>{
+    if(price>=100) setReview(true)
+    else commit()
+  }}>{text}</button>
+  return <div className="coin-review">
+    <span>{text} · {price.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')}</span>
+    <div className="actions">
+      <button onClick={()=>{if(commit())setReview(false)}}>{tr(lang,'Confirm','ยืนยัน')}</button>
+      <button className="secondary" onClick={()=>setReview(false)}>{tr(lang,'Cancel','ยกเลิก')}</button>
+    </div>
+  </div>
+}

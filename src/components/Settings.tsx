@@ -69,6 +69,13 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
         onChange={event=>change({...value,reduced:event.target.checked})}/></label>
     </section>
     <section className="settings-group">
+      <h3>{tr(lang,'Environment','สภาพแวดล้อม')}</h3>
+      <label>{tr(lang,'Day and night','กลางวันและกลางคืน')}<input type="checkbox" checked={value.dayNight}
+        onChange={event=>change({...value,dayNight:event.target.checked})}/></label>
+      <label>{tr(lang,'Weather ambience','บรรยากาศฝน')}<input type="checkbox" checked={value.weather}
+        onChange={event=>change({...value,weather:event.target.checked})}/></label>
+    </section>
+    <section className="settings-group">
       <h3>{tr(lang,'Audio','เสียง')}</h3>
       <label>{tr(lang,'Mute game sounds','ปิดเสียงเกม')}<input type="checkbox" checked={value.muted}
         onChange={event=>change({...value,muted:event.target.checked})}/></label>

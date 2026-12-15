@@ -1,4 +1,5 @@
 import raw from './catalogue.json'
+import coastal from './coast.json'
 import progression from './progression.json'
 import sprites from '../../public/assets/assets-manifest.json'
 
@@ -16,8 +17,11 @@ export type Recipe = { id: string; building: string; amount: number; inputs: Rec
 export const crops: Crop[] = raw.crops
 export const animals: Animal[] = raw.animals
 export const buildings: Building[] = raw.buildings
-export const recipes = raw.recipes as unknown as Recipe[]
-export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods]
+export const coast = coastal
+export type CoastFacility = keyof typeof coast.facilities
+export const originalRecipes = raw.recipes as unknown as Recipe[]
+export const recipes = [...originalRecipes,...coast.recipes as unknown as Recipe[]]
+export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods,...coast.goods, ...[...coast.fish,...coast.bait].map(row=>({ ...row,sprite:row.id }))]
 export const orchards: Orchard[] = raw.orchards
 export const pets: Pet[] = raw.pets
 export const customers: Customer[] = raw.customers
@@ -29,6 +33,8 @@ export const missions = progression.missions
 export function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
   return Object.assign(Object.create(null), Object.fromEntries(rows.map(row => [row.id, row])))
 }
+export const fishIndex = byId(coast.fish)
+export const baitIndex = byId(coast.bait)
 export const cropIndex = byId(crops)
 export const buildingIndex = byId(buildings)
 export const animalIndex = byId(animals)
@@ -82,7 +88,7 @@ export function validateCatalogue() {
   }
   if (crops.length !== 25 || orchards.length !== 8 || animals.length !== 8 || pets.length !== 4
     || buildings.filter(row=>row.kind==='machine').length !== 15 || buildings.filter(row=>row.kind==='decoration').length !== 60
-    || recipes.length !== 80 || recipes.filter(row=>row.building==='feed').length !== 8
+    || originalRecipes.length !== 80 || coast.recipes.length!==4 || coast.fish.length!==6 || recipes.filter(row=>row.building==='feed').length !== 8
     || customers.length !== 20 || achievements.length !== 50 || maxLevel !== 50) throw Error('Incomplete P2 catalogue')
   if(levels.length!==maxLevel || levels.some((row,index)=>row.level!==index+1 ||
     row.nextXP!==previousXPToNext(row.level)-6*Math.max(0,row.level-10)**2 || row.reward!==20*row.level)) throw Error('Invalid level progression')
@@ -90,6 +96,11 @@ export function validateCatalogue() {
   for (const entry of [...buildings,...goods]) if(!Object.hasOwn(sprites,entry.sprite)) throw Error('Unmapped art: ' + entry.id)
   for (const creature of [...animals,...pets]) for (let stage=0;stage<3;stage++) {
     if(!Object.hasOwn(sprites,creature.id+'-'+stage)) throw Error('Unmapped animated frame: ' + creature.id)
+  }
+  for(const fish of coast.fish) {
+    if(!baitIndex[fish.bait] || !coast.rods[fish.rod] ||
+      fish.level<Math.max(coast.rods[fish.rod].level,baitIndex[fish.bait].level) ||
+      fish.price<=baitIndex[fish.bait].cost || fish.weight<1) throw Error('Invalid catch: '+fish.id)
   }
   const visited = new Set<string>()
   function visit(id: string, path: Set<string>) {

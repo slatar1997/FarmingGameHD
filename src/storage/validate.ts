@@ -1,6 +1,7 @@
-import { achievementIndex, animalIndex, buildingIndex, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, previousXPToNext, recipeIndex } from '../data/catalogue'
+import { achievementIndex, animalIndex, buildingIndex, coast, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, previousXPToNext, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
 import { capacity, stockUsed, warehouseTiers, type Game } from '../game/core/state'
+import { validCoast } from './coast'
 import { reward } from '../game/core/orders'
 
 export type SaveError = 'invalid' | 'version'
@@ -17,6 +18,7 @@ export function checkSave(value:unknown):CheckedSave {
   if(value.schemaVersion!==1) return int(value.schemaVersion,1)?{error:'version'}:invalid
   if(!int(value.level,1,maxLevel) || !int(value.xp,0,previousXPToNext(value.level)-1) || !int(value.coins) || !int(value.lastTime,0,8.64e15)
     || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,warehouseTiers.length-1)) return invalid
+  if(!validCoast(value.coast,value.level,value.lastTime,value.nextId)) return invalid
   if(!dictionary(value.stock) || !Object.entries(value.stock).every(([key,n])=>Object.hasOwn(goodIndex,key)&&int(n,1,1000))) return invalid
   const stats=['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded']
   const validStats=(record:unknown)=>dictionary(record)&&Object.entries(record).every(([key,n])=>stats.includes(key)&&int(n))
@@ -70,6 +72,11 @@ export function checkSave(value:unknown):CheckedSave {
     if(!dictionary(animal)||!id(animal.id)||(herdIds.has(animal.id)||definitions.has(animal.id))||!id(animal.species)||(!Object.hasOwn(animalIndex,animal.species)&&!Object.hasOwn(petIndex,animal.species))
       ||!id(animal.shelter)||definitions.get(animal.shelter)!==(animalIndex[animal.species]?.shelter??'pet_shelter')
       ||(animal.ready!==undefined&&!int(animal.ready))||(animal.petFed!==undefined&&!int(animal.petFed,0,value.lastTime))) return invalid
+    if(animal.petPlayed!==undefined || animal.bond!==undefined || animal.giftBond!==undefined){
+      if(!petIndex[animal.species] || (animal.petPlayed!==undefined&&!int(animal.petPlayed,0,value.lastTime)) ||
+        !int(animal.bond??0) || !int(animal.giftBond??0,0,(animal.bond??0) as number) ||
+        Number(animal.giftBond??0)%coast.tuning.petGiftStep!==0) return invalid
+    }
     herdIds.add(animal.id)
     const count=(counts.get(animal.shelter)??0)+1
     if(count>4) return invalid

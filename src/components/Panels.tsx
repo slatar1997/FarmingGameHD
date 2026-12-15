@@ -1,34 +1,17 @@
 import { useMemo, useState } from 'react'
-import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex, seedPrice, starterFeedPrice } from '../data/catalogue'
+import { achievementIndex, achievements, animals, animalIndex, baitIndex, buildings, buildingIndex, coast, fishIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex, seedPrice, starterFeedPrice } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
 import { adjacentZone } from '../game/core/grid'
 import { canRecover } from '../game/core/management'
 import { capacity, clock, expansionCosts, expansionLevels, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseLevels, warehouseTiers, xpToNext, type FarmObject, type Game } from '../game/core/state'
 import { AnimalSweep } from './AnimalSweep'
-import { Trade } from './Trade'
+import { CoinAction, Trade } from './Trade'
 import { useFarm } from '../store/farm'
 import { Icon } from './icons'
 import { Meter, PanelTabs, Row, SpriteIcon, Status } from './GameUI'
 import { duration, label, tr, type Locale } from './labels'
 
 type Props = { game:Game; lang:Locale; now:number; send:(action:Action)=>boolean }
-function CoinAction({lang,text,price,disabled,commit}:{
-  lang:Locale;text:string;price:number;disabled:boolean;commit:()=>boolean
-}){
-  const [review,setReview]=useState(false)
-  if(!review||disabled) return <button disabled={disabled} onClick={()=>{
-    if(price>=100) setReview(true)
-    else commit()
-  }}>{text}</button>
-  return <div className="coin-review">
-    <span>{text} · {price.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')}</span>
-    <div className="actions">
-      <button onClick={()=>{if(commit())setReview(false)}}>{tr(lang,'Confirm','ยืนยัน')}</button>
-      <button className="secondary" onClick={()=>setReview(false)}>{tr(lang,'Cancel','ยกเลิก')}</button>
-    </div>
-  </div>
-}
-
 export function Market({game,lang,send}:Props) {
   const [selling,setSelling]=useState(false)
   const free=capacity(game)-stockUsed(game)
@@ -71,10 +54,12 @@ const fruitIds=new Set(orchards.map(row=>row.id))
 const productIds=new Set(animals.map(row=>row.product))
 const feedIds=new Set(animals.map(row=>row.feed))
 const categories=[['all','All','ทั้งหมด'],['produce','Produce','พืชผล'],['animal','Animal','จากสัตว์'],
-  ['feed','Feed','อาหารสัตว์'],['crafted','Goods','แปรรูป']] as const
+  ['feed','Feed','อาหารสัตว์'],['fish','Fish','ปลา'],['bait','Bait','เหยื่อ'],['crafted','Goods','แปรรูป']] as const
 function categoryOf(id:string) {
   if(cropIndex[id] || fruitIds.has(id)) return 'produce'
   if(productIds.has(id)) return 'animal'
+  if(fishIndex[id]) return 'fish'
+  if(baitIndex[id]) return 'bait'
   return feedIds.has(id)?'feed':'crafted'
 }
 function InventoryCapacity({game,lang}:{game:Game;lang:Locale}) {
@@ -193,7 +178,7 @@ export function Orders({game,lang,send,now,openSource}:Props & {openSource:(sour
         </div>}
         <ul>{Object.entries(order.lines).map(([id,n])=>{
           const owned=quantity(game,id)
-          const source=orderSources.get(id)??'market'
+          const source=fishIndex[id]?'coast':orderSources.get(id)??'market'
           return <li key={id} data-short={owned<n}>
             <div className="order-item"><SpriteIcon sprite={goodIndex[id].sprite}/>
               <div className="order-quantity">
@@ -202,7 +187,7 @@ export function Orders({game,lang,send,now,openSource}:Props & {openSource:(sour
               </div>
             </div>
             {owned<n&&<button className="secondary order-source" aria-label={tr(lang,'Find ','หาที่มาของ ')+label(lang,goodIndex[id].name)}
-              onClick={()=>openSource(source)}>{source==='market'?tr(lang,'Market','ตลาด'):label(lang,buildingIndex[source].name)}</button>}
+              onClick={()=>openSource(source)}>{source==='market'?tr(lang,'Market','ตลาด'):source==='coast'?label(lang,coast.facilities.fish.name):label(lang,buildingIndex[source].name)}</button>}
           </li>
         })}</ul>
         {!ready&&<div className="actions"><button disabled>{tr(lang,'Deliver','ส่งของ')}</button>
@@ -260,6 +245,11 @@ export function levelUnlocks(level:number){
     ...crops.filter(row=>row.level===level).map(row=>({id:'crop-'+row.id,name:row.name,sprite:row.id+'-2'})),
     ...buildings.filter(row=>row.level===level).map(row=>({...row,id:'building-'+row.id})),
     ...[...animals,...pets].filter(row=>row.level===level).map(row=>({...row,id:'animal-'+row.id,sprite:row.id+'-0'})),
+    ...Object.entries(coast.facilities).filter(([,row])=>row.level===level)
+      .map(([id,row])=>({id:'coast-'+id,name:row.name,sprite:id==='fish'?'coast-cove':id==='boat'?'coast-boat':'coast-stall'})),
+    ...coast.fish.filter(row=>row.level===level).map(row=>({...row,sprite:row.id})),
+    ...coast.rods.filter((rod,index)=>index>0&&rod.level===level)
+      .map(rod=>({id:'rod-'+rod.level,name:rod.name,sprite:'river_lure'})),
     ...recipes.filter(row=>row.level===level).map(row=>({...goodIndex[row.id],id:'recipe-'+row.id})),
   ]
 }
@@ -414,10 +404,22 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
       <AnimalSweep send={send}>{herd.map((animal,index)=>{
         const pet=petIndex[animal.species]
         const waiting=animal.petFed===undefined?0:animal.petFed+21600000-time
+        const lastCare=Math.max(animal.petFed??-Infinity,animal.petPlayed??-Infinity)
+        const playWait=(animal.petPlayed??-Infinity)+coast.tuning.petPlay-time
+        const bond=(animal.bond??0)-(animal.giftBond??0)
+        const gift=bond>=coast.tuning.petGiftStep
         return <Row key={animal.id} sprite={pet.id+'-0'} name={label(lang,pet.name)+' '+(index+1)}
           detail={<><Status tone={waiting>0?'active':'ready'}>{waiting>0?tr(lang,'Fed','ให้อาหารแล้ว'):tr(lang,'Ready to feed','พร้อมให้อาหาร')}</Status>
-            <span>{waiting>0?duration(lang,waiting):label(lang,goodIndex[pet.food].name)+' · '+quantity(game,pet.food)+'/1 · +5 XP'}</span></>}>
+            <span>{waiting>0?duration(lang,waiting):label(lang,goodIndex[pet.food].name)+' · '+quantity(game,pet.food)+'/1 · +5 XP'}</span>
+            {lastCare+coast.tuning.petRest>time&&<Status>{tr(lang,'Resting','กำลังพัก')}</Status>}
+            <span>{tr(lang,'Affection ','ความผูกพัน ')}{bond}/{coast.tuning.petGiftStep}</span>
+            {playWait>0&&<span>{tr(lang,'Play again in ','เล่นอีกครั้งใน ')}{duration(lang,playWait)}</span>}
+          </>}>
+          <div className="coast-actions">
           <button data-animal={animal.id} data-action="feedPet" disabled={waiting>0||!quantity(game,pet.food)} onClick={()=>send({type:'feedPet',animal:animal.id})}>{tr(lang,'Feed','ให้อาหาร')}</button>
+          <button className="secondary" disabled={playWait>0} onClick={()=>send({type:'playPet',animal:animal.id})}>{tr(lang,'Play','เล่นด้วย')}</button>
+          {gift&&<button onClick={()=>send({type:'claimPetGift',animal:animal.id})}>{tr(lang,'Claim pet gift','รับของขวัญจากสัตว์เลี้ยง')}</button>}
+          </div>
         </Row>
       })}
       </AnimalSweep>

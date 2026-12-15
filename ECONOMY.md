@@ -1,6 +1,6 @@
 # Economy and balance
 
-The live prices and durations are in the catalogue. The GDD records the initial values. Run `npm run audit:economy` to check margins, ingredient reachability and level milestones. Run `npm run --silent audit:economy -- --json` for per-item results across all 25 crops, 8 orchards, 8 livestock species, 15 machines and 80 recipes.
+The live prices and durations are in the catalogue. The GDD records the initial values. Run `npm run audit:economy` to check margins, ingredient reachability and level milestones. Run `npm run --silent audit:economy -- --json` for per-item results across all 25 crops, 8 orchards, 8 livestock species, 15 machines, 84 recipes and 6 fish.
 
 ## Pricing and audit assumptions
 
@@ -21,7 +21,7 @@ The live prices and durations are in the catalogue. The GDD records the initial 
 | Alpaca shelter and silkworm setup | Alpaca shelter 2,500 → 1,800 coins. Silkworm shelter 4,000 → 2,000, animal 4,000 → 2,400 and new cycles 30 → 25 min |
 | Long-term progression | 649,250 → 526,010 cumulative XP through level 50. Warehouse and land changes are listed in [PROGRESSION.md](PROGRESSION.md). |
 
-All 80 recipes have positive direct-sale contribution after ingredient cost. The six affected machines now recover their prices in roughly 9.3–10.8 hours of continuous use of the best recipe available at their unlock. The rice mill previously required 19.4 hours, and the textile workshop required 28.1 hours. A silkworm and its shelter recover in roughly 51 hours of continuous production at direct-sale opportunity cost, down from 112 hours. Silk is also an input for textile processing and orders.
+At Task 09, all 80 recipes had positive direct-sale contribution after ingredient cost. The six affected machines now recover their prices in roughly 9.3–10.8 hours of continuous use of the best recipe available at their unlock. The rice mill previously required 19.4 hours, and the textile workshop required 28.1 hours. A silkworm and its shelter recover in roughly 51 hours of continuous production at direct-sale opportunity cost, down from 112 hours. Silk is also an input for textile processing and orders.
 
 The original starter actions and ten one-time mission rewards keep the early loop short. Longer collections now grant XP by cycle duration and content unlock level. Daily XP ranges from 10 to 24 by task, and the five achievement milestones in each category grant 10, 25, 75, 200 and 600 XP. Daily and achievement coin rewards retain their values. Open orders keep their saved prices and XP, including the previous quotes for the three repriced recipes. Already fed animals keep their saved ready timestamps.
 

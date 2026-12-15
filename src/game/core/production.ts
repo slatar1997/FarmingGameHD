@@ -36,6 +36,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if(!hasStock(game,{[pet.food]:1})) return 'no-stock'
       adjustStock(game,{[pet.food]:1},-1)
       animal.petFed=now
+      animal.bond=(animal.bond??0)+2
       addXP(game,5)
       return
     }

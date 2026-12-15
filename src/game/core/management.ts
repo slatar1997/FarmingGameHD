@@ -1,4 +1,4 @@
-import { animalIndex, buildingIndex, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice } from '../../data/catalogue'
+import { animalIndex, buildingIndex, coast, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice } from '../../data/catalogue'
 import { hasClaimableReward } from './challenges'
 import { adjacentZone, type Cell } from './grid'
 import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
@@ -20,6 +20,9 @@ export function canRecover(game: Game) {
   if (game.objects.some(object => object.plant || object.jobs.length || object.ready !== undefined)) return false
   if (game.herd.some(animal => animalIndex[animal.species] && animal.ready !== undefined)) return false
   if (Object.keys(game.stock).some(id => goodIndex[id] && quantity(game,id)>0) || hasClaimableReward(game)) return false
+  if (game.coast?.fishing?.catch || game.coast?.boat?.receipt || game.coast?.boat?.returns ||
+    Object.keys(game.coast?.boat?.shipment?.cargo??{}).length || game.coast?.shop?.length ||
+    game.herd.some(pet=>(pet.bond??0)-(pet.giftBond??0)>=coast.tuning.petGiftStep)) return false
   return game.objects.some(object=>object.definition==='plot')
     && crops.filter(crop=>crop.level<=game.level).every(crop=>game.coins<seedPrice(crop))
     && stockUsed(game)+4<=capacity(game)

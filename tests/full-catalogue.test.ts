@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { achievements, animals, buildings, crops, customers, goodIndex, maxLevel, orchardIndex, orchards, pets, recipes, validateCatalogue } from '../src/data/catalogue'
+import { achievements, animals, buildings, crops, customers, goodIndex, maxLevel, orchardIndex, orchards, originalRecipes, pets, recipes, validateCatalogue } from '../src/data/catalogue'
 import { act, reconcile, type Action } from '../src/game/core/actions'
 import { addXP, createGame, expansionCosts, expansionLevels, xpToNext, type Game } from '../src/game/core/state'
 import { checkSave } from '../src/storage/validate'
@@ -23,7 +23,7 @@ it('retains 25 canonical recipes and prices the 51 expansion goods at a 20% or g
     expect(goodIndex[id].price).toBe(balancedPrices[id]??Number(price))
   }
   const canonicalIds=new Set(canonical.map(row=>row[2]))
-  const later=recipes.filter(recipe=>!canonicalIds.has(recipe.id)&&recipe.building!=='feed')
+  const later=originalRecipes.filter(recipe=>!canonicalIds.has(recipe.id)&&recipe.building!=='feed')
   expect(later).toHaveLength(51)
   for(const recipe of later){
     const cost=Object.entries(recipe.inputs).reduce((sum,[id,n])=>sum+goodIndex[id].price*n,0)
@@ -32,7 +32,7 @@ it('retains 25 canonical recipes and prices the 51 expansion goods at a 20% or g
     expect(recipe.seconds).toBeLessThanOrEqual(1200)
   }
   expect(validateCatalogue).not.toThrow()
-  expect([crops.length,orchards.length,animals.length,pets.length,recipes.length,customers.length,achievements.length,maxLevel]).toEqual([25,8,8,4,80,20,50,50])
+  expect([crops.length,orchards.length,animals.length,pets.length,recipes.length,customers.length,achievements.length,maxLevel]).toEqual([25,8,8,4,84,20,50,50])
 })
 it('renews orchard fruit explicitly and enforces a pet feeding cooldown',()=>{
   const time=10000

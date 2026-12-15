@@ -65,19 +65,52 @@ Format: machine | output:quantity | input quantities | seconds | level | sell pe
 - jam | watermelon_jam:1 | watermelon:2 sugar:1 |480|12|240
 
 ## Economy and progression
-Sell unlocked inventory instantly at listed price, no buying processed goods except emergency starter chicken feed (cost 10). Orders: 6 saved slots; generate 1–3 distinct accessible item lines, quantities 1–6 bounded by storage; require unlocked machine/animal and obtainable inputs. Reward ceil(base value × 1.35), XP max(5, ceil(base value/4)). Fulfill atomically then refill after 60s. Reject and refill after 60s. Fixed saved RNG result; no reroll on reload. Missions: first plant, harvest, feed, collect egg, sell, fulfill order, buy bakery, craft bread, expand, upgrade warehouse; one-time rewards 20 coins + 10 XP each. L1–50; XP required from level L to L+1 = 50L+15L(L-1); carry overflow, cap level 50. Unlock schedule is defined by content tables. Plots cost 20 each. Land zones cost 1000, 1800, 2800, 4000, 5500, 7500, 10000, 13000 sequentially; first adjacent zone at L4, further zones at L6/8/10/12/14/16/18, only orthogonally adjacent unlocked zones eligible. No rotation. Free relocation, preserve production state. No demolishing productive objects in MVP. Decorations 1×1, no gameplay bonus. 20 candidate decorations: flower, shrub, oak, pine, fence, gate, path, bench, lamp, well, barrel, crate, hay bale, pond tile, scarecrow, stone, sign, cart, watering can, windmill ornament. Reuse available art or labeled placeholder.
+Sell unlocked inventory instantly at listed price, no buying processed goods except emergency starter chicken feed (cost 10). Orders: 6 saved slots; generate 1–3 distinct accessible item lines, quantities 1–6 bounded by storage; require unlocked machine/animal and obtainable inputs. Reward ceil(base value × 1.35), XP max(5, ceil(base value/4)). Fulfill atomically then refill after 60s. Reject and refill after 60s. Fixed saved RNG result; no reroll on reload. Missions: first plant, harvest, feed, collect egg, sell, fulfill order, buy bakery, craft bread, expand, upgrade warehouse; one-time rewards 20 coins + 10 XP each. Levels cap at 50 and XP carries forward. The current XP and upgrade schedules are in [PROGRESSION.md](PROGRESSION.md). Unlock schedule is defined by content tables. Plots cost 20 each. Land zones cost 1000, 1800, 2800, 4000, 5500, 7500, 10000, 13000 sequentially; first adjacent zone at L4, further zones at L6/8/10/12/14/16/18, only orthogonally adjacent unlocked zones eligible. No rotation. Free relocation, preserve production state. No demolishing productive objects in MVP. Decorations 1×1, no gameplay bonus. 20 candidate decorations: flower, shrub, oak, pine, fence, gate, path, bench, lamp, well, barrel, crate, hay bale, pond tile, scarecrow, stone, sign, cart, watering can, windmill ornament. Reuse available art or labeled placeholder.
 
 ## Inventory
-Single warehouse capacities 80/120/180/250/350/500; upgrade costs 500/1200/2500/5000/10000. All item quantities positive integers. Failed actions change nothing. Full storage keeps outputs available. Market sale always accessible. No negative coins, stock or capacity overflow.
+The warehouse starts at 80 slots and can be upgraded to 1,000. See [PROGRESSION.md](PROGRESSION.md) for the capacity tiers. All item quantities positive integers. Failed actions change nothing. Full storage keeps outputs available. Market sale always accessible. No negative coins, stock or capacity overflow.
 
 ## UX
 Top HUD coins, level, XP, capacity, settings. Compact edge controls for shop, build, inventory, orders, missions. Tap object to open contextual sheet; harvest-ready objects clearly marked. Drag map, pinch zoom, wheel zoom, tap-to-select distinct from dragging. Build preview green/red, confirm/cancel, collision and bounds validation, no rotate. Responsive controls min 44 CSS px as a target. Thai labels and English toggle. Tutorial: plant, harvest, feed, sell, order. Quality auto/low/high; default 30 FPS low, max 60 otherwise. Sound mute. No external runtime resources.
 
 ## Offline/save
-Versioned IndexedDB snapshot with backup, auto-save after successful mutations and on visibility change, export/import JSON with strict validation and confirmation before replacing. Save pending queue jobs, orders, unlocks and timestamps. Clock changes can affect progression; offline game is not cheat-proof. Never delete save on migration error. No arbitrary cap on growth; only queued jobs complete. Offline summary once on return. No background worker needed for simulation. Cache all required assets, fonts, data and app shell; first visit requires internet.
+Versioned IndexedDB snapshot with backup, auto-save after successful mutations and on visibility change, export/import JSON with strict validation and confirmation before replacing. Save pending queue jobs, orders, unlocks and timestamps. Clock changes can affect progression; offline game is not cheat-proof. Never delete save on migration error. Production jobs complete from their queued timestamps. Boat windows, stored catches and roadside sales also advance from saved timestamps. Offline summary once on return. No background worker needed for simulation. Cache all required assets, fonts, data and app shell; first visit requires internet.
 
 ## Scope and priorities
 P0: playable slice (3 crops, chicken, feed mill, bakery, inventory, market, orders, save, touch and PWA). P1: all original content tables above, 20 levels, expansion, tutorial, UI polish. P2: full content specified in CONTENT_DATABASE.md, 50 levels, 25 crops, 8 orchard species, 8 productive animal types, 4 pets, 15 machines, 80 total recipes INCLUDING 8 feed recipes, 60 decorations, 20 NPC customer archetypes, 50 achievements. P3: optional polish only; no online features. Initial one-day goal is P0, not guaranteed by quota.
 
 ## Full game extensions
 Orchards, pets, delivery, daily quests, statistics and later land zones follow GAME_MECHANICS.md and PROGRESSION.md. Existing tables are the initial content; expansion tables and generation rules are in CONTENT_DATABASE.md. First eight expansion zones use the original price schedule; remaining sixteen use PROGRESSION.md. No duplicate content IDs. All proposed values require playtesting. Emergency seed recovery: grant 2 wheat and 2 corn only if no coins sufficient for a seed, no plantable seed, no pending collectible or sellable output and no other recovery path. Never grant while a viable recovery path exists.
+
+## Task 10 · Coast and trade
+
+The **Coast & trade** menu opens a landscape shoreline scene and three coastal activities. Access and equipment unlocks appear in the progression sheet. Assets are original CC0 sprites and audio bundled with the app.
+
+### Fishing cove
+
+The cove opens at level 8 for 250 coins and includes a Bamboo rod. The River rod opens at level 12 for 450, and the Deep-water rod at level 18 for 900. Buy crumb bait for 6 coins or a river lure for 14. Casting consumes one bait and saves one weighted catch. Reel in after 25 or 35 seconds respectively, with a 15- or 20-second cooldown after collection. A full warehouse leaves the catch on the line.
+
+| Catch | Level | Equipment | Bait | Sell/unit |
+| --- | ---: | --- | --- | ---: |
+| Pond perch | 8 | Bamboo rod | Crumb bait | 16 |
+| Silver carp | 8 | Bamboo rod | Crumb bait | 22 |
+| River trout | 12 | River rod | Crumb bait | 30 |
+| Reed pike | 12 | River rod | River lure | 46 |
+| Golden koi | 16 | River rod | River lure | 64 |
+| River salmon | 18 | Deep-water rod | River lure | 85 |
+
+Fish occupy ordinary warehouse space and can be sold or requested by NPC orders when the farm can catch them. The bakery makes Fish Stew, Trout Pie and Smoked Pike. The preserve kitchen makes Lemon Salmon. These four recipes share the existing production queues and bring the total to 84.
+
+### Boat delivery
+
+The dock opens at level 16 for 1,200 coins. A berthed boat requests three distinct products the farm can obtain. Each line accepts one unit or as much as the player can load. Loaded units leave warehouse stock immediately. A full boat can be sent early and otherwise departs at the end of its 20-minute loading window. At departure, an incomplete shipment leaves its cargo at the dock for return to the warehouse as space permits. Full shipments leave a single claimable receipt worth the corresponding truck quote plus 10% coins and 25% XP, rounded up on each bonus. A replacement boat arrives after five minutes. While away, expired shipments settle from their timestamps and the next available boat opens a fresh loading window on return. Collect a pending receipt or cargo return before loading the replacement.
+
+### Roadside shop
+
+The shop opens at level 7 for 150 coins. Four listings hold up to ten units each at a fixed asking price from 110% to 160% of the regular sell price, rounded to valid whole coins. Higher markups and more expensive goods wait longer between NPC visits. Each visit buys a single unit, including while offline. A listing cannot change its price. Players can cancel the unsold portion when warehouse space permits, and can claim proceeds once, including after cancellation. NPC purchases are local to the single-player save.
+
+### Pets and environment
+
+Feeding adds two affection and retains its six-hour cooldown. Playing adds one affection per pet every 90 minutes. Pets visibly rest after care and every six affection grants a 24-coin, 6-XP gift. Existing pet species, food requirements and shelters stay in use.
+
+Daylight changes cosmetically around local dawn and dusk. Settings can turn off the day-night tint or enable periodic rain and an original local rain loop. Landscape UI remains above the tint. Reduced-motion and Low graphics use static effects. Neither time of day nor rain changes game yields, catch odds or prices. No network connection is required for the new activities after the app is cached. Coastal progress and pet care fields are optional in schema 1, so earlier saves open with their existing farm and can unlock the new features normally.

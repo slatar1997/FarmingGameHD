@@ -29,6 +29,7 @@ const animalCues:Record<string,Score>={
   horse:{tones:[[225,0,331],[355,.14,242]],sound:'triangle',length:.14,gain:.075},
 }
 const cues:Partial<Record<Cue,Score>>={
+  castLine:plant,landFish:collect,loadBoat:collect,sendBoat:reward,claimShipment:reward,claimListing:coin,claimPetGift:reward,playPet:feed,buyBait:coin,upgradeRod:coin,
   tap:{tones:[[690,0,580]],length:.037,gain:.05},
   invalid:{tones:[[296,0,233],[230,.088,210]],length:.115,gain:.085},
   plant,harvest,collectFruit:harvest,feed,feedPet:{tones:[[510,0,445],[630,.08,580]],length:.11},
@@ -45,11 +46,12 @@ type Track = {
   url:string; gain:GainNode; desired:number; retryAt?:number; loading?:Promise<void>; buffer?:AudioBuffer; source?:AudioBufferSourceNode
 }
 type AudioSession = {
-  context:AudioContext; master:GainNode; effects:GainNode; music:Track; ambience:Track; fetches:AbortController
+  context:AudioContext; master:GainNode; effects:GainNode; music:Track; ambience:Track; rain:Track; fetches:AbortController
 }
 let session:AudioSession|undefined
 let mixer:Mixer={muted:false,volume:.45,musicVolume:.38,effectsVolume:.8,ambienceVolume:.30}
 let interrupted=false
+let raining=false
 let voices=0
 let lastAction=-Infinity
 const lastCue=new Map<Cue,number>()
@@ -99,7 +101,14 @@ export function setFarmAudio(next:Mixer){
   active.master.gain.setTargetAtTime(mixer.muted?0:mixer.volume,at,.050)
   active.effects.gain.setTargetAtTime(mixer.effectsVolume,at,.03)
   reconcileTrack(active,active.music,mixer.musicVolume*.62)
-  reconcileTrack(active,active.ambience,mixer.ambienceVolume*.55)
+  reconcileTrack(active,active.ambience,raining?0:mixer.ambienceVolume*.55)
+  reconcileTrack(active,active.rain,raining?mixer.ambienceVolume*.70:0)
+}
+
+export function setFarmWeather(next:boolean){
+  if(raining===next) return
+  raining=next
+  setFarmAudio(mixer)
 }
 
 export function startFarmAudio(){
@@ -125,6 +134,7 @@ export function startFarmAudio(){
           context,master,effects:bus(context,master),fetches:new AbortController(),
           music:{url:'/audio/meadow-music.wav',gain:bus(context,master),desired:0},
           ambience:{url:'/audio/meadow-air.wav',gain:bus(context,master),desired:0},
+          rain:{url:'/audio/cove-rain.wav',gain:bus(context,master),desired:0},
         }
       }
       restore()

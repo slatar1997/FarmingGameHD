@@ -22,6 +22,9 @@ export function actionVisuals(action:Action,before:Game,after:Game):Result{
       if(kind==='harvest') product=plot?.plant?.crop
       break
     }
+    case 'landFish':
+      product=before.coast?.fishing?.catch?.fish
+      break
     case 'collectFruit': {
       const orchard=before.objects.find(object=>object.id===action.object)
       location=orchard
@@ -30,13 +33,14 @@ export function actionVisuals(action:Action,before:Game,after:Game):Result{
       break
     }
     case 'feed':
+    case 'playPet':
     case 'feedPet':
     case 'collectAnimal': {
       const creature=before.herd.find(item=>item.id===action.animal)
       const pen=creature&&before.objects.find(row=>row.id===creature.shelter)
       const size=pen&&buildingIndex[pen.definition].size
       location=pen&&size?{x:pen.x+(size-1)/2,y:pen.y+(size-1)/2}:undefined
-      kind=action.type==='collectAnimal'?'collect':'feed'
+      kind=action.type==='collectAnimal'||action.type==='playPet'?'collect':'feed'
       animal=creature?.id
       if(kind==='collect'&&creature) product=animalIndex[creature.species]?.product
       break

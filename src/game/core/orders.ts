@@ -1,7 +1,7 @@
-import { animals, cropIndex, customers, goodIndex, goods, orchards, recipeIndex } from '../../data/catalogue'
+import { animals, baitIndex, cropIndex, customers, fishIndex, goodIndex, goods, orchards, recipeIndex } from '../../data/catalogue'
 import { capacity, type Game, type Order, type Stock } from './state'
 
-function random(game: Game) {
+export function random(game: Game) {
   game.rng = (Math.imul(game.rng,1664525)+1013904223) >>> 0
   return game.rng / 4294967296
 }
@@ -10,6 +10,8 @@ export function obtainable(game: Game, id: string, seen = new Set<string>()): bo
   const good = goodIndex[id]
   if (!good || good.level > game.level || seen.has(id)) return false
   if (cropIndex[id]) return true
+  if (baitIndex[id]) return !!game.coast?.fishing
+  if (fishIndex[id]) return (game.coast?.fishing?.rod??-1)>=fishIndex[id].rod
   if (orchards.some(orchard=>orchard.id===id && game.objects.some(object=>object.definition===orchard.building))) return true
   const next = new Set(seen).add(id)
   const recipe = recipeIndex[id]
@@ -34,6 +36,7 @@ const longCycleLimits = new Map([
 
 export function orderLineLimit(id:string) {
   const recipe=recipeIndex[id]
+  if(fishIndex[id]) return 3
   if(recipe && recipe.seconds>=420) return Math.min(6,3*recipe.amount)
   return longCycleLimits.get(id)??6
 }
@@ -43,7 +46,7 @@ export function refreshOrders(game: Game, now: number) {
   for (let i=0; i<game.orders.length; i++) {
     const slot = game.orders[i]
     if (slot.order || slot.refillAt > now) continue
-    choices ??= goods.filter(good=>obtainable(game,good.id)).map(good=>good.id)
+    choices ??= goods.filter(good=>!baitIndex[good.id]&&obtainable(game,good.id)).map(good=>good.id)
     if (!choices.length) continue
     const pool = [...choices]
     const possible = customers.filter(customer=>customer.likes.some(item=>pool.includes(item)))

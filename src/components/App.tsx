@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildingIndex, cropIndex, goodIndex, levels } from '../data/catalogue'
+import { buildingIndex, coast, cropIndex, goodIndex, levels } from '../data/catalogue'
 import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
 import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
+import { CoastPanel } from './CoastPanel'
+import { Environment } from './Environment'
 import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
@@ -18,9 +20,10 @@ import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
 import { Build, Context, Inventory, Land, Market, Missions, Orders, Progression, levelUnlocks } from './Panels'
 
-type Panel = 'menu'|'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'|'progression'
+type Panel = 'menu'|'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'|'progression'|'coast'
 type Placement = { definition:string; object?:string; at?:Cell }
 const panelInfo = {
+  coast:['Coast & trade','ท่าเรือและค้าขาย'],
   shop:['Market','ตลาด'], inventory:['Warehouse','โกดัง'], build:['Build','ก่อสร้าง'],
   orders:['Orders','ออเดอร์'], missions:['Missions','ภารกิจ'], progression:['Progression','ความก้าวหน้า'],
 }
@@ -96,6 +99,11 @@ export function App() {
         flights.current?.add(visual.flights,cell=>map.current?.screenPoint(cell))
       }
       setActionFeedback(action.type==='order'?tr(lang,'Delivery sent','ส่งออเดอร์แล้ว'):
+        action.type==='castLine'?tr(lang,'Line cast','เหวี่ยงเบ็ดแล้ว'):
+        action.type==='landFish'?tr(lang,'Fish caught','จับปลาได้แล้ว'):
+        action.type==='sendBoat'?tr(lang,'Boat departed','เรือออกแล้ว'):
+        action.type==='listGoods'?tr(lang,'Listed for sale','ลงขายแล้ว'):
+        action.type==='claimShipment'||action.type==='claimListing'||action.type==='claimPetGift'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
         action.type==='harvest'||action.type==='collectFruit'?tr(lang,'Harvested','เก็บเกี่ยวแล้ว'):
         action.type==='plant'?tr(lang,'Planted','ปลูกแล้ว'):
         action.type==='feed'||action.type==='feedPet'?tr(lang,'Fed','ให้อาหารแล้ว'):
@@ -139,12 +147,16 @@ export function App() {
         schedule(object.plant.ready)
       }
     }
-    for(const animal of game.herd) schedule(animal.ready)
+    for(const animal of game.herd){
+      schedule(animal.ready)
+      if(animal.petFed!==undefined || animal.petPlayed!==undefined)
+        schedule(Math.max(animal.petFed??0,animal.petPlayed??0)+coast.tuning.petRest)
+    }
     return next
   },[game.objects,game.herd,sceneTime])
   const tickTargets=useRef({nextSceneUpdate,watchPanel:false})
   useEffect(()=>{
-    tickTargets.current={nextSceneUpdate,watchPanel:panel==='orders'||panel==='context'}
+    tickTargets.current={nextSceneUpdate,watchPanel:panel==='orders'||panel==='context'||panel==='coast'}
     if(tickTargets.current.watchPanel) setNow(observeTime())
   },[nextSceneUpdate,panel])
   const selected=game.objects.find(row=>row.id===selection)
@@ -190,7 +202,7 @@ export function App() {
       herd.forEach((animal,index)=>sprites.push({
         id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
         sprite:animal.species+'-0',animalSlot:index,species:animal.species,penSize:row.size,
-        animalMood:row.kind==='pet_shelter'?(animal.petFed===undefined?'pet':'settled'):
+        animalMood:row.kind==='pet_shelter'?(Math.max(animal.petFed??-Infinity,animal.petPlayed??-Infinity)+coast.tuning.petRest>sceneTime?'settled':'pet'):
           animal.ready===undefined?'hungry':animal.ready<=sceneTime?'ready':'producing',
         ready:animal.ready!==undefined && animal.ready<=sceneTime,
       }))
@@ -341,11 +353,11 @@ export function App() {
   const props={game,lang,now,send}
   const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel==='land'?tr(lang,'Expand land','ขยายที่ดิน'):panel && panel!=='context' && panel!=='menu' ? label(lang,panelInfo[panel]) : ''
   const panelIcon=panel==='inventory'?'inventory':panel==='settings'?'settings':panel==='land'?'build':
-    panel==='progression'?'missions':panel==='context'?undefined:panel
+    panel==='progression'?'missions':panel==='coast'?'orders':panel==='context'?undefined:panel
   const placeBuilding=placement&&buildingIndex[placement.definition]
   const unlocked=useMemo(()=>levelUp?levels.slice(levelUp.from,levelUp.level).flatMap(row=>levelUnlocks(row.level)):[],[levelUp])
   const zoneSelected = placement?.at && zoneOf(placement.at)
-  return <main className="game" data-reduced={reduced}>
+  return <main className="game" data-reduced={reduced} data-quality={preferences.quality}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
@@ -359,6 +371,7 @@ export function App() {
           mode:()=>portrait||panel==='settings'?'blocked':placement?'place':mode,
           select:tap,inspect,position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
+      <Environment dayNight={preferences.dayNight} weather={preferences.weather} low={preferences.quality==='low'}/>
       <FarmHud lang={lang} warehouse={openWarehouse} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
@@ -399,8 +412,8 @@ export function App() {
       {panel==='menu' && <nav id="farm-more" className="farm-more" aria-label={tr(lang,'More farm actions','เมนูเพิ่มเติม')} onKeyDown={event=>{
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}
       }}>
-        {(['shop','build','missions'] as const).map(id=>
-          <button key={id} onClick={()=>selectPanel(id)}><Icon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
+        {(['shop','build','missions','coast'] as const).map(id=>
+          <button key={id} onClick={()=>selectPanel(id)}><Icon name={id==='coast'?'orders':id}/><span>{label(lang,panelInfo[id])}</span></button>)}
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:undefined}
@@ -408,11 +421,13 @@ export function App() {
         fallbackFocus={()=>menuButton.current}>
         {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
+        {panel==='coast' && <CoastPanel {...props}/>}
         {panel==='inventory' && <Inventory {...props}/>}
         {panel==='build' && <Build {...props} choose={beginBuild} land={()=>{setLandZone(undefined);setPanel('land')}}/>}
         {panel==='land' && <Land {...props} highlight={landZone}/>}
         {panel==='orders' && <Orders {...props} openSource={source=>{
           if(source==='market'){selectPanel('shop');return}
+          if(source==='coast'){selectPanel('coast');return}
           const owned=game.objects.find(object=>object.definition===source)
           if(owned){select(owned.id);setPanel('context');map.current?.focus(owned)}
           else selectPanel('build')

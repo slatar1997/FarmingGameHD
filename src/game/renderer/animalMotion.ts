@@ -38,6 +38,9 @@ export function animalPose(species:string,slot:number,size:number,phase:number,t
 
   const gait=gaits[species]??gaits.goat
   const eating=feeding!==undefined && feeding<820
+  if(pets.has(species) && mood==='settled' && !eating){
+    return {offset:project(center),frame:species+(slot%2?'-rest-left':'-rest'),sx:1,sy:1+.009*Math.sin(time/600+slot)}
+  }
   const release=eating ? ease(Math.max(0,(feeding-520)/300)) : 1
   const gaitTime=time-(eating?feeding*(1-release):0)
   const cycle=((gaitTime+phase+slot*607)%gait.period+gait.period)%gait.period/gait.period

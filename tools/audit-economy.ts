@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url'
-import { achievements, animals, buildingIndex, buildings, crops, dailyTasks, goodIndex, goods, levels, maxLevel, missions, orchards, recipeIndex, recipes, seedPrice, starterFeedPrice, validateCatalogue } from '../src/data/catalogue'
+import { achievements, animals, buildingIndex, buildings, coast, crops, dailyTasks, goodIndex, goods, levels, maxLevel, missions, orchards, recipeIndex, recipes, seedPrice, starterFeedPrice, validateCatalogue } from '../src/data/catalogue'
 import { obtainable, orderLineLimit, refreshOrders, reward } from '../src/game/core/orders'
 import { cycleXP } from '../src/game/core/production'
 import { createGame, expansionCosts, expansionLevels, queueCosts, queueLevels, warehouseCosts, warehouseLevels, warehouseTiers, type Stock } from '../src/game/core/state'
@@ -10,6 +10,8 @@ const payback = (investment:number,net:number,seconds:number) => net>0?Math.ceil
 const ownership = (level:number) => {
   const game=createGame(0)
   game.level=level
+  const rod=coast.rods.filter(row=>row.level<=level).length-1
+  if(rod>=0) game.coast={fishing:{rod,cooldown:0}}
   game.objects=buildings.filter(row=>row.level<=level).map(row=>({id:row.id,definition:row.id,x:0,y:0,jobs:[],queueTier:0}))
   game.herd=animals.filter(row=>row.level<=level).map(row=>({id:row.id,species:row.id,shelter:row.shelter}))
   return game
@@ -23,6 +25,13 @@ export function auditEconomy() {
     const purchasedSeedCost=seedPrice(crop)
     return {id,level,seconds,harvestValue:2*price,purchasedSeedCost,retainedSeedCost:price,
       purchasedNet:2*price-purchasedSeedCost,net:price,profitPerMinute:rate(price,seconds),xp:cycleXP(seconds,level,1)}
+  })
+  const fishRows=coast.fish.map(fish=>{
+    const bait=coast.bait.find(row=>row.id===fish.bait)!
+    const seconds=bait.seconds+bait.rest
+    const net=fish.price-bait.cost
+    if(net<=0) issues.push(`Unprofitable catch: ${fish.id}`)
+    return {...fish,seconds,baitCost:bait.cost,net,profitPerMinute:rate(net,seconds)}
   })
   const orchardRows=orchards.map(({id,building,level,seconds})=>{
     const investment=buildingIndex[building].cost
@@ -83,7 +92,7 @@ export function auditEconomy() {
       landCostAtLevel:expansionCosts.filter((_,index)=>expansionLevels[index]<=level).at(-1)??0,
       warehouseCapacity:warehouseTiers[warehouseLevels.filter(unlock=>unlock<=level).length]}
   })
-  return {issues,crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,machines:machineRows,milestones,levels,
+  return {issues,crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,fish:fishRows,machines:machineRows,milestones,levels,
     upgrades:{expansionCosts,expansionLevels,queueCosts,queueLevels,warehouseCosts,warehouseLevels,warehouseTiers},
     rewardTables:{missions,dailies:dailyTasks,achievements}}
 }
@@ -92,7 +101,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const audit=auditEconomy()
   if(process.argv.includes('--json')) console.log(JSON.stringify(audit,null,2))
   else {
-    console.log(`Checked ${audit.crops.length} crops, ${audit.orchards.length} orchards, ${audit.animals.length} livestock, ${audit.machines.length} machines and ${audit.recipes.length} recipes.`)
+    console.log(`Checked ${audit.crops.length} crops, ${audit.orchards.length} orchards, ${audit.animals.length} livestock, ${audit.machines.length} machines and ${audit.recipes.length} recipes and ${audit.fish.length} fish.`)
     console.table(audit.milestones)
     for(const issue of audit.issues) console.error(issue)
   }
