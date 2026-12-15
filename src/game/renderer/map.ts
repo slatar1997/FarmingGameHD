@@ -12,11 +12,14 @@ const assets:Record<string,AtlasFrame>=atlas.frames
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animalSlot?: number; label?: string; signAction?: string; pen?: boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'sweep' | 'place' | 'blocked'
 export type MapOptions = {
   select: (cell: Cell) => void
+  inspect: (cell: Cell) => void
+  canHarvest: (cell: Cell) => boolean
+  harvest: (cell: Cell) => void
   sweep: (cell: Cell) => void
   hold: (cell: Cell) => void
   mode: () => TouchMode
@@ -61,8 +64,9 @@ export class FarmMap {
   private last = -Infinity
   private pointers = new Map<number, Cell>()
   private origin?: Cell
-  private gesture: 'tap' | 'pan' | 'pinch' | 'sweep' | 'held' = 'tap'
+  private gesture: 'tap' | 'pan' | 'pinch' | 'sweep' | 'harvest' | 'held' = 'tap'
   private visited = new Set<string>()
+  private pendingHarvest = false
   private readonly canvas:HTMLCanvasElement
 
   constructor(private host: HTMLElement, private options: MapOptions) {
@@ -99,7 +103,7 @@ export class FarmMap {
     }
     this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
-    this.signs=new BuildingSigns(host,options.select,()=>options.mode()==='browse')
+    this.signs=new BuildingSigns(host,options.inspect,()=>options.mode()==='browse')
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(host)
     this.canvas.addEventListener('pointerdown', this.down)
@@ -261,7 +265,7 @@ export class FarmMap {
       const name=chicken?.frame??(animal&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite)
       const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen?this.floor:this.objects,posed,name)
       if(!visible) continue
-      if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+15,y:(posed.offset?.y??0)-37}},'ready')
+      if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')
       if(animal&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
     }
     if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
@@ -315,7 +319,8 @@ export class FarmMap {
     this.origin = point
     this.gesture = 'tap'
     this.visited.clear()
-    if (this.options.mode() === 'browse') this.holdTimer = window.setTimeout(() => {
+    this.pendingHarvest = this.options.mode() === 'browse' && this.options.canHarvest(unproject(this.world(point)))
+    if (this.options.mode() === 'browse' && !this.pendingHarvest) this.holdTimer = window.setTimeout(() => {
       if (this.gesture !== 'tap' || this.options.mode() !== 'browse') return
       this.gesture = 'held'
       this.options.hold(unproject(this.world(point)))
@@ -339,14 +344,20 @@ export class FarmMap {
     if (this.gesture === 'pinch' || this.gesture === 'held' || this.pointers.size !== 1) return
     if (this.gesture === 'tap' && this.origin && Math.hypot(point.x-this.origin.x, point.y-this.origin.y) >= 8) {
       this.clearHold()
-      this.gesture = this.options.mode() === 'sweep' ? 'sweep' : 'pan'
-      if (this.gesture === 'sweep') this.visit(this.origin)
+      this.gesture = this.options.mode() === 'sweep' ? 'sweep' : this.pendingHarvest ? 'harvest' : 'pan'
+      if (this.gesture !== 'pan') {
+        this.visit(this.origin)
+        this.sweepBetween(this.origin, point)
+        return
+      }
     }
     if (this.gesture === 'pan') this.pan(point.x-previous.x, point.y-previous.y)
-    if (this.gesture === 'sweep') {
-      const steps = Math.max(1, Math.ceil(Math.hypot(point.x-previous.x, point.y-previous.y)/(12*this.zoom)))
-      for (let i=1; i<=steps; i++) this.visit({ x: previous.x+(point.x-previous.x)*i/steps, y: previous.y+(point.y-previous.y)*i/steps })
-    }
+    if (this.gesture === 'sweep' || this.gesture === 'harvest') this.sweepBetween(previous,point)
+  }
+
+  private sweepBetween(from: Cell, to: Cell) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/(12*this.zoom)))
+    for (let i=1; i<=steps; i++) this.visit({x:from.x+(to.x-from.x)*i/steps,y:from.y+(to.y-from.y)*i/steps})
   }
 
   private visit(point: Cell) {
@@ -354,7 +365,8 @@ export class FarmMap {
     const key = cellKey(cell)
     if (this.visited.has(key)) return
     this.visited.add(key)
-    this.options.sweep(cell)
+    if (this.gesture === 'harvest') this.options.harvest(cell)
+    else this.options.sweep(cell)
   }
 
   private pan(dx: number, dy: number) {
@@ -364,13 +376,17 @@ export class FarmMap {
   }
 
   private finish = (event: PointerEvent) => {
-    if (!this.pointers.has(event.pointerId)) return
+    const previous = this.pointers.get(event.pointerId)
+    if (!previous) return
     this.pointers.delete(event.pointerId)
     this.clearHold()
-    if (event.type === 'pointerup' && this.gesture === 'tap' && this.options.mode() !== 'blocked') {
+    if (event.type === 'pointerup' && this.options.mode() !== 'blocked') {
       const point = this.relative(event)
-      if (this.options.mode() === 'sweep') this.visit(point)
-      else this.options.select(unproject(this.world(point)))
+      if (this.gesture === 'sweep' || this.gesture === 'harvest') this.sweepBetween(previous,point)
+      if (this.gesture === 'tap') {
+        if (this.options.mode() === 'sweep') this.visit(point)
+        else this.options.select(unproject(this.world(point)))
+      }
     }
     if (!this.pointers.size) this.cancelGesture()
   }
@@ -381,6 +397,7 @@ export class FarmMap {
     this.clearHold()
     this.pointers.clear()
     this.origin = undefined
+    this.pendingHarvest = false
     this.gesture = 'tap'
   }
 

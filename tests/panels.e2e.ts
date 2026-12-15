@@ -20,6 +20,7 @@ test('captures key bilingual panels across the landscape viewport matrix',async(
       const root='test-results/screens/'+lang+'-'+width+'-'
       await page.screenshot({path:root+'farm.png',animations:'disabled'})
       for(const panel of screens){
+        if(panel.key==='build'||panel.key==='missions') await page.getByRole('button',{name:lang==='en'?'Menu':'เมนู',exact:true}).click()
         await page.getByRole('button',{name:panel[lang],exact:true}).click()
         const region=page.getByRole('region',{name:panel[lang],exact:true})
         await expect(region).toBeVisible()

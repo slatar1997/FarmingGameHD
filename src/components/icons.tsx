@@ -5,6 +5,7 @@ const drawing: Record<string,string> = {
   build:'M4 8l4-4 3 3-4 4z M9 9l11 10-2 2L7 11 M14 6l3-3 4 4-3 3z',
   orders:'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12h8m-8 4h6',
   missions:'M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z',
+  menu:'M5 6h14M5 12h14M5 18h14',
   settings:'M8 3h8l1 4 4 2v6l-4 2-1 4H8l-1-4-4-2V9l4-2z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
   coin:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0 M12 7v10m3-8h-4c-2 0-2 3 0 3h2c2 0 2 3 0 3H9',
   plant:'M12 21v-9 M12 15C3 15 3 5 3 5c7 0 9 4 9 8 M12 15c9 0 9-10 9-10-7 0-9 4-9 8',

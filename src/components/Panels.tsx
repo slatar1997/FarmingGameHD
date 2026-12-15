@@ -15,14 +15,14 @@ export function SpriteIcon({sprite}:{sprite:string}) {
   const file = spritePaths[sprite]
   return file ? <img className="item-sprite" src={publicAsset(file.path)} alt="" draggable={false}/> : null
 }
-export function Sheet({title,close,children,lang}:{title:string;close:()=>void;children:ReactNode;lang:Locale}) {
+export function Sheet({title,close,children,lang,compact=false}:{title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean}) {
   const closeButton = useRef<HTMLButtonElement>(null)
   useEffect(()=>{
     const before = document.activeElement
     closeButton.current?.focus({preventScroll:true})
     return ()=> { if(before instanceof HTMLElement && before.isConnected) before.focus({preventScroll:true}) }
   },[])
-  return <section className="sheet" aria-label={title} onKeyDown={event=>{ if(event.key==='Escape') close() }}>
+  return <section className={compact?"sheet sheet-compact":"sheet"} aria-label={title} onKeyDown={event=>{ if(event.key==='Escape') close() }}>
     <header className="sheet-header"><h2>{title}</h2><button ref={closeButton} className="icon-button" onClick={close} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button></header>
     <div className="sheet-body">{children}</div>
   </section>

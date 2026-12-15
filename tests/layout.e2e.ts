@@ -9,6 +9,7 @@ test('keeps menus usable across the viewport matrix in English and Thai',async({
     const panel=page.getByRole('region',{name:menu,exact:true})
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
+      await page.getByRole('button',{name:locale==='en'?'Menu':'เมนู',exact:true}).click()
       await page.getByRole('button',{name:menu,exact:true}).click()
       await expect(panel).toBeVisible()
       const bounds=(await panel.boundingBox())!
