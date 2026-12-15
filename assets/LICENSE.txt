@@ -1,0 +1,4 @@
+Farm Village original sprite artwork is dedicated to the public domain under
+CC0 1.0 Universal. No third-party game artwork is included in this sprite set.
+Legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+Original raster source: tools/draw_sprites.py
