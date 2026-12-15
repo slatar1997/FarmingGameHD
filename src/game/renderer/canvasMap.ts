@@ -61,16 +61,20 @@ export class CanvasMap {
       const sw=Math.ceil(u1*atlasSize)-sx
       const sh=Math.ceil((1-v1)*atlasSize)-sy
       if(tint){
-        const stamp=this.colorized(sx,sy,sw,sh,tint)
         context.globalAlpha=tint[3]
-        context.drawImage(stamp,left,-top,right-left,top-bottom)
+        if(tint[0]===1&&tint[1]===1&&tint[2]===1){
+          context.drawImage(this.source,sx,sy,sw,sh,left,-top,right-left,top-bottom)
+        }else{
+          const stamp=this.colorized(sx,sy,sw,sh,tint)
+          context.drawImage(stamp,left,-top,right-left,top-bottom)
+        }
         context.globalAlpha=1
       }else context.drawImage(this.source,sx,sy,sw,sh,left,-top,right-left,top-bottom)
     }
   }
 
   private colorized(x:number,y:number,width:number,height:number,tint:Tint){
-    const key=[x,y,width,height,...tint].join(',')
+    const key=[x,y,width,height,tint[0],tint[1],tint[2]].join(',')
     const cached=this.tints.get(key)
     if(cached) return cached
     const stamp=document.createElement('canvas')

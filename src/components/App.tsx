@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildingIndex, cropIndex, levels } from '../data/catalogue'
-import { playCue } from '../game/audio'
+import { buildingIndex, cropIndex, goodIndex, levels } from '../data/catalogue'
+import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
+import { actionVisuals } from '../game/rewardVisuals'
+import { RewardFlights } from './RewardFlights'
 import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
 import { Settings } from './Settings'
@@ -31,8 +33,8 @@ const tutorial = [
 ] as const
 const tutorialActions=['plant','harvest','feed','sell','order']
 const decoration: MapSprite[] = [
-  { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree' },
-  { id:'scenic-flowers',x:23,y:28,sprite:'flower' },
+  { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree',sway:true },
+  { id:'scenic-flowers',x:23,y:28,sprite:'flower',sway:true },
   { id:'scenic-pine-west',x:20,y:29,sprite:'pine' },{ id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
   { id:'scenic-pine-north',x:23,y:20,sprite:'pine' },
   { id:'scenic-willow',x:21,y:28,sprite:'tree_willow' },{ id:'scenic-stones',x:28,y:21,sprite:'stone' },
@@ -70,25 +72,46 @@ export function App() {
   const [preferences,setPreferences]=useState(loadPreferences)
   const lang:Locale=preferences.lang
   const [levelUp,setLevelUp]=useState<{from:number;level:number;coins:number}>()
+  const [systemReduced,setSystemReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reduced=preferences.reduced||systemReduced
+  const map=useRef<FarmMap | undefined>(undefined)
+  const flightHost=useRef<HTMLDivElement>(null)
+  const flights=useRef<RewardFlights|null>(null)
   const send=useCallback((action:Action)=>{
-    const previous=useFarm.getState().game.level
+    const before=useFarm.getState().game
+    const previous=before.level
     const ok=command(action)
     if(ok){
-      const level=useFarm.getState().game.level
+      const after=useFarm.getState().game
+      const level=after.level
       if(level>previous){
         const coins=levels.slice(previous,level).reduce((total,row)=>total+row.reward,0)
         setLevelUp(current=>({from:current?.from??previous,level,coins:coins+(current?.coins??0)}))
       }
       if(action.type==='plant') setPreferences(current=>current.seed===action.crop?current:{...current,seed:action.crop})
-      if(action.type==='order' && !preferences.reduced) setDelivery(id=>id+1)
+      if(action.type==='order' && !reduced) setDelivery(id=>id+1)
+      if(!reduced){
+        const visual=actionVisuals(action,before,after)
+        if(visual.effect) map.current?.effect(visual.effect.cell,visual.effect.kind,visual.effect.animal)
+        flights.current?.add(visual.flights,cell=>map.current?.screenPoint(cell))
+      }
       setActionFeedback(action.type==='order'?tr(lang,'Delivery sent','ส่งออเดอร์แล้ว'):
         action.type==='harvest'||action.type==='collectFruit'?tr(lang,'Harvested','เก็บเกี่ยวแล้ว'):
-        action.type==='plant'?tr(lang,'Planted','ปลูกแล้ว'):undefined)
-      playCue(action.type,preferences.volume,preferences.muted)
+        action.type==='plant'?tr(lang,'Planted','ปลูกแล้ว'):
+        action.type==='feed'||action.type==='feedPet'?tr(lang,'Fed','ให้อาหารแล้ว'):
+        action.type==='collectAnimal'||action.type==='collectJob'?tr(lang,'Collected','เก็บผลผลิตแล้ว'):
+        action.type==='enqueue'?tr(lang,'Added to production queue','เพิ่มในคิวผลิตแล้ว'):
+        action.type==='place'||action.type==='move'?tr(lang,'Placed','วางแล้ว'):
+        action.type==='expand'?tr(lang,'Land unlocked','ปลดล็อกที่ดินแล้ว'):
+        action.type==='sell'?tr(lang,'Sold','ขายแล้ว'):
+        action.type==='claimDaily'||action.type==='claimAchievement'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
+        action.type==='buySeed'||action.type==='buyAnimal'||action.type==='buyPet'||action.type==='buyFeed'?tr(lang,'Purchased','ซื้อแล้ว'):undefined)
+      const species=action.type==='feed'||action.type==='feedPet'?before.herd.find(animal=>animal.id===action.animal)?.species:undefined
+      playCue(level>previous?'level':action.type,species)
       setPreferences(current=>tutorialActions[current.tutorialStep]===action.type?{...current,tutorialStep:current.tutorialStep+1}:current)
-    }
+    }else playCue('invalid')
     return ok
-  },[command,lang,preferences.reduced,preferences.volume,preferences.muted])
+  },[command,lang,reduced])
   const [now,setNow]=useState(Date.now)
   const [sceneNow,setSceneNow]=useState(now)
   const [panel,setPanel]=useState<Panel>()
@@ -100,7 +123,6 @@ export function App() {
   const [placement,setPlacement]=useState<Placement>()
   const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
   const [feedback,showFeedback]=useState(false)
-  const map=useRef<FarmMap | undefined>(undefined)
   const menuButton=useRef<HTMLButtonElement>(null)
   const placementCancel=useRef<HTMLButtonElement>(null)
   const sceneTime=clock(game,sceneNow)
@@ -111,7 +133,7 @@ export function App() {
     }
     for(const object of game.objects){
       schedule(object.ready)
-      schedule(object.jobs[0]?.end)
+      for(const job of object.jobs){schedule(job.start);schedule(job.end)}
       if(object.plant){
         schedule(object.plant.planted+(object.plant.ready-object.plant.planted)*.33)
         schedule(object.plant.ready)
@@ -146,6 +168,7 @@ export function App() {
       const row=buildingIndex[object.definition]
       const named=!['plot','decoration','orchard'].includes(row.kind)
       const herd=shelters.get(object.id)??[]
+      const producing=row.kind==='machine' && object.jobs.some(job=>job.start<=sceneTime&&sceneTime<job.end)
       const machineReady=row.kind==='machine' && (object.jobs[0]?.end??Infinity)<=sceneTime
       const collectable=machineReady || herd.some(animal=>(animal.ready??Infinity)<=sceneTime)
       const status=row.kind==='machine' ? machineReady ? tr(lang,'Ready','พร้อมเก็บ') :
@@ -156,17 +179,19 @@ export function App() {
       const orchardRipe=row.kind==='orchard' && (object.ready??Infinity)<=sceneTime
       const path=dirt.has(row.sprite)
       const sprite=path?roadSprite(object,row.sprite==='path_clay'):orchardRipe?row.sprite+'-ripe':row.sprite
-      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',ground:path,
-        label:named?label(lang,row.name):undefined,status,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
+      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
+        label:named?label(lang,row.name):undefined,status,readyProduct:machineReady?goodIndex[object.jobs[0].recipe]?.sprite:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(object.plant){
         const plant=object.plant
         const stage=sceneTime>=plant.ready?2:sceneTime>=plant.planted+(plant.ready-plant.planted)*.33?1:0
-        sprites.push({id:object.id+'-crop',x:object.x,y:object.y,sprite:plant.crop+'-'+stage,ready:stage===2,readyOffset:{x:0,y:-15}})
+        sprites.push({id:object.id+'-crop',x:object.x,y:object.y,sprite:plant.crop+'-'+stage,growing:true,ready:stage===2,readyOffset:{x:0,y:-15}})
       }
       herd.forEach((animal,index)=>sprites.push({
         id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
-        sprite:animal.species+'-0',animalSlot:index,
+        sprite:animal.species+'-0',animalSlot:index,species:animal.species,penSize:row.size,
+        animalMood:row.kind==='pet_shelter'?(animal.petFed===undefined?'pet':'settled'):
+          animal.ready===undefined?'hungry':animal.ready<=sceneTime?'ready':'producing',
         ready:animal.ready!==undefined && animal.ready<=sceneTime,
       }))
     }
@@ -175,7 +200,11 @@ export function App() {
   const placementError=placement?.at ? obstruction(game,placement.at,buildingIndex[placement.definition].size,placement.object) : undefined
   useEffect(()=>{
     const media=matchMedia('(orientation: portrait)')
-    const orient=()=>{setPortrait(media.matches);map.current?.cancelGesture()}
+    const orient=()=>{
+      setPortrait(media.matches)
+      map.current?.cancelGesture()
+      if(media.matches){map.current?.clearEffects();flights.current?.clear();setDelivery(0)}
+    }
     media.addEventListener('change',orient)
     let away:number|undefined
     const tick=()=>{
@@ -186,7 +215,7 @@ export function App() {
       useFarm.getState().refresh()
     }
     const visibility=()=>{
-      if(document.hidden){away=observeTime();return}
+      if(document.hidden){away=observeTime();flights.current?.clear();setDelivery(0);return}
       if(away!==undefined){
         const count=readySince(useFarm.getState().game,away,observeTime())
         if(count) useSaves.setState({returned:count})
@@ -202,6 +231,19 @@ export function App() {
       document.removeEventListener('visibilitychange',visibility)
     }
   },[])
+  useEffect(startFarmAudio,[])
+  useEffect(()=>{setFarmAudio(preferences)},[preferences])
+  useEffect(()=>{
+    const query=matchMedia('(prefers-reduced-motion: reduce)')
+    const sync=()=>setSystemReduced(query.matches)
+    query.addEventListener('change',sync)
+    const animator=new RewardFlights(flightHost.current!)
+    flights.current=animator
+    return ()=>{query.removeEventListener('change',sync);animator.clear();flights.current=null}
+  },[])
+  useEffect(()=>{
+    if(reduced){flights.current?.clear();setDelivery(0)}
+  },[reduced])
   useEffect(()=>{document.documentElement.lang=lang;savePreferences(preferences)},[lang,preferences])
   useEffect(()=>{
     if(!notice) return
@@ -254,7 +296,7 @@ export function App() {
     if(!action) return
     setPanel(undefined)
     select(undefined)
-    if(send(action)) map.current?.pulse(cell,'harvest')
+    send(action)
   }
   function plantAction(cell:Cell):Action|undefined {
     if(mode!=='plant' || !seed || panel) return
@@ -264,7 +306,9 @@ export function App() {
   }
   function plant(cell:Cell){
     const action=plantAction(cell)
-    if(action?.type==='plant' && quantity(useFarm.getState().game,action.crop)>0 && send(action)) map.current?.pulse(cell,'plant')
+    if(action?.type!=='plant') return
+    if(quantity(useFarm.getState().game,action.crop)>0) send(action)
+    else playCue('invalid')
   }
   function confirmPlacement(){
     if(!placement?.at || placementError) return
@@ -301,7 +345,7 @@ export function App() {
   const placeBuilding=placement&&buildingIndex[placement.definition]
   const unlocked=useMemo(()=>levelUp?levels.slice(levelUp.from,levelUp.level).flatMap(row=>levelUnlocks(row.level)):[],[levelUp])
   const zoneSelected = placement?.at && zoneOf(placement.at)
-  return <main className="game" data-reduced={preferences.reduced}>
+  return <main className="game" data-reduced={reduced}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
@@ -309,8 +353,9 @@ export function App() {
         else if(panel) closePanel()
         else if(mode==='plant'){map.current?.cancelGesture();setMode('browse')}
       }}>
-      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,pauseMotion:panel==='settings',signs:mode==='browse'&&!placement&&!portrait&&!panel,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} reduced={reduced} frame={{zones:game.zones,objects:view,pauseMotion:panel==='settings',signs:mode==='browse'&&!placement&&!portrait&&!panel,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
+          productionReady:()=>playCue('ready'),
           mode:()=>portrait||panel==='settings'?'blocked':placement?'place':mode,
           select:tap,inspect,position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
@@ -389,7 +434,8 @@ export function App() {
         <button ref={placementCancel} className="secondary" onClick={cancelPlacement}>{tr(lang,'Cancel','ยกเลิก')}</button>
         {zoneSelected!==undefined&&<span className="sr-only">{cellKey(placement.at!)}</span>}
       </aside>}
-      {delivery>0 && <div className="truck-departure" key={delivery} aria-hidden="true" onAnimationEnd={()=>setDelivery(0)}>
+      <div className="reward-flights" ref={flightHost} aria-hidden="true"/>
+      {delivery>0 && <div className="truck-departure" data-flight-target="delivery" key={delivery} aria-hidden="true" onAnimationEnd={()=>setDelivery(0)}>
         <span className="truck-box"/><span className="truck-cab"/><span className="truck-wheel"/><span className="truck-wheel rear"/>
       </div>}
       <div className="notice" role="status" data-visible={feedback} data-tone={error?'warning':levelUp?'level':'ready'}>

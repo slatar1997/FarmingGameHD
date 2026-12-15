@@ -1,17 +1,65 @@
 import { project, type Cell } from '../core/grid'
 
-export function animalPose(slot: number, time: number, reduced: boolean) {
-  const column = slot % 2
-  const row = slot < 2 ? 1 - column : column
-  const phase = time / (690 + slot * 62) + slot * 1.83
-  return {
-    offset:project({
-      x:-.98+column*.81+(reduced?0:Math.cos(phase)*.13),
-      y:-.98+row*.79+(reduced?0:Math.sin(phase)*.15),
-    }),
-    left:!reduced && -Math.sin(phase)*.13-Math.cos(phase)*.15<0,
-    frame:reduced?0:Math.floor(time/260+slot)%3,
+export type AnimalMood = 'hungry'|'producing'|'ready'|'pet'|'settled'
+
+const gaits:Record<string,{period:number;stride:number;range:number}> = {
+  cow:{period:6600,stride:15,range:.17},
+  sheep:{period:5200,stride:11,range:.19},
+  duck:{period:4300,stride:9,range:.19},
+  goat:{period:4500,stride:11,range:.21},
+  alpaca:{period:6400,stride:15,range:.16},
+  silkworm:{period:7800,stride:6,range:.09},
+  dog:{period:4800,stride:12,range:.20},
+  cat:{period:6300,stride:10,range:.16},
+  rabbit:{period:4100,stride:10,range:.16},
+  horse:{period:6100,stride:16,range:.19},
+}
+const pets=new Set(['dog','cat','rabbit','horse'])
+const steps=[0,1,0,2]
+const ease=(ratio:number)=>ratio*ratio*(3-2*ratio)
+
+export function animalPose(species:string,slot:number,size:number,phase:number,time:number,mood:AnimalMood,reduced:boolean,feeding?:number){
+  const column=slot%2
+  const row=slot<2?1-column:column
+  // The same lanes remain valid when a pen is relocated. Larger pens spread the animals apart.
+  const step=size>=3?.99:.78
+  const inner=size>=3?1.27:.98
+  const center={x:-inner+column*step,y:-inner+row*step}
+  if(reduced) return {offset:project(center),frame:species+'-0',sx:1,sy:1}
+
+  if(species==='bee'){
+    const angle=time/860+phase*.004+slot*1.6
+    return {
+      offset:project({x:center.x+Math.cos(angle)*.16,y:center.y+Math.sin(angle)*.14}),
+      frame:'bee-'+Math.floor(time/84+slot)%3+(-Math.sin(angle)-Math.cos(angle)<0?'-left':''),
+      sx:1,sy:1+.025*Math.sin(angle*2),
+    }
   }
+
+  const gait=gaits[species]??gaits.goat
+  const eating=feeding!==undefined && feeding<820
+  const release=eating ? ease(Math.max(0,(feeding-520)/300)) : 1
+  const gaitTime=time-(eating?feeding*(1-release):0)
+  const cycle=((gaitTime+phase+slot*607)%gait.period+gait.period)%gait.period/gait.period
+  const forward=cycle<.5
+  const elapsed=(cycle% .5)*2
+  const moving=elapsed<.68
+  const progress=ease(Math.min(1,elapsed/.68))
+  const position=(forward?progress:1-progress)*2-1
+  const offset=project({x:center.x+position*gait.range,y:center.y-position*gait.range*.56})
+  const distance=Math.hypot(gait.range*1.56*48,gait.range*.44*24)*2*progress
+  const stride=distance/gait.stride
+  const stepFrame=moving?steps[Math.floor(stride*steps.length)%steps.length]:0
+  const squash=moving?Math.sin(stride*Math.PI*2):0
+  const turn=elapsed>.82?1-.34*ease((elapsed-.82)/.18):elapsed<.16?.66+.34*ease(elapsed/.16):1
+  const facing=forward?'':'-left'
+  const isPet=pets.has(species)
+  const resting=!moving && elapsed<.84 && (mood==='ready'||mood==='settled'||(isPet&&!forward))
+  const grazing=!moving && mood==='hungry' && elapsed<.83
+  const frame=eating&&isPet&&feeding<665 ? species+'-eat'+facing : resting&&isPet ? species+'-rest'+facing : species+'-'+stepFrame+facing
+  const dip=eating?Math.sin(Math.PI*Math.min(1,feeding/820))*.12:grazing?.035*Math.sin(elapsed*Math.PI):resting&&!isPet?.03:0
+  const bounce=species==='rabbit'?Math.abs(squash)*.07:squash*.022
+  return {offset,frame,sx:turn,sy:1+bounce-dip}
 }
 
 type Perch = readonly [x: number, y: number]

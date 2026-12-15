@@ -16,9 +16,11 @@ export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallb
 }){
   const titleId=useId()
   const closeButton=useRef<HTMLButtonElement>(null)
+  const sheet=useRef<HTMLElement>(null)
   const fallback=useRef(fallbackFocus)
   fallback.current=fallbackFocus
   useLayoutEffect(()=>{
+    sheet.current?.parentElement?.querySelector('.sheet-exit')?.remove()
     const before=document.activeElement
     closeButton.current?.focus({preventScroll:true})
     return ()=>{
@@ -27,13 +29,35 @@ export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallb
       else fallback.current?.()?.focus({preventScroll:true})
     }
   },[])
-  return <section className={compact?'sheet sheet-compact':'sheet'} aria-labelledby={titleId} onKeyDown={event=>{
-    if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();close()}
+  function dismiss(){
+    const panel=sheet.current
+    if(panel?.parentElement && panel.closest('.game')?.getAttribute('data-reduced')!=='true' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate==='function'){
+      const ghost=panel.cloneNode(true) as HTMLElement
+      ghost.classList.add('sheet-exit')
+      ghost.inert=true
+      ghost.setAttribute('aria-hidden','true')
+      ghost.removeAttribute('aria-labelledby')
+      ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+      panel.parentElement.append(ghost)
+      const original=panel.querySelector('.sheet-body')
+      const copy=ghost.querySelector('.sheet-body')
+      if(original&&copy) copy.scrollTop=original.scrollTop
+      const animation=ghost.animate([
+        {opacity:1},
+        {opacity:0},
+      ],{duration:125,easing:'ease-in',fill:'forwards'})
+      void animation.finished.catch(()=>{}).then(()=>ghost.remove())
+    }
+    close()
+  }
+  return <section ref={sheet} className={compact?'sheet sheet-compact':'sheet'} aria-labelledby={titleId} onKeyDown={event=>{
+    if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();dismiss()}
   }}>
     <header className="sheet-header">
       {(sprite||icon)&&<span className="sheet-emblem">{sprite?<SpriteIcon sprite={sprite}/>:<Icon name={icon!}/>}</span>}
       <h2 id={titleId}>{title}</h2>
-      <button ref={closeButton} className="icon-button" onClick={close} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
+      <button ref={closeButton} className="icon-button" onClick={dismiss} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
     </header>
     <div className="sheet-body">{children}</div>
   </section>

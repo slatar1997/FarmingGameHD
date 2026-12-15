@@ -1187,6 +1187,216 @@
     "sha256": "b5a0284c6d7fab3e72a911301b18ac735782625383e04dbbd46b702c8f64fcc4",
     "atlasOnly": true
   },
+  "mill-running": {
+    "path": "/assets/mill-running.png",
+    "width": 192,
+    "height": 160,
+    "anchor": [
+      96,
+      144
+    ],
+    "footprint": 2,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "10773dec1f7c48ac3e73374fd9464f254579eb3ca77e16bb51841fca141c2c09",
+    "atlasOnly": true
+  },
+  "fx-sails-0": {
+    "path": "/assets/fx-sails-0.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a4856356a10aaea952d16e5f6c5a46c2e32ba7782f0085b046827711f2e6c9db",
+    "atlasOnly": true
+  },
+  "fx-sails-1": {
+    "path": "/assets/fx-sails-1.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "2a0f931da2385998cfd69eb3dd1d94d2944442e80e9ca6ac5ac2a8d0ceedde70",
+    "atlasOnly": true
+  },
+  "fx-sails-2": {
+    "path": "/assets/fx-sails-2.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "819765791ca3ce41fd50a9383769f0b6168aef0cf7ff8480e4597b95872bad7e",
+    "atlasOnly": true
+  },
+  "fx-sails-3": {
+    "path": "/assets/fx-sails-3.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ff11e439c70a43e028bc2da038a947567a013bfd10ea140bdacb00ab41977e51",
+    "atlasOnly": true
+  },
+  "fx-sails-4": {
+    "path": "/assets/fx-sails-4.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "11e3f361e3d61b784d8847467f654664927fc014e6337aac39559c566106c8f3",
+    "atlasOnly": true
+  },
+  "fx-sails-5": {
+    "path": "/assets/fx-sails-5.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a7e99785de6cb517c2112e07452c5e078890272e4b95abed2853d95f872a6355",
+    "atlasOnly": true
+  },
+  "fx-sails-6": {
+    "path": "/assets/fx-sails-6.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e32d721fb42d6373e11bf8512bf038d90d10257c96a510f5b2d86330f8b5f90c",
+    "atlasOnly": true
+  },
+  "fx-sails-7": {
+    "path": "/assets/fx-sails-7.png",
+    "width": 54,
+    "height": 54,
+    "anchor": [
+      27,
+      27
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "204da22af0d1e87b1ebcbdedca76153d9219b49208cba3890e514b8b83c37222",
+    "atlasOnly": true
+  },
+  "fx-dust": {
+    "path": "/assets/fx-dust.png",
+    "width": 16,
+    "height": 16,
+    "anchor": [
+      7,
+      9
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a558fdc6bbabce7e293eef58c5236a906954e9a022b0145e28363fef727cc18e",
+    "atlasOnly": true
+  },
+  "fx-glint": {
+    "path": "/assets/fx-glint.png",
+    "width": 20,
+    "height": 20,
+    "anchor": [
+      10,
+      10
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d27d41b82e0343bee3b283bc78da487514e221b35379a01a5467e5a045f743e3",
+    "atlasOnly": true
+  },
+  "fx-steam": {
+    "path": "/assets/fx-steam.png",
+    "width": 22,
+    "height": 17,
+    "anchor": [
+      11,
+      10
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "dec2def0b61d01a0ff67fbbe1bb5630f060d46d822b8fe583d002fe632cc2092",
+    "atlasOnly": true
+  },
+  "fx-feed": {
+    "path": "/assets/fx-feed.png",
+    "width": 14,
+    "height": 12,
+    "anchor": [
+      7,
+      7
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e59601c8e6b2aad5346e4164bddfd061acb6451fb44066c02577049b9aa08d67",
+    "atlasOnly": true
+  },
+  "fx-leaf": {
+    "path": "/assets/fx-leaf.png",
+    "width": 13,
+    "height": 11,
+    "anchor": [
+      6,
+      5
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "20f412335b231db1a59699ca634aea28a6463c37f27fc34303eb1ce585a89fe2",
+    "atlasOnly": true
+  },
   "wheat-0": {
     "path": "/assets/wheat-0.png",
     "width": 96,
@@ -5022,6 +5232,66 @@
     "sha256": "c6ad3ea6aa976b0129175efc2319d44b6cb8b16805dda545f8440674084539ac",
     "atlasOnly": true
   },
+  "dog-eat": {
+    "path": "/assets/dog-eat.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3401625a7808206916efdad85973e81795ddc9fe8e36736a818afcdec4b92289",
+    "atlasOnly": true
+  },
+  "dog-eat-left": {
+    "path": "/assets/dog-eat-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6ce6c38680fcbaa57b349d2bf2d5e2879b126884543c62e28dc80c05693444f8",
+    "atlasOnly": true
+  },
+  "dog-rest": {
+    "path": "/assets/dog-rest.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "3631134923736be5686993682c1be9a577132555c50d1391b2e2d97af8e8565e",
+    "atlasOnly": true
+  },
+  "dog-rest-left": {
+    "path": "/assets/dog-rest-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "dab4be9cdcd270c8bb590df99ee21c421a108979cccd9c31527ea2148759c469",
+    "atlasOnly": true
+  },
   "cat-0": {
     "path": "/assets/cat-0.png",
     "width": 74,
@@ -5109,6 +5379,66 @@
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
     "sha256": "0e91a7dd4fd5aa91e12889c9a9186f1b07f8abe867a4368f23b8f139a2159796",
+    "atlasOnly": true
+  },
+  "cat-eat": {
+    "path": "/assets/cat-eat.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d83454cfb128d87ccb4b088a032762ae476dbc18352d6e9fdef65882697aa40c",
+    "atlasOnly": true
+  },
+  "cat-eat-left": {
+    "path": "/assets/cat-eat-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "bfaf42357b891aa0d7cae11cb4186298e59a6d97b82d89b59c3d38d437cc2f15",
+    "atlasOnly": true
+  },
+  "cat-rest": {
+    "path": "/assets/cat-rest.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "221cc7ec5d1789b414b66927c4339e6fec612367224a6d617ed2904b632429c6",
+    "atlasOnly": true
+  },
+  "cat-rest-left": {
+    "path": "/assets/cat-rest-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c58575b34c892c9fea38921d2c28f2aacde1150c3ec56756138451512148d03d",
     "atlasOnly": true
   },
   "rabbit-0": {
@@ -5200,6 +5530,66 @@
     "sha256": "88e0b29110da9717c4a602342d08999f18f3e456165e89195a9081b03805f117",
     "atlasOnly": true
   },
+  "rabbit-eat": {
+    "path": "/assets/rabbit-eat.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a69780fae96fe0c0416858e3ca097aed0ecb417fca3b78af6312cf78ac112dcb",
+    "atlasOnly": true
+  },
+  "rabbit-eat-left": {
+    "path": "/assets/rabbit-eat-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c9969f70c9c2c96d0a0e6f7b2b5ffef0d4ef3bd0d8f39fcbd6f33972d7b8218f",
+    "atlasOnly": true
+  },
+  "rabbit-rest": {
+    "path": "/assets/rabbit-rest.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "6ac8bf6b32a93a8e23af41ab212c22acee92003ea02c43f34c370a192b4d43bb",
+    "atlasOnly": true
+  },
+  "rabbit-rest-left": {
+    "path": "/assets/rabbit-rest-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7d08b68f614facd414804b956bf9e158aa772abe97adc3fc87280224cb3b1fa0",
+    "atlasOnly": true
+  },
   "horse-0": {
     "path": "/assets/horse-0.png",
     "width": 74,
@@ -5287,6 +5677,66 @@
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
     "sha256": "32fd3002a0f09b5482bc432112bfe88cca2d6e4572d0827c00cfa7060fc3243e",
+    "atlasOnly": true
+  },
+  "horse-eat": {
+    "path": "/assets/horse-eat.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "495dc12e4942e78ba9547945ffdd5f5078cef0b6d35d2abb75e14f5ee0ba8e58",
+    "atlasOnly": true
+  },
+  "horse-eat-left": {
+    "path": "/assets/horse-eat-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "170cf16304804baf6d029db4a5789dbc3ec5b95ef2e7ff349286abb8a1bf277e",
+    "atlasOnly": true
+  },
+  "horse-rest": {
+    "path": "/assets/horse-rest.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "5388dd850c174859e6a6448c88f9ce4007ddfbdb3de775d85e435d6bc6cbea69",
+    "atlasOnly": true
+  },
+  "horse-rest-left": {
+    "path": "/assets/horse-rest-left.png",
+    "width": 74,
+    "height": 68,
+    "anchor": [
+      37,
+      54
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "fd64617a9522e8510e511e3493512b50c539a2f462836826d1ed30d425ff689b",
     "atlasOnly": true
   },
   "bread": {

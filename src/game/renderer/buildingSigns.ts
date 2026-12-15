@@ -1,6 +1,10 @@
+import art from '../../../public/assets/assets-manifest.json'
+import { publicAsset } from '../../publicAsset'
 import { project, type Cell } from '../core/grid'
 
-type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean; status?: string; roof?: number }
+const images:Record<string,{path:string}>=art
+
+type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean; status?: string; roof?: number; readyProduct?:string }
 type Sign = { button: HTMLButtonElement; building: Building; width: number; height: number }
 type Bounds = { left: number; top: number; right: number; bottom: number }
 
@@ -25,10 +29,20 @@ export class BuildingSigns {
       if (!building.label) continue
       active.add(building.id)
       const saved = this.signs.get(building.id)
-      if (saved?.building.label === building.label && saved.building.x === building.x && saved.building.y === building.y && saved.building.status===building.status) continue
+      if (saved?.building.label === building.label && saved.building.x === building.x && saved.building.y === building.y && saved.building.status===building.status && saved.building.readyProduct===building.readyProduct) continue
       changed=true
       const decorate=(button:HTMLButtonElement)=>{
         button.textContent=building.label!
+        const product=building.readyProduct&&images[building.readyProduct]
+        if(product){
+          const icon=document.createElement('img')
+          icon.src=publicAsset(product.path)
+          icon.alt=''
+          icon.width=17
+          icon.height=17
+          icon.draggable=false
+          button.append(icon)
+        }
         button.dataset.status=building.status??''
         const action=building.signAction ?? building.label!
         button.setAttribute('aria-label',building.status?action+' · '+building.status:action)

@@ -1,0 +1,5 @@
+Farm Village sound and music
+The original meadow music and countryside ambience are dedicated to the public domain under CC0 1.0 Universal.
+Source score and renderer: tools/farm_audio.py
+The action cue score and timbres in src/game/audio.ts are also original CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -60,7 +60,7 @@ def mix(color, other, weight):
     first, second = ImageColor.getrgb(color), ImageColor.getrgb(other)
     return tuple(round(a*(1-weight)+b*weight) for a,b in zip(first,second))
 
-def structure(row):
+def structure(row, running=False):
     name = row["sprite"]
     image,p,o,line = sprite(192,160)
 
@@ -248,10 +248,11 @@ def structure(row):
             tank(-14,-49,22,50,"#b88d56","#efc987")
             gable(x-3,y-3,w+6,d+6,height,15,roof,dark)
             sx,sy=pt(x+w*.47,Y+1,43)
-            o((sx-4,sy-4,sx+4,sy+4),"#77593e")
-            for dx,dy in [(-23,-19),(21,-21),(21,21),(-22,20)]:
-                line([(sx,sy),(sx+dx,sy+dy)],"#6d5946",3)
-                line([(sx+dx*.45,sy+dy*.45),(sx+dx,sy+dy)],"#f2dcaa",9)
+            if not running:
+                o((sx-4,sy-4,sx+4,sy+4),"#77593e")
+                for dx,dy in [(-23,-19),(21,-21),(21,21),(-22,20)]:
+                    line([(sx,sy),(sx+dx,sy+dy)],"#6d5946",3)
+                    line([(sx+dx*.45,sy+dy*.45),(sx+dx,sy+dy)],"#f2dcaa",9)
         elif name in {"sugar","coffee_roaster"}:
             block(-39,-51,15,12,45,"#936a58","#71504b","#dc9a70",height)
             for shift in (2,20,35):
@@ -318,11 +319,48 @@ def structure(row):
                 sx,sy=pt(pos,Y+11,8)
                 o((sx-4,sy-7,sx+4,sy+3),roof)
                 line([(sx-3,sy-7),(sx+3,sy-7)],"#fff1c7",2)
-    save(name,image,[96,144],row["size"])
+    save(name+"-running" if running else name,image,[96,144],row["size"])
 
 for row in catalogue["buildings"]:
     if row["kind"] in {"house","warehouse","machine","shelter","pet_shelter"}:
         structure(row)
+
+structure(next(row for row in catalogue["buildings"] if row["sprite"]=="mill"),running=True)
+
+for frame in range(8):
+    image,p,o,line=sprite(54,54)
+    # Four sails share a fixed axle and a quarter turn repeats the silhouette.
+    for blade in range(4):
+        angle=(frame/8+blade)*pi/2+pi/4
+        x,y=cos(angle),sin(angle)
+        line([(27,27),(27+x*23,27+y*23)],"#765b46",3)
+        p([(27+x*d-y*w,27+y*d+x*w) for d,w in [(10,-3),(23,-3),(23,5),(10,5)]],"#f2dbab")
+        line([(27+x*12-y*4,27+y*12+x*4),(27+x*22-y*4,27+y*22+x*4)],"#d6ad73")
+    o((24,24,30,30),"#795c46")
+    save(f"fx-sails-{frame}",image,[27,27])
+
+image,p,o,line=sprite(16,16)
+o((1,7,13,14),(176,122,76,195))
+o((3,4,11,12),(199,150,101,225))
+o((4,5,7,8),(223,179,123,220))
+save("fx-dust",image,[7,9])
+
+image,p,o,line=sprite(20,20)
+p([(10,1),(12,7),(18,10),(12,12),(10,18),(7,12),(1,10),(7,7)],"#efc66c")
+o((8,8,11,11),"#fff1b1")
+save("fx-glint",image,[10,10])
+
+image,p,o,line=sprite(22,17)
+o((2,7,17,15),(247,239,216,150)); o((7,3,21,12),(255,245,224,142))
+save("fx-steam",image,[11,10])
+
+image,p,o,line=sprite(14,12)
+o((3,3,10,7),"#b0854b"); o((1,5,12,10),"#c89a58"); o((4,5,8,7),"#edc972")
+save("fx-feed",image,[7,7])
+
+image,p,o,line=sprite(13,11)
+p([(1,8),(4,3),(11,2),(8,8),(4,9)],"#a4b86b");line([(3,8),(9,4)],"#d4d991")
+save("fx-leaf",image,[6,5])
 
 crop_art(sprite, save)
 orchard_art(sprite, save)
@@ -422,8 +460,8 @@ scene_ids = {row["sprite"] for row in catalogue["buildings"]}
 scene_ids.update(f"{crop['id']}-{frame}" for crop in catalogue["crops"] for frame in range(3))
 scene_ids.update(f"{creature}-{frame}" for creature in creatures for frame in range(3))
 scene_ids.update(chicken_animation)
-scene_ids.update(name for name in manifest if name.endswith(("-left","-ripe","-front","-breeze")) or
-                 name.startswith(("grass-","meadow-edge-","dirt-road-","clay-road-")))
+scene_ids.update(name for name in manifest if name.endswith(("-left","-ripe","-front","-breeze","-eat","-rest")) or
+                 name.startswith(("grass-","meadow-edge-","dirt-road-","clay-road-","fx-")) or name in ("mill-running",))
 scene_ids.add("ready")
 thumbnails=({row["sprite"] for row in catalogue["buildings"]+catalogue["goods"]}
             | {row["id"]+"-2" for row in catalogue["crops"]}

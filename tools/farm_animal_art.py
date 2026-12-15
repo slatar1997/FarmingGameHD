@@ -31,6 +31,40 @@ def animal_art(sprite,save,species):
             save(f"{name}-{frame}",image,[37,54])
             save(f"{name}-{frame}-left",image.transpose(Image.Transpose.FLIP_LEFT_RIGHT),[37,54])
 
+        if name in ("dog","cat","rabbit","horse"):
+            for posture in ("eat","rest"):
+                image,p,o,line=sprite(74,68)
+                body,shade,light,muzzle=COATS[name]
+                shadow(o,46,8)
+                # Lower the body onto a fixed ground pivot. Rest poses fold the legs.
+                ground=53 if posture=="rest" else 49
+                o((14,ground-15,52,ground),shade)
+                o((14,ground-17,54,ground-4),body)
+                o((18,ground-17,43,ground-10),light)
+                line([(20,ground-4),(24,53),(34,53)],shade,4)
+                if posture=="eat":
+                    line([(45,41),(46,52),(53,52)],shade,4)
+                else:
+                    line([(36,50),(44,54),(55,54)],body,4)
+                y=39 if posture=="rest" else 46
+                if name=="rabbit":
+                    o((44,y-23,50,y+1),light)
+                    o((52,y-20,59,y+1),body)
+                elif name in ("cat","horse"):
+                    p([(45,y-3),(44,y-14),(53,y-6),(58,y-13),(59,y+2)],shade)
+                o((43,y-7,64,y+7),light if name=="dog" else body)
+                if name=="dog":
+                    o((44,y-5,50,y+7),shade)
+                o((55,y+1,68,y+8),muzzle)
+                if posture=="rest":
+                    line([(55,y),(57,y+1),(59,y)],"#59483c")
+                    line([(20,ground-6),(13,ground-3),(17,ground+1)],shade,3)
+                else:
+                    o((55,y-3,57,y-1),"#4b4036")
+                    o((63,52,70,54),"#c6975f")
+                save(f"{name}-{posture}",image,[37,54])
+                save(f"{name}-{posture}-left",image.transpose(Image.Transpose.FLIP_LEFT_RIGHT),[37,54])
+
 
 def shadow(o, width=50, height=8, y=53):
     o((37-width/2,y-height/2,37+width/2,y+height/2),(51,68,43,60))

@@ -72,8 +72,16 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
       <h3>{tr(lang,'Audio','เสียง')}</h3>
       <label>{tr(lang,'Mute game sounds','ปิดเสียงเกม')}<input type="checkbox" checked={value.muted}
         onChange={event=>change({...value,muted:event.target.checked})}/></label>
-      <label>{tr(lang,'Sound volume','ระดับเสียง')}<input type="range" min="0" max="1" step=".05" value={value.volume}
-        onChange={event=>change({...value,volume:Number(event.target.value)})}/></label>
+      {([
+        ['volume','Sound volume','ระดับเสียงทั้งหมด'],
+        ['musicVolume','Music volume','ระดับเสียงดนตรี'],
+        ['effectsVolume','Effects volume','ระดับเสียงเอฟเฟกต์'],
+        ['ambienceVolume','Ambience volume','ระดับเสียงบรรยากาศ'],
+      ] as const).map(([channel,en,th])=><label key={channel}>{tr(lang,en,th)}
+        <input type="range" min="0" max="1" step=".05" value={value[channel]}
+          aria-valuetext={Math.round(value[channel]*100)+'%'}
+          onChange={event=>change({...value,[channel]:Number(event.target.value)})}/>
+      </label>)}
     </section>
     <section className="settings-group">
       <h3>{tr(lang,'Game preferences','การตั้งค่าเกม')}</h3>

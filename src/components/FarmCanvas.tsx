@@ -24,6 +24,7 @@ export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, co
         hold: cell => callbacks.current.hold(cell),
         mode: () => callbacks.current.mode(),
         status: setFault,
+        productionReady: () => callbacks.current.productionReady(),
       })
       map.current = scene
       scene.update(initial.current)

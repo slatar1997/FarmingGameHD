@@ -17,16 +17,16 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,settings,progression,
   const target=xpToNext(level)
   return <header className="map-hud">
     <div className="hud-resources">
-      <button className="hud-chip level" onClick={progression}
+      <button className="hud-chip level" data-flight-target="xp" onClick={progression}
         aria-label={tr(lang,'Player progression','ความก้าวหน้า')+' · '+tr(lang,'Level','ระดับ')+' '+level}>
         <span className="level-seal">{level}</span>
         <span className="level-meter"><small>{lang==='th'?'ระดับ':'Level'}</small>
           <Meter label={tr(lang,'Experience','ค่าประสบการณ์')} value={level===maxLevel?target:xp} max={target}/>
         </span>
       </button>
-      <div className="hud-chip coin-chip"><Icon name="coin"/><strong>{coins.toLocaleString(lang)}</strong>
+      <div className="hud-chip coin-chip" data-flight-target="coins"><Icon name="coin"/><strong>{coins.toLocaleString(lang)}</strong>
         <span className="sr-only">{tr(lang,'coins','เหรียญ')}</span></div>
-      <button className="hud-chip storage-chip" aria-label={tr(lang,'Warehouse','โกดัง')}
+      <button className="hud-chip storage-chip" data-flight-target="warehouse" aria-label={tr(lang,'Warehouse','โกดัง')}
         aria-description={`${used}/${limit} · ${limit-used} ${tr(lang,'free','ที่ว่าง')}`}
         data-full={used===limit} onClick={warehouse}>
         <Icon name="inventory"/><span><strong>{used}/{limit}</strong>

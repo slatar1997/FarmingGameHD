@@ -609,14 +609,16 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .farm-sign[data-pen="true"]::before { background: #669163; }
 .farm-sign[data-selected="true"] { border-color: #846637; background: #fce1ad; }
 .farm-sign[data-status]:not([data-status=""])::after { content: attr(data-status); display: block; font-weight: 700; color: #365631; }
-.truck-departure{position:absolute;z-index:2;bottom:calc(var(--bottom) + 65px);left:25%;width:78px;height:39px;pointer-events:none;animation:truck-away 1.2s ease-in forwards;filter:drop-shadow(0 4px 1px #29483d55)}
+.truck-departure{position:absolute;z-index:2;bottom:calc(var(--bottom) + 65px);left:25%;width:78px;height:39px;pointer-events:none;animation:truck-away 2.15s ease-in-out forwards;filter:drop-shadow(0 4px 1px #29483d55)}
 .truck-box,.truck-cab,.truck-wheel{position:absolute;display:block}
 .truck-box{width:46px;height:27px;background:#e7ba73;border:2px solid #8c653f;bottom:8px;left:4px;border-radius:5px}
 .truck-cab{width:22px;height:24px;background:#7a9f81;border:2px solid #45634c;bottom:8px;left:49px;border-radius:6px 9px 3px 0}
 .truck-cab::before{content:"";display:block;background:#b2d2c4;width:10px;height:8px;margin:3px;border-radius:2px}
 .truck-wheel{width:12px;height:12px;background:#515047;border:2px solid #b4a58b;border-radius:50%;bottom:3px;left:54px}
 .truck-wheel.rear{left:12px}
-@keyframes truck-away{0%{transform:translateX(0);opacity:1}80%{opacity:1}100%{transform:translateX(76vw);opacity:0}}
+.truck-wheel::before{content:'';position:absolute;inset:2px 5px;background:#cdb58a;animation:truck-wheel .33s linear infinite}
+@keyframes truck-wheel{to{transform:rotate(360deg)}}
+@keyframes truck-away{0%{transform:translateX(-18vw);opacity:0}20%,48%{transform:translateX(0);opacity:1}85%{opacity:1}100%{transform:translateX(76vw);opacity:0}}
 @media(prefers-reduced-motion:reduce){.truck-departure{display:none;animation:none}}
 [data-reduced=true] .truck-departure{display:none;animation:none}
 @media (prefers-reduced-motion: reduce) { .notice[data-visible="true"] { animation: none; } }
@@ -637,3 +639,41 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   }
 }
 .notice small { display: block; font-size: 12px; }
+
+.reward-flights {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+.reward-flight {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border: 1px solid #ad8853;
+  border-radius: 7px;
+  background: #fff0ba;
+  color: #403621;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+}
+.reward-flight[data-reward="xp"] { background: #e2edcc; border-color: #91a66e; }
+.reward-flight img { width: 23px; height: 23px; object-fit: contain; }
+.sheet-exit { z-index: 2; pointer-events: none; animation: none; }
+@keyframes farm-sheet-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game[data-reduced="false"] .sheet:not(.sheet-exit) { animation: farm-sheet-enter .16s ease-out; }
+  .game[data-reduced="false"] :is(.farm-dock,.sheet,.seed-picker) button:active:not(:disabled) { transform: scale(.97); }
+  .game[data-reduced="false"] progress::-webkit-progress-value { transition: width .27s ease-out; }
+}
+[data-reduced="true"] :is(.reward-flights,.sheet-exit) { display: none; }
+
+.farm-sign img { display: inline-block; object-fit: contain; margin-inline-start: 3px; vertical-align: middle; }

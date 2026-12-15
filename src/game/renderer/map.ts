@@ -1,8 +1,9 @@
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
-import { animalPose, chickenPose } from './animalMotion'
+import { animalPose, chickenPose, type AnimalMood } from './animalMotion'
 import { BuildingSigns } from './buildingSigns'
+import { effectDuration, effectStyle, feedingDuration, machineMotion, type FarmEffect, type WorldEffect } from './sceneEffects'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
 import { cellKey, inMap, mapSize, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
@@ -14,7 +15,7 @@ const lockedGrass=[4,6,7,8]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; readyProduct?:string }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'plant' | 'place' | 'blocked'
 type Sweep = 'plant' | 'harvest'
@@ -29,6 +30,7 @@ export type MapOptions = {
   hold: (cell: Cell) => void
   mode: () => TouchMode
   status: (error?: string) => void
+  productionReady: () => void
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -73,7 +75,9 @@ export class FarmMap {
   private visited = new Set<string>()
   private pendingSweep?: Sweep
   private grab?: Cell
-  private pulses = new Map<string,{cell:Cell; until:number; type:Sweep}>()
+  private pulses=new Map<string,WorldEffect>()
+  private feeds=new Map<string,number>()
+  private growth=new Map<string,{sprite:string;start:number}>()
   private readonly canvas:HTMLCanvasElement
 
   constructor(private host: HTMLElement, private options: MapOptions) {
@@ -146,7 +150,10 @@ export class FarmMap {
       this.frame = 0
       clearTimeout(this.animationTimer)
       this.cancelGesture()
-    } else this.invalidate()
+      this.clearEffects()
+    }
+    this.setAnimationPause(Boolean(this.landscape.pauseMotion)||document.hidden)
+    if(!document.hidden) this.invalidate()
   }
 
   private lost = (event: Event) => {
@@ -171,6 +178,7 @@ export class FarmMap {
 
   setReducedMotion(value:boolean) {
     this.reduceMotion=value
+    if(value) this.clearEffects()
     this.invalidate()
   }
 
@@ -186,10 +194,29 @@ export class FarmMap {
     this.invalidate()
   }
 
-  pulse(cell: Cell, type: Sweep) {
-    if (this.pulses.size >= 24) this.pulses.delete(this.pulses.keys().next().value!)
-    this.pulses.set(cellKey(cell),{cell,type,until:performance.now()+240})
+  effect(cell:Cell,kind:FarmEffect,animal?:string) {
+    if(document.hidden||this.reduceMotion) return
+    const start=performance.now()
+    if(this.pulses.size>=(this.low?8:16)) this.pulses.delete(this.pulses.keys().next().value!)
+    this.pulses.set(cellKey(cell),{cell,start,until:start+effectDuration,kind})
+    if(animal) this.feeds.set(animal,start)
     this.invalidate()
+  }
+
+  clearEffects(){
+    this.pulses.clear()
+    this.feeds.clear()
+    this.growth.clear()
+    this.invalidate()
+  }
+
+  screenPoint(cell:Cell):Cell|undefined {
+    const at=project(cell)
+    const x=this.width/2+(at.x-this.center.x)*this.zoom
+    const y=this.height/2+(at.y-this.center.y)*this.zoom
+    if(x<0||x>this.width||y<0||y>this.height) return
+    const frame=this.canvas.getBoundingClientRect()
+    return {x:frame.left+x,y:frame.top+y}
   }
 
   zoomBy(factor: number) { this.zoomAt(factor, { x: this.width / 2, y: this.height / 2 }) }
@@ -216,8 +243,8 @@ export class FarmMap {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint,bleed=0) {
-    batch.quad(left-bleed,top+bleed,left+asset.w*scale+bleed,top-asset.h*scale-bleed,
+  private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint,bleed=0,scaleY=scale) {
+    batch.quad(left-bleed,top+bleed,left+asset.w*scale+bleed,top-asset.h*scaleY-bleed,
       (asset.x+.5)/atlas.size,1-(asset.y+.5)/atlas.size,
       (asset.x+asset.w-.5)/atlas.size,1-(asset.y+asset.h-.5)/atlas.size,tint)
   }
@@ -241,19 +268,32 @@ export class FarmMap {
     this.terrain.finish()
   }
 
-  private drawSprite(batch:DrawLayer,sprite:MapSprite,name=sprite.sprite,tint?:Tint) {
+  private within(left:number,top:number,width:number,height:number) {
+    const halfW=this.width/(2*this.zoom),halfH=this.height/(2*this.zoom)
+    return left<=this.center.x+halfW && left+width>=this.center.x-halfW &&
+      top>=-this.center.y-halfH && top-height<=-this.center.y+halfH
+  }
+
+  private drawSprite(batch:DrawLayer,sprite:MapSprite,name=sprite.sprite,tint?:Tint,sx=1,sy=1) {
     const asset=assets[name]
     if(!asset) return false
     const size=sprite.size??1
     const scale=sprite.scale??(sprite.animalSlot!==undefined?(sprite.sprite==='chicken-0' ? .94 : .79):size>=3?1.25:1)
+    const scaleX=scale*sx,scaleY=scale*sy
     const at=project({x:sprite.x+size-1,y:sprite.y+size-1})
-    const left=at.x-asset.anchor[0]*scale+(sprite.offset?.x??0)
-    const top=-at.y+asset.anchor[1]*scale-(sprite.offset?.y??0)
-    const halfW=this.width/(2*this.zoom),halfH=this.height/(2*this.zoom)
-    if(left>this.center.x+halfW||left+asset.w*scale<this.center.x-halfW||
-       top<-this.center.y-halfH||top-asset.h*scale>-this.center.y+halfH) return false
-    this.atlasQuad(batch,asset,left,top,scale,tint)
+    const left=at.x-asset.anchor[0]*scaleX+(sprite.offset?.x??0)
+    const top=-at.y+asset.anchor[1]*scaleY-(sprite.offset?.y??0)
+    if(!this.within(left,top,asset.w*scaleX,asset.h*scaleY)) return false
+    this.atlasQuad(batch,asset,left,top,scaleX,tint,0,scaleY)
     return true
+  }
+
+  private setAnimationPause(paused:boolean){
+    if(paused && this.pauseStarted===undefined) this.pauseStarted=performance.now()
+    if(!paused && this.pauseStarted!==undefined){
+      this.pausedDuration+=performance.now()-this.pauseStarted
+      this.pauseStarted=undefined
+    }
   }
 
   update(snapshot:MapFrame) {
@@ -267,10 +307,22 @@ export class FarmMap {
     }
     const objects=[...snapshot.objects].sort((a,b)=>
       (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||Number(!!a.front)-Number(!!b.front)||a.id.localeCompare(b.id))
-    if (snapshot.pauseMotion && this.pauseStarted===undefined) this.pauseStarted=performance.now()
-    if (!snapshot.pauseMotion && this.pauseStarted!==undefined) {
-      this.pausedDuration+=performance.now()-this.pauseStarted
-      this.pauseStarted=undefined
+    this.setAnimationPause(Boolean(snapshot.pauseMotion)||document.hidden)
+    if(!document.hidden && this.landscape.objects.length){
+      const previous=new Map(this.landscape.objects.map(sprite=>[sprite.id,sprite]))
+      const started=performance.now()
+      let finished=false
+      for(const sprite of objects){
+        const old=previous.get(sprite.id)
+        if(!old || old.sprite===sprite.sprite && old.status===sprite.status) continue
+        const at=project(sprite)
+        if(!this.within(at.x-90,-at.y+90,180,155)) continue
+        if(sprite.growing && old.growing && old.sprite!==sprite.sprite && !this.reduceMotion){
+          if(this.growth.size<24) this.growth.set(sprite.id,{sprite:old.sprite,start:started})
+        }
+        if(sprite.machine && old.status!=='Ready' && sprite.status==='Ready' && old.producing) finished=true
+      }
+      if(finished) this.options.productionReady()
     }
     this.landscape={...snapshot,objects}
     this.signs.update(objects.map(sprite=>sprite.machine
@@ -279,28 +331,60 @@ export class FarmMap {
     this.invalidate()
   }
 
+  private drawMachine(sprite:MapSprite,time:number){
+    const motion=machineMotion[sprite.sprite]
+    if(!motion || this.reduceMotion || !sprite.producing) return false
+    const phase=(time+sprite.x*83+sprite.y*157)%1350/1350
+    const offset={x:motion.x+(motion.kind==='sails'?0:Math.sin(phase*Math.PI*2)*3),
+      y:motion.y-(motion.kind==='sails'?0:phase*(motion.kind==='steam'?18:5))}
+    const name=motion.kind==='sails'?'fx-sails-'+Math.floor(time/95)%8:
+      motion.kind==='steam'?'fx-steam':'fx-glint'
+    const tint:Tint|undefined=motion.kind==='sails'?undefined:[1,1,1,Math.sin(phase*Math.PI)*.77]
+    return this.drawSprite(this.objects,{...sprite,offset,scale:motion.kind==='sails'?1:motion.kind==='steam'?.56+phase*.58:.62},name,tint)
+  }
+
   private drawObjects(time:number, frameTime:number) {
     const {objects,selected,preview}=this.landscape
     this.floor.clear()
     this.objects.clear()
     this.markers.clear()
     let active=0
-    let breezeVisible=false
+    for(const [id,start] of this.feeds) if(frameTime-start>=feedingDuration) this.feeds.delete(id)
+    for(const [id,transition] of this.growth) if(frameTime-transition.start>=200) this.growth.delete(id)
     for(const sprite of objects){
       const slot=sprite.animalSlot
-      const animal=slot!==undefined
-      const chicken=animal&&sprite.sprite==='chicken-0'?chickenPose(slot,time,this.reduceMotion):undefined
-      const pose=animal&&!chicken?animalPose(slot,time,this.reduceMotion):undefined
+      const species=sprite.species
+      const feeding=this.feeds.get(sprite.id)
+      const eating=feeding===undefined?undefined:frameTime-feeding
+      if(slot!==undefined){
+        const at=project(sprite)
+        if(!this.within(at.x-113,-at.y+96,226,170)) continue
+      }
+      const chicken=species==='chicken' && slot!==undefined?chickenPose(slot,time,this.reduceMotion):undefined
+      const pose=species && !chicken && slot!==undefined?
+        animalPose(species,slot,sprite.penSize??2,sprite.x*157+sprite.y*109,time,sprite.animalMood??'hungry',this.reduceMotion,eating):undefined
       const posed=chicken||pose?{...sprite,offset:(chicken??pose)!.offset}:sprite
       const breeze=sprite.sprite+'-breeze'
-      const sways=!animal && !this.reduceMotion && !!assets[breeze]
-      const cropName=sways && Math.sin(time/720+sprite.x*.85+sprite.y*.66)>.4?breeze:sprite.sprite
-      const name=chicken?.frame??(pose?sprite.sprite.slice(0,-1)+pose.frame+(pose.left?'-left':''):cropName)
-      const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen||sprite.ground?this.floor:this.objects,posed,name)
+      const sways=!species && !this.reduceMotion && (sprite.sway||Boolean(assets[breeze]))
+      const wave=sways?Math.sin(time/950+sprite.x*.8+sprite.y*.65):0
+      let name=chicken?.frame??pose?.frame??(wave>.45&&assets[breeze]?breeze:sprite.sprite)
+      let stretching=pose?.sy??(1+wave*.018)
+      if(chicken && eating!==undefined && eating<620 && !this.reduceMotion){
+        const facing=chicken.frame.includes('left')?'left':'right'
+        name='chicken-peck-'+facing+'-'+Math.round(Math.sin(eating/620*Math.PI)*6)
+      }
+      if(sprite.machine && sprite.sprite==='mill' && sprite.producing && !this.reduceMotion) name='mill-running'
+      const layer=sprite.sprite==='soil'||sprite.pen||sprite.ground?this.floor:this.objects
+      const transition=this.growth.get(sprite.id)
+      const planting=sprite.growing?this.pulses.get(cellKey(sprite)):undefined
+      if(planting?.kind==='plant') stretching*=.73+Math.min(1,(frameTime-planting.start)/170)*.27
+      if(transition) this.drawSprite(layer,posed,transition.sprite,[1,1,1,1-(frameTime-transition.start)/200])
+      const visible=this.drawSprite(layer,posed,name,undefined,pose?.sx??1,stretching)
       if(!visible) continue
-      breezeVisible ||= sways
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')
-      if(animal&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
+      if(sprite.machine && this.drawMachine(sprite,time)) active=Math.max(active,1)
+      if(sways) active=Math.max(active,.5)
+      if(species&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
     }
     if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
     if(preview) {
@@ -311,14 +395,20 @@ export class FarmMap {
     }
     for(const [key,pulse] of this.pulses){
       if(pulse.until<=frameTime){this.pulses.delete(key);continue}
-      const color=pulse.type==='harvest'?golden:available
-      const alpha=this.reduceMotion?color[3]:color[3]*(pulse.until-frameTime)/240
-      this.drawSprite(this.floor,{...pulse.cell,id:key,sprite:'grass-5'},'grass-5',[color[0],color[1],color[2],alpha])
+      const progress=(frameTime-pulse.start)/effectDuration
+      const color=pulse.kind==='harvest'||pulse.kind==='collect'?golden:available
+      this.drawSprite(this.floor,{...pulse.cell,id:key,sprite:'grass-5'},'grass-5',[color[0],color[1],color[2],color[3]*(1-progress)])
+      const style=effectStyle[pulse.kind]
+      for(let i=0;i<(this.low?1:2);i++){
+        const offset={x:(i===0?-1:1)*(3+progress*15),y:-Math.sin(progress*Math.PI*.84)*style.height-i*4}
+        const tint:Tint=[style.tint[0],style.tint[1],style.tint[2],style.tint[3]*(1-progress)]
+        this.drawSprite(this.markers,{...pulse.cell,id:key,sprite:style.image,offset,scale:.62+progress*.24},style.image,tint)
+      }
     }
     this.floor.finish()
     this.objects.finish()
     this.markers.finish()
-    return active || (breezeVisible ? .5 : 0)
+    return active
   }
 
   private invalidate = () => {
@@ -329,7 +419,8 @@ export class FarmMap {
   private render = (time: number) => {
     this.frame = 0
     if (this.disposed || document.hidden || this.contextLost) return
-    if (time - this.last < (this.low ? 31 : 15)) return this.invalidate()
+    const companionFrame=this.low||Boolean(this.fallback)
+    if(time-this.last<(companionFrame?31:15)) return this.invalidate()
     this.last = time
     this.camera.left = -this.width / (2*this.zoom)
     this.camera.right = -this.camera.left
@@ -342,7 +433,7 @@ export class FarmMap {
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
-    if(this.pulses.size) this.animationTimer=window.setTimeout(this.invalidate,this.reduceMotion?240:32)
+    if(this.pulses.size||this.growth.size||this.feeds.size) this.invalidate()
     else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,active===.5?230:this.low?65:active===2?24:55)
   }
 
