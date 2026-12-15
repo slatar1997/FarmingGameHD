@@ -5,20 +5,21 @@ import { animalOffset, chickenPose } from './animalMotion'
 import { BuildingSigns } from './buildingSigns'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
-import { cellKey, mapSize, project, unproject, zoneOf, type Cell } from '../core/grid'
+import { cellKey, mapSize, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
 
 type AtlasFrame = { x:number; y:number; w:number; h:number; anchor:number[] }
 const assets:Record<string,AtlasFrame>=atlas.frames
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'plant' | 'place' | 'blocked'
 type Sweep = 'plant' | 'harvest'
 export type MapOptions = {
   select: (cell: Cell) => void
   inspect: (cell: Cell) => void
+  position: (cell: Cell) => void
   canHarvest: (cell: Cell) => boolean
   harvest: (cell: Cell) => void
   canPlant: (cell: Cell) => boolean
@@ -66,9 +67,11 @@ export class FarmMap {
   private last = -Infinity
   private pointers = new Map<number, Cell>()
   private origin?: Cell
-  private gesture: 'tap' | 'pan' | 'pinch' | Sweep | 'held' = 'tap'
+  private gesture: 'tap' | 'pan' | 'pinch' | Sweep | 'held' | 'position' = 'tap'
   private visited = new Set<string>()
   private pendingSweep?: Sweep
+  private grab?: Cell
+  private pulses = new Map<string,{cell:Cell; until:number; type:Sweep}>()
   private readonly canvas:HTMLCanvasElement
 
   constructor(private host: HTMLElement, private options: MapOptions) {
@@ -175,6 +178,18 @@ export class FarmMap {
     this.invalidate()
   }
 
+  focus(cell: Cell) {
+    this.center = project(cell)
+    this.clampCamera()
+    this.invalidate()
+  }
+
+  pulse(cell: Cell, type: Sweep) {
+    if (this.pulses.size >= 24) this.pulses.delete(this.pulses.keys().next().value!)
+    this.pulses.set(cellKey(cell),{cell,type,until:performance.now()+240})
+    this.invalidate()
+  }
+
   zoomBy(factor: number) { this.zoomAt(factor, { x: this.width / 2, y: this.height / 2 }) }
 
   private clampCamera() {
@@ -248,11 +263,13 @@ export class FarmMap {
       this.pauseStarted=undefined
     }
     this.landscape={...snapshot,objects}
-    this.signs.update(objects)
+    this.signs.update(objects.map(sprite=>sprite.machine
+      ? {...sprite,roof:(assets[sprite.sprite]?.anchor[1]??60)*((sprite.size??1)>=3?1.25:1)}
+      : sprite))
     this.invalidate()
   }
 
-  private drawObjects(time:number) {
+  private drawObjects(time:number, frameTime:number) {
     const {objects,selected,preview}=this.landscape
     this.floor.clear()
     this.objects.clear()
@@ -271,7 +288,17 @@ export class FarmMap {
       if(animal&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
     }
     if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
-    if(preview) this.drawSprite(this.markers,preview,preview.sprite,preview.valid?available:invalid)
+    if(preview) {
+      const tint=preview.valid?available:invalid
+      for(const cell of footprint(preview,preview.size??1)) this.drawSprite(this.floor,{...cell,id:preview.id,sprite:'grass-5'},'grass-5',tint)
+      this.drawSprite(this.markers,preview,preview.sprite,tint)
+    }
+    for(const [key,pulse] of this.pulses){
+      if(pulse.until<=frameTime){this.pulses.delete(key);continue}
+      const color=pulse.type==='harvest'?golden:available
+      const alpha=this.reduceMotion?color[3]:color[3]*(pulse.until-frameTime)/240
+      this.drawSprite(this.floor,{...pulse.cell,id:key,sprite:'grass-5'},'grass-5',[color[0],color[1],color[2],alpha])
+    }
     this.floor.finish()
     this.objects.finish()
     this.markers.finish()
@@ -295,11 +322,12 @@ export class FarmMap {
     this.camera.position.set(this.center.x, -this.center.y, 10)
     this.camera.updateProjectionMatrix()
     clearTimeout(this.animationTimer)
-    const active=this.drawObjects((this.pauseStarted??time)-this.pausedDuration)
+    const active=this.drawObjects((this.pauseStarted??time)-this.pausedDuration,time)
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
-    if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,this.low?65:active===2?24:55)
+    if(this.pulses.size) this.animationTimer=window.setTimeout(this.invalidate,this.reduceMotion?240:32)
+    else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,this.low?65:active===2?24:55)
   }
 
   private wheel = (event: WheelEvent) => {
@@ -323,6 +351,12 @@ export class FarmMap {
     this.visited.clear()
     const mode = this.options.mode()
     const cell = unproject(this.world(point))
+    const preview=this.landscape.preview
+    this.grab=undefined
+    if(mode==='place' && preview){
+      const x=cell.x-preview.x,y=cell.y-preview.y,size=preview.size??1
+      if(x>=0 && y>=0 && x<size && y<size) this.grab={x,y}
+    }
     this.pendingSweep = mode === 'plant' && this.options.canPlant(cell) ? 'plant'
       : mode === 'browse' && this.options.canHarvest(cell) ? 'harvest' : undefined
     if (mode === 'browse' && !this.pendingSweep) this.holdTimer = window.setTimeout(() => {
@@ -349,15 +383,23 @@ export class FarmMap {
     if (this.gesture === 'pinch' || this.gesture === 'held' || this.pointers.size !== 1) return
     if (this.gesture === 'tap' && this.origin && Math.hypot(point.x-this.origin.x, point.y-this.origin.y) >= 8) {
       this.clearHold()
-      this.gesture = this.pendingSweep ?? 'pan'
-      if (this.gesture !== 'pan') {
+      this.gesture = this.grab ? 'position' : this.pendingSweep ?? 'pan'
+      if (this.gesture === 'plant' || this.gesture === 'harvest') {
         this.visit(this.origin)
         this.sweepBetween(this.origin, point)
         return
       }
     }
+    if (this.gesture === 'position') this.position(point)
     if (this.gesture === 'pan') this.pan(point.x-previous.x, point.y-previous.y)
     if (this.gesture === 'plant' || this.gesture === 'harvest') this.sweepBetween(previous,point)
+  }
+
+  private position(point:Cell) {
+    if (!this.grab) return
+    const cell=unproject(this.world(point))
+    const target={x:cell.x-this.grab.x,y:cell.y-this.grab.y}
+    this.options.position(target)
   }
 
   private sweepBetween(from: Cell, to: Cell) {
@@ -388,7 +430,12 @@ export class FarmMap {
     if (event.type === 'pointerup' && this.options.mode() !== 'blocked') {
       const point = this.relative(event)
       if (this.gesture === 'plant' || this.gesture === 'harvest') this.sweepBetween(previous,point)
-      if (this.gesture === 'tap') this.options.select(unproject(this.world(point)))
+      if (this.gesture === 'position') this.position(point)
+      if (this.gesture === 'tap' && this.origin && Math.hypot(point.x-this.origin.x,point.y-this.origin.y)<8) {
+        const start=unproject(this.world(this.origin))
+        const end=unproject(this.world(point))
+        if (start.x===end.x && start.y===end.y) this.options.select(start)
+      }
     }
     if (!this.pointers.size) this.cancelGesture()
   }
@@ -399,6 +446,7 @@ export class FarmMap {
     this.clearHold()
     this.pointers.clear()
     this.origin = undefined
+    this.grab = undefined
     this.pendingSweep = undefined
     this.gesture = 'tap'
   }

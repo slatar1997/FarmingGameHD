@@ -130,3 +130,34 @@ button.hud-chip{background:var(--forest)}
 .sheet.sheet-compact{top:auto;max-height:55dvh;width:min(270px,50vw)}
 .sheet-compact .sheet-header{min-height:44px}
 .sheet-compact .sheet-header h2{font-size:16px}
+
+.farm-sign[data-status]:not([data-status=""])::after{content:attr(data-status);display:block;font-weight:700;color:#365631}
+.inventory-filters{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+.inventory-filters input,.inventory-filters select,.quantity-stepper input{min-height:44px;min-width:0;border:1px solid var(--edge);border-radius:8px;padding:4px 6px;background:#fff8e8;color:inherit;font:inherit;font-size:12px}
+.inventory-filters input{width:100%}
+.inventory-filters select{flex:1}
+.trade{min-width:0;flex:none;max-width:60%}
+.trade-buttons,.quantity-stepper{display:flex;gap:3px;justify-content:flex-end}
+.trade button,.quantity-stepper input{padding-inline:4px}
+.quantity-stepper{margin-top:4px;flex-wrap:wrap}
+.quantity-stepper input{width:48px}
+.trade .trade-review{display:block;line-height:1.45;font-size:12px}
+.trade-review button{margin-top:3px}
+.capacity{flex-wrap:wrap;justify-content:space-between}
+.capacity span{font-size:12px}
+.locked-seeds{font-size:13px;margin-block:6px}
+.locked-seeds summary{min-height:44px;display:list-item;padding:12px 4px}
+.order-state{font-weight:700;color:#795731}
+.order-card[data-state="ready"] .order-state,.order-card[data-state="delivered"] .order-state{color:#365631}
+.order-missing{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.order-missing button{font-size:12px;text-align:left}
+.animal-actions button[data-animal]{touch-action:none}
+.order-card li{gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:3px}
+.trade-buttons{flex-wrap:wrap}
+.item-row:has(.trade){flex-wrap:wrap}
+.item-row:has(.trade) .item-copy{min-width:72px}
+@media(max-width:640px){
+  .item-row:has(.trade) .trade{flex-basis:100%;max-width:100%}
+}
+.trade[data-expanded=true]{flex-basis:100%;max-width:100%}
+.tutorial{top:auto;bottom:calc(var(--bottom) + 59px)}

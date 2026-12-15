@@ -18,6 +18,7 @@ test('plays a crop cycle, sells and completes a delivery', async ({ page }) => {
   const delivery=page.getByRole('button',{name:'Deliver',exact:true}).and(page.locator('button:enabled')).first()
   await expect(delivery).toBeVisible()
   await delivery.click()
+  await expect(page.getByText('Delivered',{exact:true})).toBeVisible()
   await expect(page.getByText('New delivery in', {exact:false})).toBeVisible()
   await page.getByRole('button',{name:'Menu',exact:true}).click()
   await page.getByRole('button',{name:'Missions',exact:true}).click()

@@ -41,3 +41,30 @@ test('captures key bilingual panels across the landscape viewport matrix',async(
     if(lang==='en') await page.getByRole('button',{name:'Switch language'}).click()
   }
 })
+
+test('captures updated farm, market and animal sheets on compact phones',async({page})=>{
+  test.setTimeout(90000)
+  await page.goto('/')
+  for(const lang of ['en','th'] as const){
+    const english=lang==='en'
+    for(const [width,height] of [[568,320],[640,360],[844,390],[932,430]]){
+      await page.setViewportSize({width,height})
+      await page.getByRole('button',{name:english?'Center':'จัดกึ่งกลาง',exact:true}).click()
+      const root='test-results/polish/'+lang+'-'+width+'-'
+      await page.screenshot({path:root+'farm.png',animations:'disabled'})
+      await page.locator('[data-building="henhouse"]').click()
+      await expect(page.locator('.animal-actions')).toBeVisible()
+      await page.screenshot({path:root+'animals.png',animations:'disabled'})
+      const close=page.getByRole('button',{name:english?'Close panel':'ปิดแผง'})
+      await close.click()
+      await page.getByRole('button',{name:english?'Menu':'เมนู',exact:true}).click()
+      await page.getByRole('button',{name:english?'Market':'ตลาด',exact:true}).click()
+      await page.getByRole('button',{name:english?'Quantity for Wheat':'จำนวนของ ข้าวสาลี',exact:true}).click()
+      const panel=page.locator('.sheet-body')
+      expect(await panel.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true)
+      await page.screenshot({path:root+'market.png',animations:'disabled'})
+      await close.click()
+    }
+    if(english) await page.getByRole('button',{name:'Switch language'}).click()
+  }
+})

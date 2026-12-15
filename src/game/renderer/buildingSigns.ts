@@ -1,6 +1,6 @@
 import { project, type Cell } from '../core/grid'
 
-type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean }
+type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean; status?: string; roof?: number }
 type Sign = { button: HTMLButtonElement; building: Building; width: number; height: number }
 type Bounds = { left: number; top: number; right: number; bottom: number }
 
@@ -9,7 +9,7 @@ export class BuildingSigns {
   private readonly signs = new Map<string, Sign>()
   private cameraKey = ''
 
-  constructor(host: HTMLElement, private readonly select: (cell: Cell) => void, private readonly browse: () => boolean) {
+  constructor(private readonly host: HTMLElement, private readonly select: (cell: Cell) => void, private readonly browse: () => boolean) {
     this.overlay.className = 'farm-signs'
     host.appendChild(this.overlay)
     void document.fonts?.ready.then(() => {
@@ -20,15 +20,22 @@ export class BuildingSigns {
 
   update(buildings: Building[]) {
     const active = new Set<string>()
+    let changed=false
     for (const building of buildings) {
       if (!building.label) continue
       active.add(building.id)
       const saved = this.signs.get(building.id)
-      if (saved?.building.label === building.label && saved.building.x === building.x && saved.building.y === building.y) continue
+      if (saved?.building.label === building.label && saved.building.x === building.x && saved.building.y === building.y && saved.building.status===building.status) continue
+      changed=true
+      const decorate=(button:HTMLButtonElement)=>{
+        button.textContent=building.label!
+        button.dataset.status=building.status??''
+        const action=building.signAction ?? building.label!
+        button.setAttribute('aria-label',building.status?action+' · '+building.status:action)
+      }
       if (saved) {
         saved.building = building
-        saved.button.textContent = building.label
-        saved.button.setAttribute('aria-label', building.signAction ?? building.label)
+        decorate(saved.button)
         saved.width = 0
         continue
       }
@@ -37,8 +44,7 @@ export class BuildingSigns {
       button.className = 'farm-sign'
       button.dataset.building = building.id
       button.dataset.pen = String(!!building.pen)
-      button.textContent = building.label
-      button.setAttribute('aria-label', building.signAction ?? building.label)
+      decorate(button)
       const sign = {button,building,width:0,height:0}
       button.addEventListener('click', () => { if (this.browse()) this.select(sign.building) })
       this.signs.set(building.id, sign)
@@ -46,11 +52,12 @@ export class BuildingSigns {
     }
     for (const [id, sign] of this.signs) {
       if (!active.has(id)) {
+        changed=true
         sign.button.remove()
         this.signs.delete(id)
       }
     }
-    this.cameraKey = ''
+    if(changed) this.cameraKey = ''
   }
 
   layout(width: number, height: number, center: Cell, zoom: number, visible: boolean, selection?: string) {
@@ -59,7 +66,11 @@ export class BuildingSigns {
     this.cameraKey = key
     this.overlay.hidden = !visible
     if (!visible) return
-    const occupied: Bounds[] = []
+    const host=this.host.getBoundingClientRect()
+    const occupied: Bounds[] = Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.map-hud')??[])
+      .map(element=>element.getBoundingClientRect())
+      .filter(box=>box.width>0 && box.height>0)
+      .map(box=>({left:box.left-host.left,top:box.top-host.top,right:box.right-host.left,bottom:box.bottom-host.top}))
     const signs = Array.from(this.signs.values()).sort((a,b) =>
       Number(b.building.id===selection)-Number(a.building.id===selection))
     for (const sign of signs) {
@@ -76,7 +87,9 @@ export class BuildingSigns {
       let chosen:Bounds|undefined
       if(x>=8 && x<=width-8 && y>=46 && y<=height-38){
         const clamped = Math.max(half+6,Math.min(width-half-6,x))
-        for (const offset of [12,37,-38,61]) {
+        const above=building.roof===undefined?undefined:-building.roof*zoom-sign.height-5
+        const offsets=above===undefined?[12,37,-38,61]:[above,12,37,-38,61]
+        for (const offset of offsets) {
           const left=clamped-half
           const top=y+offset
           const box={left,top,right:left+sign.width,bottom:top+sign.height}
