@@ -54,3 +54,7 @@ Tied stepping to distance, separated the starter hens' lanes and added planted t
 ## Mobile harvest and simpler navigation
 
 Ripe crops and orchard fruit can be tapped or swept directly on the map. A swipe beginning on a ripe tile samples the entire path, while an empty-space drag pans and a pinch zooms. Planting retains its seed picker and optional sweep mode. The dock now contains Plant, Orders and Menu, and the top storage meter opens the warehouse. Market, Build and Missions open from Menu. Plot details use a smaller sheet. Verified 24 unit tests, both production builds and nine focused Chromium checks, including touch swipes, pinch cancellation, bilingual layout and save recovery.
+
+## Swipe planting
+
+The planting tray lists available seeds and stock. Select a seed once, then tap or swipe across empty beds to plant directly on the farm. A swipe skips occupied beds and stops planting when stock runs out. Drags that start away from an empty bed pan the map, and pinch zoom remains available. Verified both builds and four focused Chromium checks covering swipe planting and harvesting, landscape layout, and the Thai tray at 568 × 320.

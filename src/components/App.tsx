@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildingIndex, crops, cropIndex, maxLevel } from '../data/catalogue'
+import { buildingIndex, crops, maxLevel } from '../data/catalogue'
 import { playCue } from '../game/audio'
 import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
 import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
-import { capacity, clock, objectAt, obstruction, readySince, stockUsed, xpToNext } from '../game/core/state'
+import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed, xpToNext } from '../game/core/state'
 import { type MapSprite, type FarmMap } from '../game/renderer/map'
 import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
 import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
-import { Build, Context, Inventory, Land, Market, Missions, Orders, Sheet } from './Panels'
+import { Build, Context, Inventory, Land, Market, Missions, Orders, Sheet, SpriteIcon } from './Panels'
 
 type Panel = 'menu'|'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'
 type Placement = { definition:string; object?:string; at?:Cell }
@@ -21,7 +21,7 @@ const panelInfo = {
   orders:['Orders','ออเดอร์'], missions:['Missions','ภารกิจ'],
 }
 const tutorial = [
-  ['Plant wheat in a garden plot.','ปลูกข้าวสาลีในแปลง'],
+  ['Choose a seed, then drag across empty plots.','เลือกเมล็ดแล้วลากผ่านแปลงว่าง'],
   ['Swipe across ripe crops.','ลากผ่านพืชที่สุกเพื่อเก็บเกี่ยว'],
   ['Open the coop and feed a chicken.','เปิดเล้าไก่และให้อาหารไก่'],
   ['Sell one item from the warehouse.','ขายสินค้าหนึ่งชิ้นจากโกดัง'],
@@ -58,7 +58,7 @@ export function App() {
   const [selection,select]=useState<string>()
   const [landZone,setLandZone]=useState<number>()
   const [mode,setMode]=useState<'browse'|'plant'>('browse')
-  const [seed,setSeed]=useState('wheat')
+  const [seed,setSeed]=useState<string>()
   const [placement,setPlacement]=useState<Placement>()
   const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
   const [feedback,showFeedback]=useState(false)
@@ -134,7 +134,11 @@ export function App() {
     if(!inMap(cell)) return
     if(placement){setPlacement({...placement,at:cell});return}
     const zone=zoneOf(cell)
-    if(!game.zones.includes(zone)){setLandZone(zone);setPanel('land');return}
+    if(!game.zones.includes(zone)){setMode('browse');setLandZone(zone);setPanel('land');return}
+    if(mode==='plant'){
+      if(objectAt(useFarm.getState().game,cell)?.definition==='plot') plant(cell)
+      return
+    }
     if(harvestAction(cell)){
       harvest(cell)
       return
@@ -161,9 +165,16 @@ export function App() {
     select(undefined)
     send(action)
   }
-  function sweep(cell:Cell){
-    const object=objectAt(useFarm.getState().game,cell)
-    if(mode==='plant' && object?.definition==='plot' && !object.plant) send({type:'plant',plot:object.id,crop:seed})
+  function plantAction(cell:Cell):Action|undefined {
+    if(mode!=='plant' || !seed) return
+    const latest=useFarm.getState().game
+    if(quantity(latest,seed)<1) return
+    const object=objectAt(latest,cell)
+    if(object?.definition==='plot' && !object.plant) return {type:'plant',plot:object.id,crop:seed}
+  }
+  function plant(cell:Cell){
+    const action=plantAction(cell)
+    if(action) send(action)
   }
   function confirmPlacement(){
     if(!placement?.at || placementError) return
@@ -185,8 +196,8 @@ export function App() {
     <div className="landscape" inert={portrait}>
       <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,pauseMotion:panel==='settings',signs:mode==='browse'&&!placement&&!portrait,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
-          mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
-          select:tap,inspect,sweep,canHarvest:cell=>!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
+          mode:()=>portrait?'blocked':placement?'place':mode,
+          select:tap,inspect,canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <header className="map-hud">
         <div className="brand"><Icon name="farm"/><strong>Farm Village</strong></div>
@@ -204,7 +215,7 @@ export function App() {
          tr(lang,'Ready since your last visit: ','พร้อมเก็บตั้งแต่ครั้งก่อน: ')+returned}
         {returned>0 && <button aria-label={tr(lang,'Dismiss summary','ปิดสรุป')} onClick={()=>useSaves.setState({returned:0})}><Icon name="close"/></button>}
       </aside>}
-      {preferences.tutorialStep<5 && !placement && <aside className="tutorial">
+      {preferences.tutorialStep<5 && !placement && mode!=='plant' && <aside className="tutorial">
         <Icon name="plant"/><span>{label(lang,tutorial[preferences.tutorialStep])}</span>
         <button aria-label={tr(lang,'Skip tutorial','ข้ามบทสอน')} onClick={()=>setPreferences({...preferences,tutorialStep:5})}><Icon name="close"/></button>
       </aside>}
@@ -214,20 +225,38 @@ export function App() {
         <button onClick={()=>map.current?.zoomBy(1/1.2)} aria-label={tr(lang,'Zoom out','ซูมออก')}>−</button>
         <button onClick={()=>map.current?.recenter()} aria-label={tr(lang,'Center','จัดกึ่งกลาง')}><Icon name="center"/></button>
       </nav>
-      <nav className="farm-dock" aria-label={tr(lang,'Farm controls','เครื่องมือฟาร์ม')}>
-        <button aria-pressed={mode==='plant'} onClick={()=>{setPanel(undefined);setPlacement(undefined);setMode(mode==='plant'?'browse':'plant')}}>
-          <Icon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span>
-        </button>
-        <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><Icon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
-        <button ref={menuButton} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
-          <Icon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
-        </button>
-      </nav>
-      {mode==='plant' && <div className="seed-picker">
-        <select aria-label={tr(lang,'Seed type','ชนิดเมล็ด')} value={seed} onChange={event=>setSeed(event.target.value)}>
-          {crops.filter(crop=>crop.level<=game.level).map(crop=><option key={crop.id} value={crop.id}>{label(lang,cropIndex[crop.id].name)}</option>)}
-        </select>
-      </div>}
+      <div className="farm-toolbar">
+        <nav className="farm-dock" aria-label={tr(lang,'Farm controls','เครื่องมือฟาร์ม')}>
+          <button aria-expanded={mode==='plant'} aria-controls={mode==='plant'?'seed-picker':undefined} onClick={()=>{
+            map.current?.cancelGesture()
+            setPanel(undefined)
+            setPlacement(undefined)
+            select(undefined)
+            setMode(mode==='plant'?'browse':'plant')
+          }}>
+            <Icon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span>
+          </button>
+          <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><Icon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
+          <button ref={menuButton} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
+            <Icon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
+          </button>
+        </nav>
+        {mode==='plant' && <div id="seed-picker" className="seed-picker" role="group" aria-label={tr(lang,'Seeds','เมล็ดพันธุ์')}>
+          <p className="seed-hint">{!seed ? tr(lang,'Choose a seed','เลือกเมล็ด') : quantity(game,seed)>0
+            ? tr(lang,'Drag across empty plots','ลากผ่านแปลงว่าง')
+            : tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว')}</p>
+          <div className="seed-list">
+            {crops.filter(crop=>crop.level<=game.level).map(crop=>{
+              const count=quantity(game,crop.id)
+              return <button key={crop.id} aria-label={label(lang,crop.name)} aria-description={tr(lang,count+' available','มี '+count+' เมล็ด')} aria-pressed={seed===crop.id} disabled={count===0}
+                onClick={()=>{map.current?.cancelGesture();setSeed(crop.id)}}>
+                <SpriteIcon sprite={crop.id+'-2'}/>
+                <span>{label(lang,crop.name)}</span><small>{count}</small>
+              </button>
+            })}
+          </div>
+        </div>}
+      </div>
       {panel==='menu' && <nav id="farm-more" className="farm-more" aria-label={tr(lang,'More farm actions','เมนูเพิ่มเติม')} onKeyDown={event=>{
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}
       }}>
