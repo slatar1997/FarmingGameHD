@@ -32,3 +32,7 @@
 ## Temporary Cloud preview
 
 The preview on port 3000 has a Canvas 2D renderer for browsers where WebGL cannot start. It shares the sprite atlas, camera, pointer controls and simulation with the primary Three.js renderer. Verified rendering in Cloud Desktop Chromium and passed 3 targeted browser checks, including planting and harvesting with WebGL disabled.
+
+## GitHub Pages
+
+Run `npm run build:pages` for the static build at `/FarmingGameHD/`. Serve it with `npm run preview:pages` for local verification. The Pages artifact is `dist-pages/` and publishes from the root of `gh-pages`. Verified Chromium gameplay, asset URLs, the service worker scope and offline reload at the Pages subpath.

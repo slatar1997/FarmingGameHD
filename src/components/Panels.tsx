@@ -1,3 +1,4 @@
+import { publicAsset } from '../publicAsset'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import assets from '../../public/assets/assets-manifest.json'
 import { achievementIndex, achievements, animals, animalIndex, buildings, buildingIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, maxLevel, missions, orchardIndex, petIndex, pets, recipes } from '../data/catalogue'
@@ -12,7 +13,7 @@ type Props = { game:Game; lang:Locale; now:number; send:(action:Action)=>boolean
 const spritePaths: Record<string,{path:string}> = assets
 export function SpriteIcon({sprite}:{sprite:string}) {
   const file = spritePaths[sprite]
-  return file ? <img className="item-sprite" src={file.path} alt="" draggable={false}/> : null
+  return file ? <img className="item-sprite" src={publicAsset(file.path)} alt="" draggable={false}/> : null
 }
 export function Sheet({title,close,children,lang}:{title:string;close:()=>void;children:ReactNode;lang:Locale}) {
   const closeButton = useRef<HTMLButtonElement>(null)

@@ -1,3 +1,4 @@
+import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
 import { QuadBatch } from './quadBatch'
@@ -72,7 +73,7 @@ export class FarmMap {
       this.canvas=this.renderer.domElement
       this.canvas.dataset.renderer='webgl'
       this.scene.background=new THREE.Color('#a7af87')
-      this.texture=new THREE.TextureLoader().load('/assets/scene-atlas.png',this.invalidate,undefined,failed)
+      this.texture=new THREE.TextureLoader().load(publicAsset('/assets/scene-atlas.png'),this.invalidate,undefined,failed)
       this.texture.colorSpace=THREE.SRGBColorSpace
       this.texture.minFilter=THREE.LinearFilter
       this.texture.generateMipmaps=false

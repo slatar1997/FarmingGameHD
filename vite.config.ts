@@ -2,7 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-export default defineConfig({
+export default defineConfig(({mode})=>({
+  base:mode==='pages'?'/FarmingGameHD/':'/',
   plugins: [react(), tailwindcss(), VitePWA({
     registerType:'prompt',
     manifest:{
@@ -13,4 +14,4 @@ export default defineConfig({
     workbox:{globPatterns:['**/*.{js,css,html,png,webp,woff,woff2,json,txt,mp3,ogg,wav,webmanifest}'],cleanupOutdatedCaches:true,clientsClaim:true,dontCacheBustURLsMatching:/-[A-Za-z0-9_-]{8}\.[^.]+$/},
   })],
   build:{rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/')) return 'three'}}}},
-})
+}))

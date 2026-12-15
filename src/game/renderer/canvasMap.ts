@@ -1,3 +1,4 @@
+import { publicAsset } from '../../publicAsset'
 import type { Cell } from '../core/grid'
 
 export type Tint = readonly [number, number, number, number]
@@ -30,7 +31,7 @@ export class CanvasMap {
     this.context=context
     this.source.onload=refresh
     this.source.onerror=failed
-    this.source.src='/assets/scene-atlas.png'
+    this.source.src=publicAsset('/assets/scene-atlas.png')
   }
 
   resize(width:number,height:number,ratio:number){
