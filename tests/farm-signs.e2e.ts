@@ -25,13 +25,15 @@ test('identifies each starter building with nonoverlapping English and Thai sign
   await page.screenshot({path:'test-results/redesigned-farm-th.png'})
 })
 
-test('idle animals visibly move on the canvas and respect reduced motion',async({page})=>{
+test('chickens move visibly inside their pen and respect reduced motion',async({page})=>{
   await page.goto('/')
   const map=page.locator('canvas')
-  await expect(page.locator('.farm-sign[data-building="henhouse"]')).toBeVisible()
-  await page.screenshot({path:'test-results/redesigned-farm.png'})
-  const first=await map.screenshot()
-  await expect.poll(async()=>!(await map.screenshot()).equals(first),{timeout:3000}).toBe(true)
+  const coop=page.locator('.farm-sign[data-building="henhouse"]')
+  await expect(coop).toBeVisible()
+  const sign=(await coop.boundingBox())!
+  const pen={x:Math.floor(sign.x+sign.width/2-56),y:Math.floor(sign.y-78),width:112,height:76}
+  const first=await page.screenshot({clip:pen})
+  await expect.poll(async()=>!(await page.screenshot({clip:pen})).equals(first),{timeout:3000}).toBe(true)
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.getByRole('button',{name:'Center',exact:true}).click()
   const settled=await map.screenshot()

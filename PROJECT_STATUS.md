@@ -42,3 +42,7 @@ GitHub Pages published source commit `3684cfa` from artifact commit `fbcddd3` on
 ## Farm readability update
 
 Redesigned the 26 building sprites around their functions and revised the default layout for new farms. Saved building positions, occupancy rules and production state retain their existing data. Added localized, clickable map signs with collision avoidance and bounded animal motion inside pens. Movement respects reduced motion and stays outside the save and simulation state. Verified the updated map in landscape, including Thai and English signage, pen animations, and WebGL and Canvas 2D gameplay.
+
+## Chicken animation update
+
+Added wider pen-bound walking routes with staggered timing, directional sprites, alternating footsteps and stationary pecking poses. The visual changes are independent of animal production and save data. Verified five targeted unit checks, seven Chromium checks, and a 32-frame capture from the starter pen.

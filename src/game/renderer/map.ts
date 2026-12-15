@@ -1,7 +1,7 @@
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
-import { animalOffset } from './animalMotion'
+import { animalOffset, chickenPose } from './animalMotion'
 import { BuildingSigns } from './buildingSigns'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
@@ -212,7 +212,7 @@ export class FarmMap {
     const asset=assets[name]
     if(!asset) return false
     const size=sprite.size??1
-    const scale=sprite.animalSlot!==undefined ? .79 : size>=3&&asset.w>=192 ? 1.25 : 1
+    const scale=sprite.animalSlot!==undefined ? (sprite.sprite==='chicken-0' ? .94 : .79) : size>=3&&asset.w>=192 ? 1.25 : 1
     const at=project({x:sprite.x+size-1,y:sprite.y+size-1})
     const left=at.x-asset.anchor[0]*scale+(sprite.offset?.x??0)
     const top=-at.y+asset.anchor[1]*scale-(sprite.offset?.y??0)
@@ -247,9 +247,11 @@ export class FarmMap {
     let active=false
     const stage=this.reduceMotion?0:Math.floor(time/170)%3
     for(const sprite of objects){
-      const animal=sprite.animalSlot!==undefined
-      const posed=animal?{...sprite,offset:animalOffset(sprite.animalSlot!,time,this.reduceMotion)}:sprite
-      const name=animal&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite
+      const slot=sprite.animalSlot
+      const animal=slot!==undefined
+      const chicken=animal&&sprite.sprite==='chicken-0'?chickenPose(slot,time,this.reduceMotion):undefined
+      const posed=animal?{...sprite,offset:chicken?.offset??animalOffset(slot,time,this.reduceMotion)}:sprite
+      const name=chicken?.frame??(animal&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite)
       const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen?this.floor:this.objects,posed,name)
       if(!visible) continue
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+15,y:(posed.offset?.y??0)-37}},'ready')
