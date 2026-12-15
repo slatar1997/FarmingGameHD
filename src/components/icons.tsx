@@ -11,6 +11,13 @@ const drawing: Record<string,string> = {
   plant:'M12 21v-9 M12 15C3 15 3 5 3 5c7 0 9 4 9 8 M12 15c9 0 9-10 9-10-7 0-9 4-9 8',
   harvest:'M12 22V4 M12 17l-5-4m5 0 5-4m-5 0L8 6m4 13 5-4',
   center:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5 M14 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
+  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',
+  plus:'M5 12h14M12 5v14',
+  minus:'M5 12h14',
+  check:'m5 12 4 4L19 6',
+  warning:'M12 3 2.5 20h19z M12 9v4m0 3v.5',
+  rotate:'M8 9h8v12H8z M5 4a12 12 0 0 1 15 3m0-4v4h-4',
+  sort:'M4 6h16M4 12h11M4 18h6m9-7v9m-3-3 3 3 3-3',
   close:'m6 6 12 12M18 6 6 18',
 }
 export function Icon({ name }: { name: string }) {

@@ -1,0 +1,71 @@
+import { memo, useLayoutEffect, useRef } from 'react'
+import { crops, maxLevel } from '../data/catalogue'
+import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
+import { useFarm } from '../store/farm'
+import { Meter, SpriteIcon } from './GameUI'
+import { Icon } from './icons'
+import { duration, label, tr, type Locale } from './labels'
+
+export const FarmHud=memo(function FarmHud({lang,warehouse,settings,progression,switchLanguage}:{
+  lang:Locale;warehouse:()=>void;settings:()=>void;progression:()=>void;switchLanguage:()=>void
+}){
+  const coins=useFarm(state=>state.game.coins)
+  const level=useFarm(state=>state.game.level)
+  const xp=useFarm(state=>state.game.xp)
+  const used=useFarm(state=>stockUsed(state.game))
+  const limit=useFarm(state=>capacity(state.game))
+  const target=xpToNext(level)
+  return <header className="map-hud">
+    <div className="hud-resources">
+      <button className="hud-chip level" onClick={progression}
+        aria-label={tr(lang,'Player progression','ความก้าวหน้า')+' · '+tr(lang,'Level','ระดับ')+' '+level}>
+        <span className="level-seal">{level}</span>
+        <span className="level-meter"><small>{lang==='th'?'ระดับ':'Level'}</small>
+          <Meter label={tr(lang,'Experience','ค่าประสบการณ์')} value={level===maxLevel?target:xp} max={target}/>
+        </span>
+      </button>
+      <div className="hud-chip coin-chip"><Icon name="coin"/><strong>{coins.toLocaleString(lang)}</strong>
+        <span className="sr-only">{tr(lang,'coins','เหรียญ')}</span></div>
+      <button className="hud-chip storage-chip" aria-label={tr(lang,'Warehouse','โกดัง')}
+        aria-description={`${used}/${limit} · ${limit-used} ${tr(lang,'free','ที่ว่าง')}`}
+        data-full={used===limit} onClick={warehouse}>
+        <Icon name="inventory"/><span><strong>{used}/{limit}</strong>
+          <Meter label={tr(lang,'Storage usage','พื้นที่โกดังที่ใช้')} value={used} max={limit}/>
+        </span>
+      </button>
+    </div>
+    <div className="brand"><Icon name="farm"/><strong>Farm Village</strong></div>
+    <div className="hud-tools">
+      <button className="hud-chip language" onClick={switchLanguage} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
+      <button className="hud-chip" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
+    </div>
+  </header>
+})
+
+export const SeedTray=memo(function SeedTray({lang,seed,level,stock,choose}:{
+  lang:Locale;seed?:string;level:number;stock:Game['stock'];choose:(id:string)=>void
+}){
+  const selectedButton=useRef<HTMLButtonElement>(null)
+  useLayoutEffect(()=>{
+    selectedButton.current?.scrollIntoView({block:'nearest',inline:'nearest'})
+  },[seed])
+  const selected=seed&&stock[seed]
+  return <div id="seed-picker" className="seed-picker" role="group" aria-label={tr(lang,'Seeds','เมล็ดพันธุ์')}>
+    <p className="seed-hint" role="status"><Icon name="plant"/><span>
+      {!seed?tr(lang,'Choose a seed','เลือกเมล็ด'):selected?tr(lang,'Drag across empty plots','ลากผ่านแปลงว่าง'):tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว')}
+    </span></p>
+    <div className="seed-list">
+      {crops.filter(crop=>crop.level<=level).map(crop=>{
+        const count=stock[crop.id]??0
+        const time=duration(lang,crop.seconds*1000)
+        return <button key={crop.id} ref={seed===crop.id?selectedButton:undefined} aria-label={label(lang,crop.name)}
+          aria-description={tr(lang,count+' available','มี '+count+' เมล็ด')+' · '+time}
+          aria-pressed={seed===crop.id} disabled={count===0} onClick={()=>choose(crop.id)}>
+          <SpriteIcon sprite={crop.id+'-2'}/>
+          <span className="seed-copy"><strong>{label(lang,crop.name)}</strong><small>{time}</small></span>
+          <span className="seed-count">{count}</span>
+        </button>
+      })}
+    </div>
+  </div>
+})

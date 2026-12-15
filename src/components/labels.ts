@@ -24,3 +24,11 @@ export function countdown(ms:number) {
   if(seconds<60) return seconds+'s'
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
 }
+
+export function duration(lang:Locale,ms:number) {
+  const seconds=Math.max(0,Math.ceil(ms/1000))
+  if(lang==='en') return countdown(ms)
+  if(seconds<60) return seconds+' วิ.'
+  const minutes=Math.floor(seconds/60)
+  return minutes+' นาที'+(seconds%60?' '+seconds%60+' วิ.':'')
+}

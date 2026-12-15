@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { project } from '../src/game/core/grid'
 
+const captures=process.env.UI_CAPTURE??'test-results'
 const matrix=[[568,320],[640,360],[667,375],[740,360],[800,360],[844,390],[873,393],[915,412],[932,430],[1024,768],[1280,800],[1920,1080]]
 const screens=[
   {key:'inventory',en:'Warehouse',th:'โกดัง'},
@@ -17,7 +18,7 @@ test('captures key bilingual panels across the landscape viewport matrix',async(
     for(const [width,height] of matrix){
       await page.setViewportSize({width,height})
       await page.getByRole('button',{name:lang==='en'?'Center':'จัดกึ่งกลาง',exact:true}).click()
-      const root='test-results/screens/'+lang+'-'+width+'-'
+      const root=captures+'/screens/'+lang+'-'+width+'-'
       await page.screenshot({path:root+'farm.png',animations:'disabled'})
       for(const panel of screens){
         if(panel.key==='build'||panel.key==='missions') await page.getByRole('button',{name:lang==='en'?'Menu':'เมนู',exact:true}).click()
@@ -50,7 +51,7 @@ test('captures updated farm, market and animal sheets on compact phones',async({
     for(const [width,height] of [[568,320],[640,360],[844,390],[932,430]]){
       await page.setViewportSize({width,height})
       await page.getByRole('button',{name:english?'Center':'จัดกึ่งกลาง',exact:true}).click()
-      const root='test-results/polish/'+lang+'-'+width+'-'
+      const root=captures+'/polish/'+lang+'-'+width+'-'
       await page.screenshot({path:root+'farm.png',animations:'disabled'})
       await page.locator('[data-building="henhouse"]').click()
       await expect(page.locator('.animal-actions')).toBeVisible()
