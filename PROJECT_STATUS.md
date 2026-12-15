@@ -27,7 +27,7 @@
 
 - Native Android and iOS Safari or installed-PWA checks, actual phone GPU frame times, memory pressure, battery and thermal behavior require physical devices. The Chromium profile above used headless rendering.
 - The production build is serving on port 3000 inside Codex Cloud. The app page and worker returned HTTP 200. This environment exposes SSH and has no authenticated HTTP preview configured.
-- Production deployment requires approval. No production deployment was performed.
+- The Cloud preview was the test environment before the GitHub Pages release below.
 
 ## Temporary Cloud preview
 
@@ -36,3 +36,5 @@ The preview on port 3000 has a Canvas 2D renderer for browsers where WebGL canno
 ## GitHub Pages
 
 Run `npm run build:pages` for the static build at `/FarmingGameHD/`. Serve it with `npm run preview:pages` for local verification. The Pages artifact is `dist-pages/` and publishes from the root of `gh-pages`. Verified Chromium gameplay, asset URLs, the service worker scope and offline reload at the Pages subpath.
+
+GitHub Pages published source commit `3684cfa` from artifact commit `fbcddd3` on `gh-pages`. GitHub reported a successful deployment and HTTPS enforcement. The Cloud network proxy denied a direct request to the public host. Browser gameplay and offline reload were verified against the same build at the Pages subpath before upload. [Farm Village](https://slatar1997.github.io/FarmingGameHD/) · [GitHub deployment](https://github.com/slatar1997/FarmingGameHD/actions/runs/49496456555)
