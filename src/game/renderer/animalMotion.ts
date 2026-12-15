@@ -11,52 +11,60 @@ export function animalOffset(slot: number, time: number, reduced: boolean): Cell
 }
 
 type Perch = readonly [x: number, y: number]
-type ChickenRoute = readonly [start: Perch, forage: Perch, end: Perch]
-const routes: readonly ChickenRoute[] = [
-  [[-1.25, -.13], [-.51, -.31], [-.83, -.66]],
-  [[-.13, -1.25], [-.31, -.51], [-.66, -.83]],
-  [[-1.22, -.93], [-.89, -1.19], [-1.03, -1.04]],
-  [[-.60, -.17], [-.20, -.60], [-.26, -.26]],
+const routes: ReadonlyArray<readonly [Perch, Perch]> = [
+  [[-1.25, -.08], [-.73, -.28]],
+  [[-.08, -1.25], [-.28, -.73]],
+  [[-1.22, -.85], [-.85, -1.22]],
+  [[-.53, -.27], [-.24, -.50]],
 ]
-const walkMs=1200
-const peckMs=640
-const watchMs=680
-const cycleMs=walkMs*3+peckMs*2+watchMs
-const gait=['1','2','3','4','5','6'] as const
-const pecks=[1,2,3,1,2,3,0]
+
+// One full gait cycle advances 26 atlas pixels, on a chicken drawn at 94% scale.
+const stride = 26 * .94
+const walkMs = 1280
+const peckMs = 980
+const turnMs = 480
+const visitMs = walkMs + peckMs + turnMs
+const peckFrames = [0, 0, 1, 3, 5, 6, 5, 3, 1, 0, 0] as const
 
 function between(a:Perch,b:Perch,ratio:number):Cell {
   return project({x:a[0]+(b[0]-a[0])*ratio,y:a[1]+(b[1]-a[1])*ratio})
 }
 
-function facing(from:Perch,to:Perch) {
-  return (to[0]-to[1]) < (from[0]-from[1]) ? 'left' : 'right'
-}
-
 export function chickenPose(slot:number,time:number,reduced:boolean) {
-  const [start,forage,end]=routes[slot%routes.length]
+  const [start,end]=routes[slot%routes.length]
   if(reduced) return {offset:between(start,start,0),frame:'chicken-0'}
-  // Different offsets keep the flock from walking or pecking in sync.
-  let at=(time+slot*1370+270)%cycleMs
-  function walk(from:Perch,to:Perch,elapsed:number){
+
+  const visit=(time+slot*1537+180)%(visitMs*2)
+  const forward=visit<visitMs
+  const [from,to]=forward?[start,end]:[end,start]
+  const elapsed=visit%visitMs
+  const a=between(from,from,0)
+  const b=between(to,to,0)
+  const direction=b.x>a.x?'right':'left'
+  const opposite=direction==='right'?'left':'right'
+
+  if(elapsed<walkMs){
     const t=elapsed/walkMs
-    // Brief weight shifts at the beginning and end of each leg.
-    const progress=t*t*(3-2*t)
-    const step=gait[Math.floor(progress*14)%gait.length]
-    return {offset:between(from,to,progress),frame:'chicken-walk-'+facing(from,to)+'-'+step}
+    // Ease the first and last 12% of the stride, then travel at a steady pace.
+    const ramp=.12
+    const progress=(t<ramp?t*t/(2*ramp):t>1-ramp?1-ramp-(1-t)**2/(2*ramp):t-ramp/2)/(1-ramp)
+    const travelled=Math.hypot(b.x-a.x,b.y-a.y)*progress
+    const step=Math.floor(travelled/stride*12)%12+1
+    const entering=t<.045
+    const settling=t>.955
+    return {
+      offset:between(from,to,progress),
+      frame:entering||settling?'chicken-peck-'+direction+'-0':'chicken-walk-'+direction+'-'+step,
+    }
   }
-  function peck(point:Perch,from:Perch,elapsed:number){
-    const frame=pecks[Math.floor(elapsed/peckMs*pecks.length)]
-    return {offset:between(point,point,0),frame:'chicken-peck-'+facing(from,point)+'-'+frame}
+
+  if(elapsed<walkMs+peckMs){
+    const frame=peckFrames[Math.floor((elapsed-walkMs)/peckMs*peckFrames.length)]
+    return {offset:b,frame:'chicken-peck-'+direction+'-'+frame}
   }
-  if(at<walkMs) return walk(start,forage,at)
-  at-=walkMs
-  if(at<peckMs) return peck(forage,start,at)
-  at-=peckMs
-  if(at<walkMs) return walk(forage,end,at)
-  at-=walkMs
-  if(at<peckMs) return peck(end,forage,at)
-  at-=peckMs
-  if(at<watchMs) return {offset:between(end,end,0),frame:'chicken-peck-'+facing(end,start)+'-0'}
-  return walk(end,start,at-watchMs)
+
+  const turn=(elapsed-walkMs-peckMs)/turnMs
+  const frames=['chicken-peck-'+direction+'-0','chicken-turn-'+direction,'chicken-turn-front',
+    'chicken-turn-'+opposite,'chicken-peck-'+opposite+'-0']
+  return {offset:b,frame:frames[Math.floor(turn*frames.length)]}
 }

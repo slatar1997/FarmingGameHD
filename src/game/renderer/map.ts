@@ -13,7 +13,7 @@ const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
 export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animalSlot?: number; label?: string; signAction?: string; pen?: boolean }
-export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean }
+export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'sweep' | 'place' | 'blocked'
 export type MapOptions = {
   select: (cell: Cell) => void
@@ -52,6 +52,8 @@ export class FarmMap {
   private previousFrame = ''
   private frame = 0
   private animationTimer = 0
+  private pauseStarted?: number
+  private pausedDuration = 0
   private reduceMotion = false
   private holdTimer = 0
   private disposed = false
@@ -234,6 +236,11 @@ export class FarmMap {
     }
     const objects=[...snapshot.objects].sort((a,b)=>
       (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||a.id.localeCompare(b.id))
+    if (snapshot.pauseMotion && this.pauseStarted===undefined) this.pauseStarted=performance.now()
+    if (!snapshot.pauseMotion && this.pauseStarted!==undefined) {
+      this.pausedDuration+=performance.now()-this.pauseStarted
+      this.pauseStarted=undefined
+    }
     this.landscape={...snapshot,objects}
     this.signs.update(objects)
     this.invalidate()
@@ -244,7 +251,7 @@ export class FarmMap {
     this.floor.clear()
     this.objects.clear()
     this.markers.clear()
-    let active=false
+    let active=0
     const stage=this.reduceMotion?0:Math.floor(time/170)%3
     for(const sprite of objects){
       const slot=sprite.animalSlot
@@ -255,7 +262,7 @@ export class FarmMap {
       const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen?this.floor:this.objects,posed,name)
       if(!visible) continue
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+15,y:(posed.offset?.y??0)-37}},'ready')
-      active ||= animal&&!this.reduceMotion
+      if(animal&&!this.reduceMotion) active=Math.max(active,chicken?2:1)
     }
     if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
     if(preview) this.drawSprite(this.markers,preview,preview.sprite,preview.valid?available:invalid)
@@ -282,11 +289,11 @@ export class FarmMap {
     this.camera.position.set(this.center.x, -this.center.y, 10)
     this.camera.updateProjectionMatrix()
     clearTimeout(this.animationTimer)
-    const active=this.drawObjects(time)
+    const active=this.drawObjects((this.pauseStarted??time)-this.pausedDuration)
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
-    if(active) this.animationTimer=window.setTimeout(this.invalidate,this.low?95:55)
+    if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,this.low?65:active===2?24:55)
   }
 
   private wheel = (event: WheelEvent) => {

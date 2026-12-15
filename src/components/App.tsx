@@ -163,7 +163,7 @@ export function App() {
   const zoneSelected = placement?.at && zoneOf(placement.at)
   return <main className="game" data-reduced={preferences.reduced}>
     <div className="landscape" inert={portrait}>
-      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,signs:mode==='browse'&&!placement&&!portrait,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,pauseMotion:panel==='settings',signs:mode==='browse'&&!placement&&!portrait,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
           mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
           select:tap,sweep,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},

@@ -1,5 +1,6 @@
 """Rasterize the original Farm Village sprite set with Pillow."""
 from hashlib import sha256
+from math import cos, pi, sin
 import json
 from pathlib import Path
 from random import Random
@@ -271,47 +272,79 @@ for name, color in crops.items():
                     line([(x-1,y-h-4),(x-1,y-h+2)],"#ffe199")
         save(f"{name}-{stage}",image,[48,57])
 
-# Side-on chicken poses share one ground pivot across stepping and pecking.
-def draw_chicken(name, step=0, dip=0, bob=0, reverse=False):
+# Feet, shadow and feathers keep a fixed ground pivot across the whole rig.
+def draw_chicken(name, phase=None, dip=0, yaw=1, reverse=False):
     image,p,o,line=sprite(64,60)
-    o((9,45,54,55),(52,68,44,62))
-    for hip,swing,lift,shade in (
-        (31,-step,max(0,step)*.60,"#a66f45"),
-        (36,step,max(0,-step)*.60,"#cb9055"),
-    ):
-        toe=hip+swing
-        y=51-lift
-        line([(hip,39+bob),(hip+swing*.44,46-lift*.4),(toe,y)],shade,2)
-        line([(toe-1,y),(toe+5,y),(toe+7,y-1)],shade,2)
-    o((12,24+bob,47,45+bob),"#d5b18b")
-    p([(15,30+bob),(6,21+bob),(15,22+bob),(21,27+bob)],"#f4dfb6")
-    o((12,23+bob,47,42+bob),"#fff0cf")
-    o((19,27+bob,39,40+bob),"#e7c79e")
-    line([(22,33+bob),(30,36+bob),(37,33+bob)],"#f8e1b7",2)
-    hx=44+dip*.55
-    hy=19+dip+bob
-    o((hx-12,hy+3,hx+4,hy+17),"#f4ddb0")
-    o((hx-8,hy-7,hx+9,hy+11),"#fff4d9")
-    o((hx-6,hy-12,hx-1,hy-5),"#bf584d")
-    o((hx-2,hy-14,hx+3,hy-5),"#d26a56")
-    o((hx+1,hy-11,hx+6,hy-5),"#c15850")
-    p([(hx+7,hy+1),(hx+14-dip*.32,hy+4+dip*.28),(hx+7,hy+7)],"#dfa44d")
-    o((hx+3,hy-2,hx+5,hy+1),"#4a3930")
+    o((11,46,53,54),(52,68,44,60))
+    stride=13
+    bob=0 if phase is None else -.85*sin(phase*2*pi)**2
+    lean=dip*.13
+    for i,(hip,level,shade) in enumerate(((29,49,"#a66f45"),(36,51,"#c99254"))):
+        swing=lift=0
+        if phase is not None:
+            t=(phase+i*.5)%1
+            if t<.5:
+                # A planted foot travels backwards at the same rate as the actor advances.
+                swing=stride*(.5-2*t)
+            else:
+                t=(t-.5)*2
+                swing=stride*(-.5+t*t*(3-2*t))
+                lift=4.5*sin(pi*t)
+        toe=hip+swing*yaw
+        knee=hip+swing*.45*yaw+lean
+        floor=level-lift
+        line([(hip+lean,38+bob),(knee,(42+floor)/2),(toe,floor)],shade,2)
+        line([(toe-1,floor),(toe+4*yaw,floor),(toe+6*yaw,floor-1)],shade,2)
+
+    def body(x,y):
+        return (32+(x-32)*(.58+yaw*.42)+lean,y+bob)
+
+    def feather(box,color):
+        x,y=body(*box[:2])
+        X,Y=body(*box[2:])
+        o((x,y,X,Y),color)
+
+    p([body(18,33),body(7,23),body(12,23),body(10,18),body(23,25),body(26,34)],"#edd4ad")
+    feather((13,25,47,45),"#cda982")
+    feather((13,23,47,42),"#fff2d2")
+    feather((18,27,38,39),"#e9cda5")
+    line([body(22,32),body(28,35),body(34,34)],"#f8e1bc",2)
+
+    # The shoulder stays attached while the head follows a dipping arc.
+    hx=32+(12+dip*.36)*yaw
+    hy=19+bob+dip
+    feather((32,22,45,39),"#f4dfba")
+    p([body(33,27),body(43,31),(hx+6,hy+5),(hx-4,hy+9)],"#f9e5bd")
+    o((hx-8,hy-7,hx+8,hy+10),"#fff5d9")
+    o((hx-5,hy-11,hx-1,hy-5),"#c75446")
+    o((hx-2,hy-13,hx+3,hy-5),"#d96c56")
+    o((hx+2,hy-10,hx+6,hy-5),"#c05a4c")
+    beak=hx+5*yaw
+    p([(beak-1,hy+2),(beak+8*yaw,hy+4+dip*.34),(beak,hy+7)],"#dea050")
+    o((hx+2*yaw,hy-2,hx+2*yaw+2,hy+1),"#47382c")
+    if yaw==0:
+        o((hx-4,hy-2,hx-2,hy+1),"#47382c")
+        p([(hx-4,hy+3),(hx+4,hy+3),(hx,hy+8)],"#dea050")
     if reverse:
         image=image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     save(name,image,[32,51])
 
-for frame,bob in enumerate((0,-1,1)):
-    draw_chicken(f"chicken-{frame}",bob=bob)
-chicken_animation=[]
+for frame in range(3):
+    draw_chicken(f"chicken-{frame}")
+chicken_animation=["chicken-turn-front"]
+draw_chicken("chicken-turn-front",yaw=0)
 for direction in ("right","left"):
-    for frame,(stride,bob) in enumerate(((-9,0),(-5,-2),(1,-2),(9,0),(5,-1),(-1,-2)),start=1):
+    reverse=direction=="left"
+    name=f"chicken-turn-{direction}"
+    draw_chicken(name,yaw=.45,reverse=reverse)
+    chicken_animation.append(name)
+    for frame in range(1,13):
         name=f"chicken-walk-{direction}-{frame}"
-        draw_chicken(name,step=stride,bob=bob,reverse=direction=="left")
+        draw_chicken(name,phase=(frame-1)/12,reverse=reverse)
         chicken_animation.append(name)
-    for frame,dip in enumerate((0,7,15,20)):
+    for frame,dip in enumerate((0,3,7,12,16,19,20)):
         name=f"chicken-peck-{direction}-{frame}"
-        draw_chicken(name,dip=dip,reverse=direction=="left")
+        draw_chicken(name,dip=dip,reverse=reverse)
         chicken_animation.append(name)
 
 for name, color in [("egg","#fff0cf"),("sack","#c09159"),("bread","#d7a15a"),("tree","#619651"),("pine","#4d7d52"),("flower","#eaa781")]:

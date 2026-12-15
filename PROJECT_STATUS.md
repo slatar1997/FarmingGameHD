@@ -46,3 +46,7 @@ Redesigned the 26 building sprites around their functions and revised the defaul
 ## Chicken animation update
 
 Added wider pen-bound walking routes with staggered timing, directional sprites, alternating footsteps and stationary pecking poses. The visual changes are independent of animal production and save data. Verified five targeted unit checks, seven Chromium checks, and a 32-frame capture from the starter pen.
+
+## Chicken gait refinement
+
+Tied stepping to distance, separated the starter hens' lanes and added planted turns and a gradual single peck with new atlas poses. Settings suspends the background animation at its current pose while checking and applying updates. Verified 24 unit tests, both build targets, focused Chromium gameplay and an update that preserved the saved farm. Reviewed a 56-frame capture of the pen.
