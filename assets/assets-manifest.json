@@ -1513,45 +1513,325 @@
   },
   "chicken-0": {
     "path": "/assets/chicken-0.png",
-    "width": 56,
-    "height": 55,
+    "width": 64,
+    "height": 60,
     "anchor": [
-      28,
-      46
+      32,
+      51
     ],
     "footprint": 1,
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "e918d6c8c5ee1fa3d931785b24692baf1c1c1113a987e5efab498396a0cbc957"
+    "sha256": "ecc3f68aa87ea9f2be65604d2653a9a57b932a747728b975665a7ec3273bb588"
   },
   "chicken-1": {
     "path": "/assets/chicken-1.png",
-    "width": 56,
-    "height": 55,
+    "width": 64,
+    "height": 60,
     "anchor": [
-      28,
-      46
+      32,
+      51
     ],
     "footprint": 1,
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "06780038036aaab768888626af8defc3d0bd6243a1f4402a6a7b821c7cd0ad6f"
+    "sha256": "71d5f6296c25837716d8421f4bf4249c5046a3a7105263e48625e50c55ae0f52"
   },
   "chicken-2": {
     "path": "/assets/chicken-2.png",
-    "width": 56,
-    "height": 55,
+    "width": 64,
+    "height": 60,
     "anchor": [
-      28,
-      46
+      32,
+      51
     ],
     "footprint": 1,
     "author": "Farm Village project",
     "license": "CC0-1.0",
     "source": "tools/draw_sprites.py",
-    "sha256": "461061c25451de432b93906b1373c31d90e6788d6c213da2d60cad9f2ddb7d6b"
+    "sha256": "1842308bb3947defd7665283524b457c8ca03513c8a9b9cb321c8996be6e4908"
+  },
+  "chicken-walk-right-1": {
+    "path": "/assets/chicken-walk-right-1.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "c8b14e6edceb3cacf6cf9d93922c8da4a1021960605b685fb4df570ab71182ae"
+  },
+  "chicken-walk-right-2": {
+    "path": "/assets/chicken-walk-right-2.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4963f7929163fa69fdc5a138cc1337f710feee3ba094cdfa81ad0a134b3c9b07"
+  },
+  "chicken-walk-right-3": {
+    "path": "/assets/chicken-walk-right-3.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e455f4498b2c965801740045bc328a2e2a3a56935aa5ef56f836fdfae03737e9"
+  },
+  "chicken-walk-right-4": {
+    "path": "/assets/chicken-walk-right-4.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "23c05dff7e74405360f55400ba609664484bf57c84e5686f6d9929bb3d44c07c"
+  },
+  "chicken-walk-right-5": {
+    "path": "/assets/chicken-walk-right-5.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f13e29f6b371a6d88a2cc0dbc36784fa34e5716dc6ba115cb19f67b2ff7035a2"
+  },
+  "chicken-walk-right-6": {
+    "path": "/assets/chicken-walk-right-6.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "01e699d0ab5aac71359fb0932309383f945e3747dd3e06f766da747a3596ee30"
+  },
+  "chicken-peck-right-0": {
+    "path": "/assets/chicken-peck-right-0.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "ecc3f68aa87ea9f2be65604d2653a9a57b932a747728b975665a7ec3273bb588"
+  },
+  "chicken-peck-right-1": {
+    "path": "/assets/chicken-peck-right-1.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e9af59eed627744e5e854523778a6373e13ae46bb02674c94c80aa4a05dfefd5"
+  },
+  "chicken-peck-right-2": {
+    "path": "/assets/chicken-peck-right-2.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8a2705c75ef1ebfd81048c809a63e0d5648a7512bfeec3c3d48fc987bb993f4a"
+  },
+  "chicken-peck-right-3": {
+    "path": "/assets/chicken-peck-right-3.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "a39197657a92284c97844cd8d2442ad5fe90684c29d1746d44b226e7e04c9ee5"
+  },
+  "chicken-walk-left-1": {
+    "path": "/assets/chicken-walk-left-1.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "e2a9067420b9bfe6b2bb16e4fc62869fef3978f9b7bd3fbcb6635d5d066d33e6"
+  },
+  "chicken-walk-left-2": {
+    "path": "/assets/chicken-walk-left-2.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "875bdc1532f00584abbc61012394dd31302e520ebad3e3970f64f8d79e986e74"
+  },
+  "chicken-walk-left-3": {
+    "path": "/assets/chicken-walk-left-3.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "f75273b69d1ebe96ad282418062462abe72289c2f00ee621b05422f1e46f2d90"
+  },
+  "chicken-walk-left-4": {
+    "path": "/assets/chicken-walk-left-4.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "486e942b2148bac390de935531fb0b1a55ff07d1c16dfe978d85fe99245e4943"
+  },
+  "chicken-walk-left-5": {
+    "path": "/assets/chicken-walk-left-5.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "7fcb8f9389c0206fe834da3268fe7a0e596fb07c8094c9ca5ba79a6b411b6e36"
+  },
+  "chicken-walk-left-6": {
+    "path": "/assets/chicken-walk-left-6.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "dc085f837058f25ef914591230a9455472f9d7dbeb324f1749dfb7866069e213"
+  },
+  "chicken-peck-left-0": {
+    "path": "/assets/chicken-peck-left-0.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "56669e0372388d18519e178e27ce58357314dc77215ececae6b81657e50755fd"
+  },
+  "chicken-peck-left-1": {
+    "path": "/assets/chicken-peck-left-1.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "8c7e16397e9ef8e15473127c6a1b2726088e0e86fc9bb4b34cb854aa3738f085"
+  },
+  "chicken-peck-left-2": {
+    "path": "/assets/chicken-peck-left-2.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "d7143e07ea63f57e6c69b33f5097ca1f6646c95bcb0cfcfff20ec14a852707d6"
+  },
+  "chicken-peck-left-3": {
+    "path": "/assets/chicken-peck-left-3.png",
+    "width": 64,
+    "height": 60,
+    "anchor": [
+      32,
+      51
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/draw_sprites.py",
+    "sha256": "4a0df998a0aa76eb57cbd49983d5598bac9cae5f0d59c126a15896ada0abc2ad"
   },
   "egg": {
     "path": "/assets/egg.png",
