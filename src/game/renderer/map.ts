@@ -6,7 +6,7 @@ import { BuildingSigns } from './buildingSigns'
 import { effectDuration, effectStyle, feedingDuration, machineMotion, type FarmEffect, type WorldEffect } from './sceneEffects'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
-import { cellKey, inMap, mapSize, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
+import { cellKey, inMap, mapSize, tileWidth, tileHeight, footprint, project, unproject, zoneOf, type Cell } from '../core/grid'
 
 type AtlasFrame = { x:number; y:number; w:number; h:number; anchor:number[] }
 const assets:Record<string,AtlasFrame>=atlas.frames
@@ -59,7 +59,10 @@ export class FarmMap {
   private resolution = 1.5
   private low = false
   private zones = ''
-  private previousFrame = ''
+  private terrainView = ''
+  private readonly terrainOffsets = new Uint16Array(mapSize*mapSize+1)
+  private readonly visibleTerrain:number[]=[]
+  private sourceFrame?:MapFrame
   private frame = 0
   private animationTimer = 0
   private pauseStarted?: number
@@ -93,12 +96,12 @@ export class FarmMap {
       this.canvas=this.renderer.domElement
       this.canvas.dataset.renderer='webgl'
       this.scene.background=new THREE.Color('#aeb987')
-      this.texture=new THREE.TextureLoader().load(publicAsset('/assets/scene-atlas.png'),this.invalidate,undefined,failed)
+      this.texture=new THREE.TextureLoader().load(publicAsset(atlas.path),this.invalidate,undefined,failed)
       this.texture.colorSpace=THREE.SRGBColorSpace
       this.texture.minFilter=THREE.LinearFilter
       this.texture.generateMipmaps=false
       this.material=new THREE.MeshBasicMaterial({map:this.texture,transparent:true,depthWrite:false,depthTest:false,vertexColors:true})
-      const terrain=new QuadBatch(this.material,0,3600,false)
+      const terrain=new QuadBatch(this.material,0,3600,false,true)
       const floor=new QuadBatch(this.material,1,2800)
       const objects=new QuadBatch(this.material,2,13000)
       const markers=new QuadBatch(this.material,3,13002)
@@ -251,8 +254,11 @@ export class FarmMap {
 
   private buildTerrain(zones:number[]) {
     this.terrain.clear()
+    this.terrainView=''
+    let quads=0
     const unlocked=new Set(zones)
     for(let y=0;y<mapSize;y++) for(let x=0;x<mapSize;x++){
+      this.terrainOffsets[y*mapSize+x]=quads++
       const variation=((x*374761393)^(y*668265263)^((x*y)*1274126177))>>>0
       const index=(variation^(variation>>>13))&3
       const open=unlocked.has(zoneOf({x,y}))
@@ -262,10 +268,34 @@ export class FarmMap {
         const neighbor={x:x+dx,y:y+dy}
         if(!inMap(neighbor)||!unlocked.has(zoneOf(neighbor))) return
         const edge=assets['meadow-edge-'+bit]
+        quads++
         this.atlasQuad(this.terrain,edge,at.x-edge.anchor[0],-at.y+edge.anchor[1],1)
       })
     }
+    this.terrainOffsets[mapSize*mapSize]=quads
     this.terrain.finish()
+  }
+
+  private cullTerrain() {
+    const halfW=this.width/(2*this.zoom),halfH=this.height/(2*this.zoom)
+    // Round out to half-tiles so small pans reuse the same visible index range.
+    // Keep a border for the full grass and meadow fringe sprite footprint.
+    const left=Math.floor((this.center.x-halfW)/tileWidth*2)-2
+    const right=Math.ceil((this.center.x+halfW)/tileWidth*2)+2
+    const top=Math.floor((this.center.y-halfH)/tileHeight*2)-2
+    const bottom=Math.ceil((this.center.y+halfH)/tileHeight*2)+2
+    const view=left+','+right+','+top+','+bottom
+    if(view===this.terrainView) return
+    this.terrainView=view
+    this.visibleTerrain.length=0
+    for(let y=Math.max(0,Math.ceil((top-right)/2));y<Math.min(mapSize,Math.floor((bottom-left)/2)+1);y++){
+      const first=Math.max(0,left+y,top-y)
+      const last=Math.min(mapSize-1,right+y,bottom-y)
+      for(let tile=y*mapSize+first,end=y*mapSize+last;tile<=end;tile++){
+        for(let quad=this.terrainOffsets[tile];quad<this.terrainOffsets[tile+1];quad++) this.visibleTerrain.push(quad)
+      }
+    }
+    this.terrain.showQuads(this.visibleTerrain)
   }
 
   private within(left:number,top:number,width:number,height:number) {
@@ -297,18 +327,19 @@ export class FarmMap {
   }
 
   update(snapshot:MapFrame) {
-    const key=JSON.stringify(snapshot)
-    if(key===this.previousFrame) return
-    this.previousFrame=key
+    if(snapshot===this.sourceFrame) return
+    const changed=snapshot.objects!==this.sourceFrame?.objects
+    this.sourceFrame=snapshot
     const zones=snapshot.zones.join(',')
     if(zones!==this.zones){
       this.zones=zones
       this.buildTerrain(snapshot.zones)
     }
-    const objects=[...snapshot.objects].sort((a,b)=>
-      (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||Number(!!a.front)-Number(!!b.front)||a.id.localeCompare(b.id))
+    const objects=changed?[...snapshot.objects].sort((a,b)=>
+      (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||Number(!!a.front)-Number(!!b.front)||a.id.localeCompare(b.id)):
+      this.landscape.objects
     this.setAnimationPause(Boolean(snapshot.pauseMotion)||document.hidden)
-    if(!document.hidden && this.landscape.objects.length){
+    if(changed && !document.hidden && this.landscape.objects.length){
       const previous=new Map(this.landscape.objects.map(sprite=>[sprite.id,sprite]))
       const started=performance.now()
       let finished=false
@@ -325,7 +356,7 @@ export class FarmMap {
       if(finished) this.options.productionReady()
     }
     this.landscape={...snapshot,objects}
-    this.signs.update(objects.map(sprite=>sprite.machine
+    if(changed) this.signs.update(objects.map(sprite=>sprite.machine
       ? {...sprite,roof:(assets[sprite.sprite]?.anchor[1]??60)*((sprite.size??1)>=3?1.25:1)}
       : sprite))
     this.invalidate()
@@ -430,6 +461,7 @@ export class FarmMap {
     this.camera.updateProjectionMatrix()
     clearTimeout(this.animationTimer)
     const active=this.drawObjects((this.pauseStarted??time)-this.pausedDuration,time)
+    this.cullTerrain()
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
@@ -565,6 +597,8 @@ export class FarmMap {
     this.cancelGesture()
     this.observer.disconnect()
     document.removeEventListener('visibilitychange', this.visibility)
+    this.canvas.removeEventListener('webglcontextlost',this.lost)
+    this.canvas.removeEventListener('webglcontextrestored',this.restored)
     this.terrain.dispose()
     this.floor.dispose()
     this.objects.dispose()
@@ -572,6 +606,8 @@ export class FarmMap {
     this.material?.dispose()
     this.texture?.dispose()
     this.renderer?.dispose()
+    // Three.js leaves its internal fallback textures owned by the context.
+    this.renderer?.forceContextLoss()
     this.fallback?.dispose()
     this.canvas.remove()
     this.signs.dispose()

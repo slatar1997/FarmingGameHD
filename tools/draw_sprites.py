@@ -515,7 +515,7 @@ for name,image,anchor in sorted(packed,key=lambda value:(-value[1].height,value[
     x+=w+pad*2
     shelf=max(shelf,h+pad*2)
 
-atlas_file=ASSETS / "scene-atlas.png"
-atlas.save(atlas_file,optimize=True)
+atlas_file=ASSETS / "scene-atlas.webp"
+atlas.save(atlas_file,lossless=True,method=6,quality=100,exact=True)
 (ASSETS / "scene-atlas.json").write_text(json.dumps({"size":atlas_size,"padding":pad,
-    "sha256":sha256(atlas_file.read_bytes()).hexdigest(),"frames":frames},separators=(",",":"))+"\n")
+    "path":"/assets/"+atlas_file.name,"sha256":sha256(atlas_file.read_bytes()).hexdigest(),"frames":frames},separators=(",",":"))+"\n")

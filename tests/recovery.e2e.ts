@@ -36,7 +36,7 @@ test('activating a new worker version keeps the saved farm',async({page})=>{
   const root=resolve('dist')
   const mimetypes:Record<string,string>={
     '.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
-    '.webmanifest':'application/manifest+json','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff',
+    '.webmanifest':'application/manifest+json','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff',
   }
   const server=createServer(async(request,response)=>{
     const pathname=new URL(request.url??'/','http://localhost').pathname

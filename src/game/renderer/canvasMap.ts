@@ -1,3 +1,4 @@
+import atlas from '../../../public/assets/scene-atlas.json'
 import { publicAsset } from '../../publicAsset'
 import type { Cell } from '../core/grid'
 
@@ -7,12 +8,15 @@ export type DrawLayer = {
   clear():void
   quad(...quad:Quad):void
   finish():void
+  showQuads(quads:readonly number[]):void
   dispose():void
 }
 
 class CanvasLayer implements DrawLayer {
   quads:Quad[] = []
-  clear(){this.quads.length=0}
+  visible?:readonly number[]
+  clear(){this.quads.length=0;this.visible=undefined}
+  showQuads(quads:readonly number[]){this.visible=quads}
   quad(...quad:Quad){this.quads.push(quad)}
   finish(){}
   dispose(){this.clear()}
@@ -31,7 +35,7 @@ export class CanvasMap {
     this.context=context
     this.source.onload=refresh
     this.source.onerror=failed
-    this.source.src=publicAsset('/assets/scene-atlas.png')
+    this.source.src=publicAsset(atlas.path)
   }
 
   resize(width:number,height:number,ratio:number){
@@ -54,7 +58,8 @@ export class CanvasMap {
     const bottomEdge=-center.y-height/(2*zoom)
     context.translate(width/2-center.x*zoom,height/2-center.y*zoom)
     context.scale(zoom,zoom)
-    for(const layer of this.layers) for(const [left,top,right,bottom,u0,v0,u1,v1,tint] of layer.quads){
+    for(const layer of this.layers) for(let i=0;i<(layer.visible?.length??layer.quads.length);i++){
+      const [left,top,right,bottom,u0,v0,u1,v1,tint]=layer.quads[layer.visible?.[i]??i]
       if(right<leftEdge||left>rightEdge||top<bottomEdge||bottom>topEdge) continue
       const sx=Math.floor(u0*atlasSize)
       const sy=Math.floor((1-v0)*atlasSize)

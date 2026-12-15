@@ -27,7 +27,7 @@ describe('catalogue', () => {
       expect(frames['clay-road-'+mask]).toBeDefined()
     }
     expect(frames['wheat-2-breeze']).toBeDefined()
-    expect(createHash('sha256').update(readFileSync('public/assets/scene-atlas.png')).digest('hex')).toBe(atlas.sha256)
+    expect(createHash('sha256').update(readFileSync('public'+atlas.path)).digest('hex')).toBe(atlas.sha256)
     const packed=Object.values(frames)
     for(const [index,frame] of packed.entries()){
       expect(packed.slice(index+1).some(other=>

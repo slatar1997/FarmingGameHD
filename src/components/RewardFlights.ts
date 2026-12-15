@@ -1,10 +1,9 @@
-import assets from '../../public/assets/assets-manifest.json'
+import { spritePath } from '../data/spritePaths'
 import type { Flight } from '../game/rewardVisuals'
 import type { Cell } from '../game/core/grid'
 import { publicAsset } from '../publicAsset'
 
 type Queued = Omit<Flight,'origin'> & {start?:Cell}
-const sprites:Record<string,{path:string}>=assets
 
 export class RewardFlights {
   private pending=new Map<Flight['target'],Queued>()
@@ -44,10 +43,10 @@ export class RewardFlights {
       node.dataset.reward=target
       node.style.left=from.x-frame.left+'px'
       node.style.top=from.y-frame.top+'px'
-      const file=sprite&&sprites[sprite]
+      const file=sprite&&spritePath(sprite)
       if(file){
         const image=document.createElement('img')
-        image.src=publicAsset(file.path)
+        image.src=publicAsset(file)
         image.alt=''
         node.append(image)
       }

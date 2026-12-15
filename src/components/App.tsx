@@ -11,7 +11,7 @@ import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
 import { clock, objectAt, obstruction, quantity, readySince } from '../game/core/state'
-import { type MapSprite, type FarmMap } from '../game/renderer/map'
+import { type MapFrame, type MapSprite, type FarmMap } from '../game/renderer/map'
 import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
 import { FarmHud, SeedTray } from './FarmHud'
@@ -155,10 +155,11 @@ export function App() {
     return next
   },[game.objects,game.herd,sceneTime])
   const tickTargets=useRef({nextSceneUpdate,watchPanel:false})
+  const orderCountdown=panel==='orders' && game.orders.some(slot=>!slot.order)
   useEffect(()=>{
-    tickTargets.current={nextSceneUpdate,watchPanel:panel==='orders'||panel==='context'||panel==='coast'}
+    tickTargets.current={nextSceneUpdate,watchPanel:orderCountdown||panel==='context'||panel==='coast'}
     if(tickTargets.current.watchPanel) setNow(observeTime())
-  },[nextSceneUpdate,panel])
+  },[nextSceneUpdate,panel,orderCountdown])
   const selected=game.objects.find(row=>row.id===selection)
   const view=useMemo(()=> {
     const sprites:MapSprite[]=meadow.filter(prop=>!objectAt(game,prop))
@@ -349,7 +350,15 @@ export function App() {
   }
   const row=selected && buildingIndex[selected.definition]
   const placementCost=placement && !placement.object ? buildingIndex[placement.definition].cost : 0
-  const preview=placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined
+  const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
+    sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined,[placement,placementError])
+  const selectedX=selected?.x,selectedY=selected?.y
+  const showSigns=mode==='browse'&&!placement&&!portrait&&!panel
+  const pauseMotion=panel==='settings'
+  const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,
+    selected:row && selection && selectedX!==undefined && selectedY!==undefined
+      ? {id:selection,x:selectedX,y:selectedY,size:row.size,sprite:row.sprite}:undefined,
+  }),[game.zones,view,pauseMotion,showSigns,preview,row,selection,selectedX,selectedY])
   const props={game,lang,now,send}
   const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel==='land'?tr(lang,'Expand land','ขยายที่ดิน'):panel && panel!=='context' && panel!=='menu' ? label(lang,panelInfo[panel]) : ''
   const panelIcon=panel==='inventory'?'inventory':panel==='settings'?'settings':panel==='land'?'build':
@@ -365,7 +374,7 @@ export function App() {
         else if(panel) closePanel()
         else if(mode==='plant'){map.current?.cancelGesture();setMode('browse')}
       }}>
-      <FarmCanvas quality={preferences.quality} reduced={reduced} frame={{zones:game.zones,objects:view,pauseMotion:panel==='settings',signs:mode==='browse'&&!placement&&!portrait&&!panel,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} reduced={reduced} frame={frame}
         options={{
           productionReady:()=>playCue('ready'),
           mode:()=>portrait||panel==='settings'?'blocked':placement?'place':mode,

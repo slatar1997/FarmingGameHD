@@ -1,7 +1,7 @@
 import raw from './catalogue.json'
 import coastal from './coast.json'
 import progression from './progression.json'
-import sprites from '../../public/assets/assets-manifest.json'
+import { spritePath } from './spritePaths'
 
 export type Orchard = { id: string; building: string; seconds: number; level: number }
 export type Pet = { id: string; name: Name; level: number; cost: number; food: string }
@@ -93,9 +93,9 @@ export function validateCatalogue() {
   if(levels.length!==maxLevel || levels.some((row,index)=>row.level!==index+1 ||
     row.nextXP!==previousXPToNext(row.level)-6*Math.max(0,row.level-10)**2 || row.reward!==20*row.level)) throw Error('Invalid level progression')
   if(missions.length!==10 || Object.keys(missionIndex).length!==10 || missions.some(row=>row.coins!==20||row.xp!==10)) throw Error('Invalid mission reward data')
-  for (const entry of [...buildings,...goods]) if(!Object.hasOwn(sprites,entry.sprite)) throw Error('Unmapped art: ' + entry.id)
+  for (const entry of [...buildings,...goods]) if(!spritePath(entry.sprite)) throw Error('Unmapped art: ' + entry.id)
   for (const creature of [...animals,...pets]) for (let stage=0;stage<3;stage++) {
-    if(!Object.hasOwn(sprites,creature.id+'-'+stage)) throw Error('Unmapped animated frame: ' + creature.id)
+    if(!spritePath(creature.id+'-'+stage)) throw Error('Unmapped animated frame: ' + creature.id)
   }
   for(const fish of coast.fish) {
     if(!baitIndex[fish.bait] || !coast.rods[fish.rod] ||

@@ -10,7 +10,9 @@ const storeName='snapshots'
 let database:IDBDatabase|undefined
 let revision=0
 let writer=false
-let queue=Promise.resolve(true)
+type PendingSave = {game:Game; isolated:boolean; complete:Array<(saved:boolean)=>void>}
+const pending:PendingSave[]=[]
+let draining=false
 let raw:unknown
 
 function openDatabase():Promise<IDBDatabase>{
@@ -76,12 +78,26 @@ function write(game:Game):Promise<boolean>{
     }
   })
 }
-function enqueue(game:Game) {
-  queue=queue.then(()=>write(game)).catch(()=>{
-    useSaves.setState({status:'error'})
-    return false
+async function drainSaves(){
+  draining=true
+  while(pending.length){
+    const batch=pending.shift()!
+    let saved=false
+    try{saved=await write(batch.game)}catch{useSaves.setState({status:'error'})}
+    for(const complete of batch.complete) complete(saved)
+  }
+  draining=false
+}
+
+function enqueue(game:Game,isolated=false):Promise<boolean> {
+  return new Promise(complete=>{
+    const next=pending.at(-1)
+    // Commands produce complete snapshots. A newer waiting snapshot includes every earlier command.
+    // An import replaces the farm and must keep the outgoing farm's final snapshot as a backup.
+    if(next && !next.isolated && !isolated){next.game=game;next.complete.push(complete)}
+    else pending.push({game,isolated,complete:[complete]})
+    if(!draining) void drainSaves()
   })
-  return queue
 }
 
 export async function startSaves(){
@@ -130,7 +146,7 @@ export async function replaceSave(game:Game){
   if(!writer || !('game' in checkSave(game))) return false
   const before=useFarm.getState()
   useFarm.setState({writable:false})
-  if(!await enqueue(game)){
+  if(!await enqueue(game,true)){
     useFarm.setState({game:before.game,writable:writer&&before.writable})
     return false
   }

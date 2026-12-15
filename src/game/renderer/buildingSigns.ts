@@ -1,8 +1,6 @@
-import art from '../../../public/assets/assets-manifest.json'
+import { spritePath } from '../../data/spritePaths'
 import { publicAsset } from '../../publicAsset'
 import { project, type Cell } from '../core/grid'
-
-const images:Record<string,{path:string}>=art
 
 type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean; status?: string; roof?: number; readyProduct?:string }
 type Sign = { button: HTMLButtonElement; building: Building; width: number; height: number }
@@ -33,10 +31,10 @@ export class BuildingSigns {
       changed=true
       const decorate=(button:HTMLButtonElement)=>{
         button.textContent=building.label!
-        const product=building.readyProduct&&images[building.readyProduct]
+        const product=building.readyProduct&&spritePath(building.readyProduct)
         if(product){
           const icon=document.createElement('img')
-          icon.src=publicAsset(product.path)
+          icon.src=publicAsset(product)
           icon.alt=''
           icon.width=17
           icon.height=17

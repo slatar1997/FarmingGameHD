@@ -1,14 +1,12 @@
 import { memo, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
-import assets from '../../public/assets/assets-manifest.json'
+import { spritePath } from '../data/spritePaths'
 import { publicAsset } from '../publicAsset'
 import { Icon } from './icons'
 import { tr, type Locale } from './labels'
 
-const spritePaths: Record<string,{path:string}> = assets
-
 export const SpriteIcon=memo(function SpriteIcon({sprite,className=''}:{sprite:string;className?:string}){
-  const file=spritePaths[sprite]
-  return file?<img className={`item-sprite ${className}`.trim()} src={publicAsset(file.path)} alt="" draggable={false} loading="lazy" decoding="async"/>:null
+  const file=spritePath(sprite)
+  return file?<img className={`item-sprite ${className}`.trim()} src={publicAsset(file)} alt="" draggable={false} loading="lazy" decoding="async"/>:null
 })
 
 export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallbackFocus}:{
