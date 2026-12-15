@@ -30,7 +30,7 @@ const tutorial = [
 const tutorialActions=['plant','harvest','feed','sell','order']
 const decoration: MapSprite[] = [
   { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree' },
-  { id:'scenic-flowers',x:23,y:28,sprite:'flower' },{ id:'scenic-trees',x:29,y:20,sprite:'tree' },
+  { id:'scenic-flowers',x:23,y:28,sprite:'flower' },
   { id:'scenic-pine-west',x:20,y:29,sprite:'pine' },{ id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
   { id:'scenic-pine-north',x:23,y:20,sprite:'pine' },
 ]
@@ -75,7 +75,9 @@ export function App() {
     }
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
-      sprites.push({...object,size:row.size,sprite:row.sprite,ready:(object.jobs[0]?.end??Infinity)<=time || (object.ready??Infinity)<=time})
+      const named=row.kind!=='plot' && row.kind!=='decoration'
+      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite:row.sprite,
+        label:named?label(lang,row.name):undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen:row.kind==='shelter'||row.kind==='pet_shelter',ready:(object.jobs[0]?.end??Infinity)<=time || (object.ready??Infinity)<=time})
       if(object.plant){
         const plant=object.plant
         const stage=time>=plant.ready?2:time>=plant.planted+(plant.ready-plant.planted)*.33?1:0
@@ -84,12 +86,12 @@ export function App() {
       const herd=shelters.get(object.id)??[]
       herd.forEach((animal,index)=>sprites.push({
         id:animal.id,x:object.x+row.size-1,y:object.y+row.size-1,
-        offset:{x:56-index*15,y:5+index*3},sprite:animal.species+'-0',animated:animal.ready!==undefined && animal.ready>time,
+        sprite:animal.species+'-0',animalSlot:index,
         ready:animal.ready!==undefined && animal.ready<=time,
       }))
     }
     return sprites
-  },[game,time])
+  },[game,lang,time])
   const placementError=placement?.at ? obstruction(game,placement.at,buildingIndex[placement.definition].size,placement.object) : undefined
   useEffect(()=>{
     const media=matchMedia('(orientation: portrait)')
@@ -161,7 +163,7 @@ export function App() {
   const zoneSelected = placement?.at && zoneOf(placement.at)
   return <main className="game" data-reduced={preferences.reduced}>
     <div className="landscape" inert={portrait}>
-      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
+      <FarmCanvas quality={preferences.quality} reduced={preferences.reduced} frame={{zones:game.zones,objects:view,signs:mode==='browse'&&!placement&&!portrait,selected:row && selected && {id:selected.id,x:selected.x,y:selected.y,size:row.size,sprite:row.sprite},preview}}
         options={{
           mode:()=>portrait?'blocked':placement?'place':mode!=='browse'?'sweep':'browse',
           select:tap,sweep,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},

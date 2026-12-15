@@ -38,3 +38,7 @@ The preview on port 3000 has a Canvas 2D renderer for browsers where WebGL canno
 Run `npm run build:pages` for the static build at `/FarmingGameHD/`. Serve it with `npm run preview:pages` for local verification. The Pages artifact is `dist-pages/` and publishes from the root of `gh-pages`. Verified Chromium gameplay, asset URLs, the service worker scope and offline reload at the Pages subpath.
 
 GitHub Pages published source commit `3684cfa` from artifact commit `fbcddd3` on `gh-pages`. GitHub reported a successful deployment and HTTPS enforcement. The Cloud network proxy denied a direct request to the public host. Browser gameplay and offline reload were verified against the same build at the Pages subpath before upload. [Farm Village](https://slatar1997.github.io/FarmingGameHD/) · [GitHub deployment](https://github.com/slatar1997/FarmingGameHD/actions/runs/49496456555)
+
+## Farm readability update
+
+Redesigned the 26 building sprites around their functions and revised the default layout for new farms. Saved building positions, occupancy rules and production state retain their existing data. Added localized, clickable map signs with collision avoidance and bounded animal motion inside pens. Movement respects reduced motion and stays outside the save and simulation state. Verified the updated map in landscape, including Thai and English signage, pen animations, and WebGL and Canvas 2D gameplay.

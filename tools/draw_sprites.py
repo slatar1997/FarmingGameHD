@@ -55,50 +55,203 @@ for x in (18,29,40,51,62):
     line([(x+1,19),(x+22,30)],"#dcaf72")
 save("soil",image,[48,24])
 
-def building(name, wall, shade, roof, ridge, detail, depth=2):
-    image,p,o,line=sprite(192,160)
-    o((25,110,175,149),(68,91,51,55))
-    p([(96,77),(172,115),(96,153),(20,115)],"#d6bf87")
-    p([(96,77),(171,114),(96,151),(21,114)],"#b7a071")
-    p([(36,75),(96,105),(96,142),(36,112)],wall)
-    p([(96,105),(154,76),(154,113),(96,142)],shade)
-    for offset in (4,11,18,25):
-        line([(40,76+offset),(95,103+offset)],"#ddbe90")
-    p([(44,89),(61,98),(61,124),(44,115)],"#6d4c3c")
-    p([(46,92),(58,98),(58,120),(46,114)],"#875b43")
-    o((54,108,57,111),"#e6be65")
-    p([(71,101),(86,109),(86,121),(71,114)],"#fff1c9")
-    p([(73,104),(84,109),(84,118),(73,113)],"#6f9b9d")
-    line([(78,107),(78,116)],"#e6d3a7")
-    p([(106,106),(128,95),(128,107),(106,118)],"#f6d8a2")
-    p([(109,107),(125,99),(125,106),(109,115)],"#728e8b")
-    p([(30,76),(92,105),(109,77),(45,45)],roof)
-    p([(45,45),(110,15),(174,47),(109,77)],ridge)
-    p([(109,77),(174,47),(155,78),(92,108)],roof)
-    p([(30,76),(92,105),(92,109),(30,80)],"#694638")
-    p([(92,105),(155,75),(155,79),(92,111)],"#694638")
-    for offset in (8,16,24):
-        line([(47-offset*.47,46+offset),(109-offset*.47,77+offset)],roof if offset==8 else ridge)
-    if detail=="chimney":
-        p([(138,37),(148,32),(148,56),(138,61)],"#8d6357")
-        p([(132,33),(142,28),(149,32),(139,37)],"#e4a385")
-        p([(132,33),(139,37),(139,61),(132,57)],"#b77e65")
-    if detail=="wheel":
-        o((117,98,146,127),"#604c3a")
-        o((121,101,143,124),"#a8784f")
-        line([(131,100),(133,123)],"#e0c18c",2)
-        line([(122,117),(141,107)],"#e0c18c",2)
-    if detail=="crate":
-        p([(143,116),(155,110),(165,115),(152,122)],"#e1ae65")
-        p([(143,116),(152,122),(152,132),(143,126)],"#b18048")
-        p([(152,122),(165,115),(165,126),(152,132)],"#916541")
-    save(name,image,[96,144],depth)
+def structure(row):
+    name = row["sprite"]
+    image,p,o,line = sprite(192,160)
 
-building("house","#dfc399","#b59064","#a35241","#cc7356","chimney")
-building("warehouse","#d1be9e","#9d8269","#647b69","#86a18b","crate")
-building("coop","#e6bc7a","#b68d56","#8c5e43","#b98652","crate")
-building("mill","#ebca9b","#b78d69","#796c83","#9b8aa0","wheel")
-building("bakery","#edc897","#cd995c","#b2774e","#dca275","chimney")
+    def pt(x,y,z=0):
+        return (96+x-y,144+(x+y)/2-z)
+
+    def poly(points,color):
+        p([pt(*point) for point in points],color)
+
+    def rail(a,b,color,width=2):
+        line([pt(*a),pt(*b)],color,width)
+
+    def block(x,y,w,d,h,wall,side,top,z=0):
+        X,Y=x+w,y+d
+        poly([(x,Y,z),(X,Y,z),(X,Y,z+h),(x,Y,z+h)],wall)
+        poly([(X,y,z),(X,Y,z),(X,Y,z+h),(X,y,z+h)],side)
+        poly([(x,y,z+h),(X,y,z+h),(X,Y,z+h),(x,Y,z+h)],top)
+
+    def gable(x,y,w,d,z,h,front,side):
+        X,Y=x+w,y+d
+        mid=x+w/2
+        poly([(x,Y,z),(X,Y,z),(mid,Y,z+h)],front)
+        poly([(mid,y,z+h),(X,y,z),(X,Y,z),(mid,Y,z+h)],side)
+        poly([(x,y,z),(mid,y,z+h),(mid,Y,z+h),(x,Y,z)],front)
+        rail((mid,y,z+h),(mid,Y,z+h),"#f6deaa",2)
+        rail((X,y,z),(X,Y,z),"#634b49",2)
+
+    def front(x,y,w,h,z,color):
+        poly([(x,y,z),(x+w,y,z),(x+w,y,z+h),(x,y,z+h)],color)
+
+    def tank(x,y,w,h,color,highlight,foot=0):
+        sx,sy=pt(x,y,foot)
+        o((sx-w/2,sy-7,sx+w/2,sy+7),"#666d54")
+        p([(sx-w/2,sy),(sx+w/2,sy),(sx+w/2,sy-h),(sx-w/2,sy-h)],color)
+        o((sx-w/2,sy-7,sx+w/2,sy+4),color)
+        o((sx-w/2,sy-h-7,sx+w/2,sy-h+5),highlight)
+        line([(sx-w*.26,sy-3),(sx-w*.26,sy-h+4)],highlight,2)
+
+    def awning(x,y,w,z,first,second):
+        for i in range(6):
+            a=x+i*w/6
+            b=a+w/6
+            color=first if i%2==0 else second
+            poly([(a,y,z),(b,y,z),(b,y+12,z-9),(a,y+12,z-9)],color)
+            rail((a,y+12,z-9),(b,y+12,z-9),color,3)
+
+    def fence(a,b,color):
+        x,y=a
+        X,Y=b
+        for z in (5,12):
+            rail((x,y,z),(X,Y,z),color,3)
+        for i in range(4):
+            u,v=x+(X-x)*i/3,y+(Y-y)*i/3
+            rail((u,v,0),(u,v,17),"#9c704e",4)
+            rail((u,v,16),(u,v,17),"#e4be88",3)
+
+    def window(x,y,z,width=15,shutter="#63949b"):
+        front(x-2,y,width+4,17,z-2,"#fff0c8")
+        front(x,y,width,13,z,shutter)
+        rail((x+width/2,y,z),(x+width/2,y,z+13),"#fff1cb",2)
+        rail((x,y,z+6),(x+width,y,z+6),"#fff1cb",2)
+
+    poly([(-80,-79,0),(10,-79,0),(10,10,0),(-80,10,0)],"#62724f")
+    poly([(-77,-77,2),(7,-77,2),(7,7,2),(-77,7,2)],"#bda071")
+
+    if row["kind"] in {"shelter","pet_shelter"}:
+        grounds={
+            "coop":("#dfbe79","#9e543f"),"cow_pen":("#92ae6a","#669c9e"),
+            "sheep_pen":("#a2b575","#8275a6"),"hive":("#d5bb6c","#bd823a"),
+            "duck_shelter":("#aab779","#6d9da3"),"goat_shelter":("#cbb987","#a8794f"),
+            "alpaca_shelter":("#a4b581","#947c66"),"silkworm_shelter":("#b0b985","#73996b"),
+            "pet_shelter":("#c6b181","#ba7155"),
+        }
+        grass,roof=grounds[name]
+        poly([(-74,-73,3),(4,-73,3),(4,4,3),(-74,4,3)],grass)
+        fence((-70,-70),(5,-70),"#e9cd95")
+        fence((-70,-70),(-70,5),"#e9cd95")
+        if name=="hive":
+            for x in (-61,-38):
+                block(x,-66,16,15,18,"#d8a653","#ab723f","#efc978")
+                block(x-2,-68,20,19,4,"#c59247","#ab723f","#f5d174",18)
+                front(x+4,-50,8,3,8,"#795c3c")
+        elif name=="silkworm_shelter":
+            for y in (-62,-44,-26):
+                block(-63,y,12,12,7,"#a98b55","#806e43","#71975b")
+                for x in (-62,-57,-52):
+                    rail((x,y+2,8),(x+2,y+10,8),"#d4db8c",2)
+        else:
+            depth=24 if name in {"cow_pen","alpaca_shelter"} else 20
+            block(-67,-65,30,depth,23,"#e8cf9b","#aa8664","#d3b77e")
+            gable(-69,-68,34,depth+5,23,13,"#d5a47c",roof)
+            front(-59,-65+depth,13,15,0,"#78624b")
+            if name=="coop":
+                rail((-57,-45,9),(-48,-25,0),"#936c48",5)
+                for y in (-41,-36,-31):
+                    rail((-57,y,4),(-47,y,4),"#e6c58c",2)
+            if name=="duck_shelter":
+                sx,sy=pt(-42,-25)
+                o((sx-20,sy-9,sx+24,sy+12),"#79aeb0")
+                line([(sx-9,sy),(sx+5,sy-2)],"#bbdada",2)
+            if name=="pet_shelter":
+                sx,sy=pt(-51,-45,22)
+                o((sx-3,sy-4,sx+3,sy+2),"#fff2cb")
+        for x,y in [(-61,-13),(-45,-6),(-25,-59)]:
+            sx,sy=pt(x,y)
+            line([(sx-2,sy),(sx,sy-4),(sx+2,sy)],"#817b4f")
+        fence((5,-70),(5,5),"#c39b6a")
+        fence((-70,5),(5,5),"#ead0a0")
+    else:
+        palettes={
+            "house":("#eed7a5","#c19b70","#ce7356","#a85142"),
+            "warehouse":("#bdaa86","#91775e","#719a8b","#456a63"),
+            "mill":("#f4ddad","#c49b72","#ceb070","#8a6f59"),
+            "bakery":("#f0cc9e","#bb8767","#d58a60","#aa5e55"),
+            "dairy":("#d9e4da","#9eb3b0","#8bbabd","#577e85"),
+            "sugar":("#edd69d","#bb9167","#ba9565","#956b53"),
+            "loom":("#dfc8dc","#ac8ca3","#a28aba","#775d94"),
+            "jam":("#e8cad2","#be929b","#c47988","#965466"),
+            "juicer":("#efdaa0","#b79b70","#e8ad64","#bb7c49"),
+            "oil_press":("#d6d39a","#a49964","#a8ae68","#77884f"),
+            "rice_mill":("#ded9bf","#a39e8b","#c3aa8d","#8d846b"),
+            "coffee_roaster":("#dfbd9a","#aa8061","#a1705f","#724d47"),
+            "tea_house":("#dccda8","#b9a474","#a7ad78","#687e62"),
+            "salad_kitchen":("#d5deac","#a5b17c","#8eb889","#569484"),
+            "confectionery":("#f1cfbe","#c29996","#dd9da8","#ad6d86"),
+            "textile_workshop":("#d6cbe4","#a194b7","#8789ba","#625e91"),
+            "preserve_kitchen":("#ead3ad","#baa17e","#b89063","#856650"),
+        }
+        wall,side,roof,dark=palettes[name]
+        x,y=-66,-61
+        w,d=65,55
+        height=45
+        if name in {"warehouse","rice_mill"}:
+            height=52
+        if name in {"bakery","juicer","salad_kitchen","tea_house"}:
+            height=36
+        if name=="mill":
+            w,d,height=45,45,65
+        block(x,y,w,d,height,wall,side,roof)
+        X,Y=x+w,y+d
+        if name in {"house","bakery","tea_house","loom","textile_workshop","preserve_kitchen"}:
+            gable(x-4,y-4,w+8,d+8,height,22,roof,dark)
+        elif name=="warehouse":
+            gable(x-3,y-3,w+6,d+6,height,16,roof,dark)
+            rail((x,Y,12),(X,Y,12),"#dbc8a0",3)
+            front(x+17,Y,31,30,0,"#73574b")
+            for n in range(6):
+                rail((x+19,Y,n*4+3),(x+46,Y,n*4+3),"#ba9e79",2)
+            block(-4,-29,12,16,10,"#c49559","#87613f","#e4bc76")
+            block(0,-14,10,11,7,"#bd854d","#87613f","#ddad68")
+        elif name=="mill":
+            tank(-14,-49,22,50,"#b88d56","#efc987")
+            gable(x-3,y-3,w+6,d+6,height,15,roof,dark)
+            sx,sy=pt(x+w*.47,Y+1,43)
+            o((sx-4,sy-4,sx+4,sy+4),"#77593e")
+            for dx,dy in [(-23,-19),(21,-21),(21,21),(-22,20)]:
+                line([(sx,sy),(sx+dx,sy+dy)],"#6d5946",3)
+                line([(sx+dx*.45,sy+dy*.45),(sx+dx,sy+dy)],"#f2dcaa",9)
+        elif name in {"sugar","coffee_roaster"}:
+            block(-39,-51,15,12,45,"#936a58","#71504b","#dc9a70",height)
+            for shift in (2,20,35):
+                rail((-39,-39,height+shift),(-24,-39,height+shift),"#b98568",2)
+        elif name in {"dairy","oil_press","rice_mill"}:
+            tank(-3,-34,22,43,dark,roof)
+            tank(2,-13,16,32,side,wall)
+        elif name in {"confectionery","juicer"}:
+            block(x+8,y+7,w-14,d-12,14,wall,side,roof,height)
+        else:
+            block(x-3,y-3,w+6,d+6,5,roof,dark,roof,height)
+        if name!="warehouse":
+            front(x+7,Y,14,22,0,"#80644e")
+            front(x+10,Y,8,16,3,"#a88058")
+            window(x+32,Y,16,14 if name=="mill" else 17)
+        if name in {"bakery","juicer","jam","confectionery","salad_kitchen","tea_house"}:
+            awning(x+3,Y,w-7,27,"#fff0cc",dark)
+        if name=="house":
+            block(-28,-52,11,10,22,"#bd795f","#925345","#e29e78",height+4)
+            front(x+9,Y,9,4,8,"#f6d887")
+            block(-10,0,9,7,6,"#b68b62","#987452","#97a760")
+        if name=="bakery":
+            sx,sy=pt(-52,Y+12,9)
+            o((sx-7,sy-3,sx+7,sy+4),"#b88045")
+            line([(sx-3,sy-1),(sx+3,sy-1)],"#f3d18d",2)
+        if name in {"loom","textile_workshop"}:
+            for i,color in enumerate(("#dbb890","#c0777b","#7e9eb7")):
+                front(x+22+i*6,Y,4,15,27,color)
+        if name in {"jam","preserve_kitchen","oil_press"}:
+            for pos in (-48,-34,-20):
+                sx,sy=pt(pos,Y+11,8)
+                o((sx-4,sy-7,sx+4,sy+3),roof)
+                line([(sx-3,sy-7),(sx+3,sy-7)],"#fff1c7",2)
+    save(name,image,[96,144],row["size"])
+
+for row in catalogue["buildings"]:
+    if row["kind"] in {"house","warehouse","machine","shelter","pet_shelter"}:
+        structure(row)
 
 crops = {row["id"]: row["color"] for row in catalogue["crops"]}
 for name, color in crops.items():
@@ -172,11 +325,6 @@ def stable_color(id):
 for row in catalogue["buildings"]:
     name = row["sprite"]
     if name in manifest:
-        continue
-    if row["kind"] in {"machine","shelter","pet_shelter"}:
-        size = row["size"]
-        building(name,"#e7c69b","#b88e6e","#836f60",stable_color(name),
-                 "wheel" if "mill" in name or "press" in name else "chimney" if row["kind"]=="machine" else "crate", size)
         continue
     image,p,o,line=sprite(96,104)
     o((17,77,79,96),(55,78,45,70))

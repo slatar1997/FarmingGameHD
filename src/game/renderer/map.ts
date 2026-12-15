@@ -1,6 +1,8 @@
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
+import { animalOffset } from './animalMotion'
+import { BuildingSigns } from './buildingSigns'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
 import { cellKey, mapSize, project, unproject, zoneOf, type Cell } from '../core/grid'
@@ -10,8 +12,8 @@ const assets:Record<string,AtlasFrame>=atlas.frames
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animated?: boolean }
-export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean } }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; animalSlot?: number; label?: string; signAction?: string; pen?: boolean }
+export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean }
 type TouchMode = 'browse' | 'sweep' | 'place' | 'blocked'
 export type MapOptions = {
   select: (cell: Cell) => void
@@ -37,6 +39,7 @@ export class FarmMap {
   private objects:DrawLayer
   private markers:DrawLayer
   private landscape:MapFrame={zones:[],objects:[]}
+  private signs: BuildingSigns
   private observer: ResizeObserver
   private measured = false
   private width = 1
@@ -94,6 +97,7 @@ export class FarmMap {
     }
     this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
+    this.signs=new BuildingSigns(host,options.select,()=>options.mode()==='browse')
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(host)
     this.canvas.addEventListener('pointerdown', this.down)
@@ -208,7 +212,7 @@ export class FarmMap {
     const asset=assets[name]
     if(!asset) return false
     const size=sprite.size??1
-    const scale=size>=3&&asset.w>=192?1.25:1
+    const scale=sprite.animalSlot!==undefined ? .79 : size>=3&&asset.w>=192 ? 1.25 : 1
     const at=project({x:sprite.x+size-1,y:sprite.y+size-1})
     const left=at.x-asset.anchor[0]*scale+(sprite.offset?.x??0)
     const top=-at.y+asset.anchor[1]*scale-(sprite.offset?.y??0)
@@ -231,6 +235,7 @@ export class FarmMap {
     const objects=[...snapshot.objects].sort((a,b)=>
       (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||a.id.localeCompare(b.id))
     this.landscape={...snapshot,objects}
+    this.signs.update(objects)
     this.invalidate()
   }
 
@@ -242,11 +247,13 @@ export class FarmMap {
     let active=false
     const stage=this.reduceMotion?0:Math.floor(time/170)%3
     for(const sprite of objects){
-      const name=sprite.animated&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite
-      const visible=this.drawSprite(sprite.sprite==='soil'?this.floor:this.objects,sprite,name)
+      const animal=sprite.animalSlot!==undefined
+      const posed=animal?{...sprite,offset:animalOffset(sprite.animalSlot!,time,this.reduceMotion)}:sprite
+      const name=animal&&stage?sprite.sprite.replace(/-0$/,'-'+stage):sprite.sprite
+      const visible=this.drawSprite(sprite.sprite==='soil'||sprite.pen?this.floor:this.objects,posed,name)
       if(!visible) continue
-      if(sprite.ready) this.drawSprite(this.markers,{...sprite,offset:{x:15,y:-37}},'ready')
-      active ||= !!sprite.animated&&!this.reduceMotion
+      if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+15,y:(posed.offset?.y??0)-37}},'ready')
+      active ||= animal&&!this.reduceMotion
     }
     if(selected) this.drawSprite(this.floor,selected,'grass-5',golden)
     if(preview) this.drawSprite(this.markers,preview,preview.sprite,preview.valid?available:invalid)
@@ -276,7 +283,8 @@ export class FarmMap {
     const active=this.drawObjects(time)
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
-    if(active) this.animationTimer=window.setTimeout(this.invalidate,170)
+    this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
+    if(active) this.animationTimer=window.setTimeout(this.invalidate,this.low?95:55)
   }
 
   private wheel = (event: WheelEvent) => {
@@ -383,5 +391,6 @@ export class FarmMap {
     this.renderer?.dispose()
     this.fallback?.dispose()
     this.canvas.remove()
+    this.signs.dispose()
   }
 }
