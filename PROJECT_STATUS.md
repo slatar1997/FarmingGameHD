@@ -28,3 +28,7 @@
 - Native Android and iOS Safari or installed-PWA checks, actual phone GPU frame times, memory pressure, battery and thermal behavior require physical devices. The Chromium profile above used headless rendering.
 - The production build is serving on port 3000 inside Codex Cloud. The app page and worker returned HTTP 200. This environment exposes SSH and has no authenticated HTTP preview configured.
 - Production deployment requires approval. No production deployment was performed.
+
+## Temporary Cloud preview
+
+The preview on port 3000 has a Canvas 2D renderer for browsers where WebGL cannot start. It shares the sprite atlas, camera, pointer controls and simulation with the primary Three.js renderer. Verified rendering in Cloud Desktop Chromium and passed 3 targeted browser checks, including planting and harvesting with WebGL disabled.

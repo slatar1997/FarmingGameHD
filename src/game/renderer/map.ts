@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
 import { QuadBatch } from './quadBatch'
+import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
 import { cellKey, mapSize, project, unproject, zoneOf, type Cell } from '../core/grid'
 
 type AtlasFrame = { x:number; y:number; w:number; h:number; anchor:number[] }
 const assets:Record<string,AtlasFrame>=atlas.frames
-type Tint=readonly [number,number,number,number]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
@@ -25,15 +25,16 @@ function clamp(value: number, min: number, max: number) {
 }
 
 export class FarmMap {
-  private renderer = new THREE.WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' })
+  private renderer?:THREE.WebGLRenderer
+  private fallback?:CanvasMap
   private scene = new THREE.Scene()
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 100)
-  private texture:THREE.Texture
-  private material:THREE.MeshBasicMaterial
-  private terrain:QuadBatch
-  private floor:QuadBatch
-  private objects:QuadBatch
-  private markers:QuadBatch
+  private texture?:THREE.Texture
+  private material?:THREE.MeshBasicMaterial
+  private terrain:DrawLayer
+  private floor:DrawLayer
+  private objects:DrawLayer
+  private markers:DrawLayer
   private landscape:MapFrame={zones:[],objects:[]}
   private observer: ResizeObserver
   private measured = false
@@ -56,25 +57,42 @@ export class FarmMap {
   private origin?: Cell
   private gesture: 'tap' | 'pan' | 'pinch' | 'sweep' | 'held' = 'tap'
   private visited = new Set<string>()
-  private readonly canvas = this.renderer.domElement
+  private readonly canvas:HTMLCanvasElement
 
   constructor(private host: HTMLElement, private options: MapOptions) {
-    this.canvas.setAttribute('aria-label', 'Interactive farm map')
+    const failed=()=>this.options.status('The farm sprite sheet could not be loaded.')
+    try{
+      const canvas=document.createElement('canvas')
+      const context=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'})
+      if(context) this.renderer=new THREE.WebGLRenderer({canvas,context,alpha:false,antialias:false})
+    }catch{
+      // A context can be advertised but fail during renderer initialization.
+    }
+    if(this.renderer){
+      this.canvas=this.renderer.domElement
+      this.canvas.dataset.renderer='webgl'
+      this.scene.background=new THREE.Color('#a7af87')
+      this.texture=new THREE.TextureLoader().load('/assets/scene-atlas.png',this.invalidate,undefined,failed)
+      this.texture.colorSpace=THREE.SRGBColorSpace
+      this.texture.minFilter=THREE.LinearFilter
+      this.texture.generateMipmaps=false
+      this.material=new THREE.MeshBasicMaterial({map:this.texture,transparent:true,depthWrite:false,depthTest:false,vertexColors:true})
+      const terrain=new QuadBatch(this.material,0,2500,false)
+      const floor=new QuadBatch(this.material,1,2800)
+      const objects=new QuadBatch(this.material,2,13000)
+      const markers=new QuadBatch(this.material,3,13002)
+      ;[this.terrain,this.floor,this.objects,this.markers]=[terrain,floor,objects,markers]
+      this.scene.add(terrain.mesh,floor.mesh,objects.mesh,markers.mesh)
+      this.camera.position.z=10
+      this.camera.updateProjectionMatrix()
+    }else{
+      this.fallback=new CanvasMap(this.invalidate,failed)
+      this.canvas=this.fallback.canvas
+      this.canvas.dataset.renderer='canvas2d'
+      ;[this.terrain,this.floor,this.objects,this.markers]=this.fallback.layers
+    }
+    this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
-    this.scene.background = new THREE.Color('#a7af87')
-    this.texture=new THREE.TextureLoader().load('/assets/scene-atlas.png',this.invalidate,undefined,
-      ()=>this.options.status('The farm sprite sheet could not be loaded.'))
-    this.texture.colorSpace=THREE.SRGBColorSpace
-    this.texture.minFilter=THREE.LinearFilter
-    this.texture.generateMipmaps=false
-    this.material=new THREE.MeshBasicMaterial({map:this.texture,transparent:true,depthWrite:false,depthTest:false,vertexColors:true})
-    this.terrain=new QuadBatch(this.material,0,2500,false)
-    this.floor=new QuadBatch(this.material,1,2800)
-    this.objects=new QuadBatch(this.material,2,13000)
-    this.markers=new QuadBatch(this.material,3,13002)
-    this.scene.add(this.terrain.mesh,this.floor.mesh,this.objects.mesh,this.markers.mesh)
-    this.camera.position.z = 10
-    this.camera.updateProjectionMatrix()
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(host)
     this.canvas.addEventListener('pointerdown', this.down)
@@ -93,8 +111,10 @@ export class FarmMap {
   private resize = () => {
     this.width = this.host.clientWidth || 1
     this.height = this.host.clientHeight || 1
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.resolution))
-    this.renderer.setSize(this.width, this.height, false)
+    const ratio=Math.min(devicePixelRatio||1,this.resolution)
+    this.renderer?.setPixelRatio(ratio)
+    this.renderer?.setSize(this.width,this.height,false)
+    this.fallback?.resize(this.width,this.height,Math.min(ratio,1.5))
     if (!this.measured && this.width > 1 && this.height > 1) {
       this.measured = true
       this.recenter()
@@ -166,7 +186,7 @@ export class FarmMap {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  private atlasQuad(batch:QuadBatch,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint) {
+  private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint) {
     batch.quad(left,top,left+asset.w*scale,top-asset.h*scale,
       (asset.x+.5)/atlas.size,1-(asset.y+.5)/atlas.size,
       (asset.x+asset.w-.5)/atlas.size,1-(asset.y+asset.h-.5)/atlas.size,tint)
@@ -183,7 +203,7 @@ export class FarmMap {
     this.terrain.finish()
   }
 
-  private drawSprite(batch:QuadBatch,sprite:MapSprite,name=sprite.sprite,tint?:Tint) {
+  private drawSprite(batch:DrawLayer,sprite:MapSprite,name=sprite.sprite,tint?:Tint) {
     const asset=assets[name]
     if(!asset) return false
     const size=sprite.size??1
@@ -253,7 +273,8 @@ export class FarmMap {
     this.camera.updateProjectionMatrix()
     clearTimeout(this.animationTimer)
     const active=this.drawObjects(time)
-    this.renderer.render(this.scene, this.camera)
+    this.renderer?.render(this.scene,this.camera)
+    this.fallback?.render(this.width,this.height,this.center,this.zoom)
     if(active) this.animationTimer=window.setTimeout(this.invalidate,170)
   }
 
@@ -356,9 +377,10 @@ export class FarmMap {
     this.floor.dispose()
     this.objects.dispose()
     this.markers.dispose()
-    this.material.dispose()
-    this.texture.dispose()
-    this.renderer.dispose()
+    this.material?.dispose()
+    this.texture?.dispose()
+    this.renderer?.dispose()
+    this.fallback?.dispose()
     this.canvas.remove()
   }
 }

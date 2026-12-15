@@ -29,7 +29,7 @@ export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, co
         controller.current?.()
       }
     } catch {
-      setFault('WebGL could not start. Enable hardware acceleration or try a different browser.')
+      setFault('The farm renderer could not start. Try a different browser.')
     }
   }, [])
   useEffect(() => { map.current?.update(frame) }, [frame])
