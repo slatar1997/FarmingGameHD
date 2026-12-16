@@ -16,6 +16,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   const reopenBrowser=process.env.FARM_CLOSE_DURING_UPDATE==='1'
   const transactional=reopenBrowser||process.env.FARM_CHECKPOINT_UPDATE==='1'
   const automatic=process.env.FARM_AUTO_UPDATE==='1'
+  const publicationRace=process.env.FARM_PUBLICATION_RACE==='1'
   const launchProfile=()=>chromium.launchPersistentContext(testInfo.outputPath('update-profile'),{
     executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),
     viewport:{width:844,height:390},args:['--no-sandbox','--enable-unsafe-swiftshader'],
@@ -34,6 +35,9 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   let metadataPublished=true
   let metadataChecks=0
   let failDownload=false
+  let interruptOnce=false
+  let missingAsset=false
+  let staleShell=false
   let staleWorker=false
   let staleWorkerServed=false
   let deniedDownloads=0
@@ -55,8 +59,15 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     const root=staleScript||legacyWorker||name==='version.json'&&!url.searchParams.has('check')?a:deployed
     const path=resolve(root,name)
     if(!path.startsWith(root+sep)){response.writeHead(404).end();return}
+    if(staleShell&&root===b&&name==='shell-'+buildB.id+'.html'){
+      response.writeHead(200,{'Content-Type':'text/html'})
+      response.end(await readFile(a+'/index.html'))
+      return
+    }
     if(root===b&&name===entry){
-      if(failDownload){
+      if(missingAsset){deniedDownloads++;response.writeHead(404).end();return}
+      if(failDownload||interruptOnce){
+        interruptOnce=false
         deniedDownloads++
         const content=await readFile(path)
         response.writeHead(200,{'Content-Type':'text/javascript','Content-Length':content.length})
@@ -125,6 +136,46 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await page.evaluate(()=>localStorage.setItem('farm-village/preferences',JSON.stringify({quality:'low',autoFullscreen:false,questNotices:false,achievementNotices:false})))
     countNavigation()
     await page.goto(url)
+    if(publicationRace){
+      await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+      deployed=b
+      staleShell=true
+      await settings()
+      await check()
+      await expect(page.getByText('Network or integrity error',{exact:false})).toContainText('shell-'+buildB.id+'.html',{timeout:50_000})
+      await expect(choose('Update Game')).toHaveCount(0)
+      expect(navigations).toBe(1)
+      staleShell=false
+      missingAsset=true
+      await choose('Close panel').click()
+      await page.clock.fastForward(300_000)
+      await expect.poll(()=>deniedDownloads).toBeGreaterThan(0)
+      await expect(page.getByRole('dialog',{name:'Update Available'})).toHaveCount(0)
+      await settings()
+      await choose('Retry update check').click()
+      await expect(page.getByText('HTTP 404',{exact:false})).toBeVisible({timeout:50_000})
+      await expect(choose('Update Game')).toHaveCount(0)
+      expect(deniedDownloads).toBeGreaterThan(1)
+      expect(navigations).toBe(1)
+      await checkFarm()
+      missingAsset=false
+      staleWorker=true
+      interruptOnce=true
+      await choose('Retry update check').click()
+      await expect(choose('Update Game')).toBeVisible({timeout:50_000})
+      expect(staleWorkerServed).toBe(true)
+      expect(interruptOnce).toBe(false)
+      await choose('Update Game').click()
+      await expect(page.getByText('Update completed.')).toBeVisible({timeout:20_000})
+      expect(navigations).toBe(2)
+      await checkFarm()
+      await context.setOffline(true)
+      await page.reload()
+      await checkFarm()
+      await settings()
+      await expect(page.locator('[data-build-id]')).toHaveText(buildB.id)
+      return
+    }
     if(automatic){
       await page.setViewportSize({width:568,height:320})
       await page.waitForFunction(()=>!!navigator.serviceWorker.controller)

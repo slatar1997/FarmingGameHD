@@ -5,9 +5,12 @@ type Build = {version:string;id:string}
 declare const __FARM_BUILD__:Build
 export const runningBuild=__FARM_BUILD__
 type UpdateStatus='idle'|'checking'|'latest'|'available'|'saving'|'downloading'|'applying'|'restoring'|'complete'|'failed'|'offline'|'unpublished'
+type DownloadFailure={build:string;path:string;status?:number}
+let downloadFailure:DownloadFailure|undefined
+
 type Issue='metadata'|'worker'|'activation'|'save'|'reload'|'session'|'unsupported'
 export const useOffline=create<{
-  ready:boolean;error:boolean;status:UpdateStatus;issue?:Issue;available?:Build;waiting?:Build;installed?:Build
+  ready:boolean;error:boolean;status:UpdateStatus;issue?:Issue;downloadFailure?:DownloadFailure;httpStatus?:number;available?:Build;waiting?:Build;installed?:Build
 }>(()=>({ready:false,error:false,status:'idle'}))
 type Receipt={build:string;save:string}
 const receiptKey='farm-village/update'
@@ -73,6 +76,15 @@ export function startOffline(){
   void registration.then(reg=>{
     const show=()=>{void showWorkers(reg)}
     navigator.serviceWorker.addEventListener('controllerchange',show)
+    navigator.serviceWorker.addEventListener('message',event=>{
+      const data=event.data
+      const source=event.source
+      if(!(source instanceof ServiceWorker)||source.scriptURL!==new URL('sw.js',reg.scope).href) return
+      if(data?.type==='FARM_INSTALL_ERROR'&&typeof data.build==='string'&&typeof data.path==='string'&&
+        data.path.startsWith(import.meta.env.BASE_URL)&&data.path.length<240){
+        downloadFailure={build:data.build,path:data.path,status:Number.isInteger(data.status)?data.status:undefined}
+      }
+    })
     reg.addEventListener('updatefound',()=>{
       reg.installing?.addEventListener('statechange',()=>{
         show()
@@ -87,6 +99,10 @@ export function startOffline(){
   })
 }
 
+class UpdateHttpError extends Error {
+  constructor(readonly status:number){super('Published metadata request failed')}
+}
+
 async function publishedBuild(){
   const url=new URL(import.meta.env.BASE_URL+'version.json',location.origin)
   // A distinct URL defeats stale HTTP responses. The SW intentionally excludes this file.
@@ -96,15 +112,33 @@ async function publishedBuild(){
   try {
     const response=await fetch(url,{cache:'no-store',signal:controller.signal})
     if(response.status===404) return undefined
-    if(!response.ok) throw Error('Could not read published version')
+    if(!response.ok) throw new UpdateHttpError(response.status)
     const build=buildRecord(await response.json())
     if(!build) throw Error('Invalid published version metadata')
     return build
   } finally {window.clearTimeout(timeout)}
 }
 
-function updateState(status:UpdateStatus,issue?:Issue){
-  useOffline.setState({status,issue})
+async function diagnoseDownload(build:Build){
+  const failure=downloadFailure?.build===build.id?downloadFailure:undefined
+  if(failure?.status) return failure
+  // Integrity-protected fetches can reject before exposing the HTTP response.
+  // A single HEAD on the reported URL reveals a missing asset without retrying its body.
+  const path=failure?.path??import.meta.env.BASE_URL+'sw.js'
+  const url=new URL(path,location.origin)
+  url.searchParams.set('diagnose',crypto.randomUUID())
+  const controller=new AbortController()
+  const timeout=window.setTimeout(()=>controller.abort(),4000)
+  try{
+    const response=await fetch(url,{method:'HEAD',cache:'no-store',signal:controller.signal})
+    if(!response.ok) return {build:build.id,path,status:response.status}
+  }catch{ /* Keep the installation error when the diagnostic has no HTTP response. */ }
+  finally{window.clearTimeout(timeout)}
+  return failure
+}
+
+function updateState(status:UpdateStatus,issue?:Issue,detail?:DownloadFailure,httpStatus?:number){
+  useOffline.setState({status,issue,downloadFailure:detail,httpStatus})
 }
 
 function isNewerBuild(build:Build){
@@ -125,17 +159,38 @@ export function checkForUpdates(automatic=false){
   }
   if(checking) return checking
   lastCheck=Date.now()
-  checking=publishedBuild().then(build=>{
-    if(requested) return
-    const available=build&&isNewerBuild(build)?build:undefined
-    useOffline.setState(state=>({available:available?.id===state.available?.id?state.available:available}))
-    if(showCheckResult) updateState(!build?'unpublished':available?'available':'latest')
-  }).catch(()=>{
-    if(showCheckResult&&!requested){
+  checking=(async()=>{
+    let build:Build|undefined
+    let issue:Issue='metadata'
+    try {
+      build=await publishedBuild()
+      if(requested) return
+      if(build&&isNewerBuild(build)){
+        issue='worker'
+        const reg=await registration
+        if(!reg) throw Error('Service worker is unavailable')
+        // A version announcement may reach a CDN edge before its worker and cache.
+        // Only offer the exact build after the browser finished installing it.
+        const worker=await waitForWorker(reg,build)
+        if(requested) return
+        useOffline.setState(state=>({
+          available:state.available?.id===build!.id?state.available:build,
+          waiting:worker===reg.waiting?build:undefined,
+        }))
+        if(showCheckResult) updateState('available')
+      }else{
+        useOffline.setState({available:undefined})
+        if(showCheckResult) updateState(build?'latest':'unpublished')
+      }
+    }catch(error){
+      if(requested) return
       useOffline.setState({available:undefined})
-      updateState(navigator.onLine?'failed':'offline','metadata')
+      if(showCheckResult){
+        const detail=issue==='worker'&&build&&navigator.onLine?await diagnoseDownload(build):undefined
+        if(!requested) updateState(navigator.onLine?'failed':'offline',issue,detail,error instanceof UpdateHttpError?error.status:undefined)
+      }
     }
-  }).finally(()=>{
+  })().finally(()=>{
     checking=undefined
     showCheckResult=false
   })
@@ -143,54 +198,53 @@ export function checkForUpdates(automatic=false){
 }
 
 function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
-  return new Promise<ServiceWorker|undefined>((resolve,reject)=>{
+  return new Promise<ServiceWorker>((resolve,reject)=>{
+    const interval=window.setInterval(()=>void inspect(),300)
+    const timeout=window.setTimeout(()=>finish(),45_000)
+    const maxAttempts=3
     let settled=false
-    let running=false
-    let checked:ServiceWorker|null|undefined
-    const interval=window.setInterval(()=>void inspect(),200)
-    const timeout=window.setTimeout(()=>finish(undefined,true),45_000)
-    const refreshInterval=window.setInterval(refresh,3000)
+    let inspecting=false
     let refreshing=false
-    function refresh(){
-      if(settled||refreshing||reg.installing) return
-      refreshing=true
-      void reg.update().catch(()=>finish(undefined,true)).finally(()=>{refreshing=false})
-    }
-    let installing:ServiceWorker|null=null
-    function installingChanged(){
-      if(installing?.state==='redundant') finish(undefined,true)
-      else void inspect()
-    }
-    function found(){
-      installing?.removeEventListener('statechange',installingChanged)
-      installing=reg.installing
-      installing?.addEventListener('statechange',installingChanged)
-    }
-    reg.addEventListener('updatefound',found)
-    found()
-    function finish(worker?:ServiceWorker,failed=false){
+    let attempts=0
+    let retryAt=Date.now()
+    let checked:ServiceWorker|null|undefined
+
+    function finish(worker?:ServiceWorker){
       if(settled) return
       settled=true
       clearInterval(interval)
-      clearInterval(refreshInterval)
       clearTimeout(timeout)
-      reg.removeEventListener('updatefound',found)
-      installing?.removeEventListener('statechange',installingChanged)
-      if(failed) reject(Error('Worker install did not finish'))
-      else resolve(worker)
+      if(worker) resolve(worker)
+      else reject(Error('Worker install did not finish'))
     }
+
     async function inspect(){
-      if(settled||running) return
+      if(settled||inspecting) return
       const worker=reg.waiting??navigator.serviceWorker.controller
-      if(!worker||worker===checked) return
-      running=true
-      const current=await identify(worker)
-      running=false
-      if(current) checked=worker
-      if(current?.id===build.id&&(worker===reg.waiting||worker===navigator.serviceWorker.controller)) finish(worker)
+      if(worker&&worker!==checked){
+        inspecting=true
+        const current=await identify(worker)
+        inspecting=false
+        if(settled) return
+        if(current) checked=worker
+        if(current?.id===build.id&&current.version===build.version&&
+          (worker===reg.waiting||worker===navigator.serviceWorker.controller)){
+          finish(worker)
+          return
+        }
+      }
+      if(reg.installing||refreshing||Date.now()<retryAt) return
+      if(attempts>=maxAttempts){finish();return}
+      refreshing=true
+      attempts++
+      try{await reg.update()}catch{ /* Retry a transient update check failure. */ }
+      finally{
+        refreshing=false
+        // The browser may report updatefound after resolving the update request.
+        retryAt=Date.now()+attempts*1200
+      }
     }
     void inspect()
-    refresh()
   })
 }
 
@@ -223,6 +277,7 @@ export async function applyUpdate(){
   requested=true
   let locked=false
   let issue:Issue='save'
+  let target=expected
   try{
     updateState('saving')
     const active=await lockSavedSession()
@@ -239,13 +294,12 @@ export async function applyUpdate(){
       requested=false
       return
     }
-    useOffline.setState({available:latest})
+    target=latest
     issue='worker'
     updateState('downloading')
     const reg=await registration
     const worker=await waitForWorker(reg,latest)
-    if(!worker) throw Error('Published build not ready')
-    useOffline.setState({waiting:worker===reg.waiting?latest:undefined})
+    useOffline.setState({available:latest,waiting:worker===reg.waiting?latest:undefined})
     issue='reload'
     const receipt:Receipt={build:latest.id,save:active}
     sessionStorage.setItem(receiptKey,JSON.stringify(receipt))
@@ -254,10 +308,12 @@ export async function applyUpdate(){
     await activate(worker)
     issue='reload'
     location.reload()
-  }catch{
+  }catch(error){
     try{sessionStorage.removeItem(receiptKey)}catch{ /* Session storage is unavailable. */ }
     if(locked) releaseSave()
-    updateState(!navigator.onLine&&issue!=='save'?'offline':'failed',issue)
+    const detail=issue==='worker'&&navigator.onLine?await diagnoseDownload(target):undefined
+    updateState(!navigator.onLine&&issue!=='save'?'offline':'failed',issue,
+      detail,error instanceof UpdateHttpError?error.status:undefined)
     requested=false
     return
   }

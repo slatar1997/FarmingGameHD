@@ -235,7 +235,12 @@ const errors:Record<NonNullable<UpdateState['issue']>,readonly [string,string]>=
 }
 const updateBusy=(status:UpdateState['status'])=>['checking','saving','downloading','applying','restoring'].includes(status)
 function updateMessage(state:UpdateState,lang:Locale){
-  return label(lang,updateNames[state.status==='idle'&&state.available?'available':state.status])+(state.status==='failed'&&state.issue?' '+label(lang,errors[state.issue]):'')
+  const message=label(lang,updateNames[state.status==='idle'&&state.available?'available':state.status])
+  if(state.status!=='failed'||!state.issue) return message
+  const detail=state.downloadFailure
+  const status=detail?.status??state.httpStatus
+  const diagnostic=status?'HTTP '+status:detail?tr(lang,'Network or integrity error','เครือข่ายขัดข้องหรือไฟล์ไม่ตรงกับบิลด์'):''
+  return [message,label(lang,errors[state.issue]),diagnostic,detail?.path].filter(Boolean).join(' ')
 }
 
 function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
