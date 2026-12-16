@@ -7,6 +7,7 @@ import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
 import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
+import { useGameFullscreen } from './useGameFullscreen'
 import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
@@ -74,6 +75,7 @@ export function App() {
   const [delivery,setDelivery]=useState(0)
   const [preferences,setPreferences]=useState(loadPreferences)
   const lang:Locale=preferences.lang
+  const fullscreen=useGameFullscreen()
   const [levelUp,setLevelUp]=useState<{from:number;level:number;coins:number}>()
   const [systemReduced,setSystemReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
   const reduced=preferences.reduced||systemReduced
@@ -366,7 +368,19 @@ export function App() {
   const placeBuilding=placement&&buildingIndex[placement.definition]
   const unlocked=useMemo(()=>levelUp?levels.slice(levelUp.from,levelUp.level).flatMap(row=>levelUnlocks(row.level)):[],[levelUp])
   const zoneSelected = placement?.at && zoneOf(placement.at)
-  return <main className="game" data-reduced={reduced} data-quality={preferences.quality}>
+  const fullscreenLabel=fullscreen.active?tr(lang,'Exit fullscreen','ออกจากเต็มจอ'):tr(lang,'Fullscreen','เต็มจอ')
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+  const standalone=fullscreen.problem && (matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & {standalone?:boolean}).standalone===true)
+  const fullscreenHint=fullscreen.problem && (standalone
+    ? tr(lang,'The game already fills the installed app window.','เกมแสดงเต็มหน้าต่างของแอปที่ติดตั้งแล้ว')
+    : appleMobile
+    ? tr(lang,'Use Safari’s Share menu → Add to Home Screen to play without browser bars.','ใช้เมนูแชร์ใน Safari → เพิ่มไปยังหน้าจอโฮม เพื่อเล่นโดยไม่มีแถบเบราว์เซอร์')
+    : fullscreen.problem==='blocked'
+      ? tr(lang,'Fullscreen is blocked. Open the game in its own browser tab and try again.','เบราว์เซอร์บล็อกโหมดเต็มจอ ให้เปิดเกมในแท็บแยกแล้วลองอีกครั้ง')
+      : tr(lang,'This browser does not support fullscreen for the game.','เบราว์เซอร์นี้ไม่รองรับการเล่นเกมแบบเต็มจอ'))
+  return <main className="game" ref={fullscreen.root} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
@@ -399,6 +413,10 @@ export function App() {
         <button onClick={()=>map.current?.zoomBy(1.2)} aria-label={tr(lang,'Zoom in','ซูมเข้า')}><Icon name="plus"/></button>
         <button onClick={()=>map.current?.zoomBy(1/1.2)} aria-label={tr(lang,'Zoom out','ซูมออก')}><Icon name="minus"/></button>
         <button onClick={()=>map.current?.recenter()} aria-label={tr(lang,'Center','จัดกึ่งกลาง')}><Icon name="center"/></button>
+        <button onClick={fullscreen.toggle} aria-label={fullscreenLabel} title={fullscreenLabel} aria-pressed={fullscreen.active}>
+          <Icon name={fullscreen.active?'exit-fullscreen':'fullscreen'}/>
+        </button>
+        {fullscreenHint&&<span className="fullscreen-hint" role="status">{fullscreenHint}</span>}
       </nav>
       <div className="farm-toolbar">
         <nav className="farm-dock" aria-label={tr(lang,'Farm controls','เครื่องมือฟาร์ม')}>
@@ -473,6 +491,8 @@ export function App() {
         </>}
       </div>
     </div>
-    <section className="rotate"><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p></section>
+    <section className="rotate"><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p>
+      {fullscreen.active&&<button onClick={fullscreen.toggle}>{fullscreenLabel}</button>}
+    </section>
   </main>
 }

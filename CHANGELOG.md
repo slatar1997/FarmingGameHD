@@ -1,5 +1,9 @@
 # Changelog
 
+## Fullscreen hotfix
+
+- Added a fullscreen toggle beside the map controls and gave the camera recenter button a distinct icon. The fullscreen button explains browser restrictions and the iPhone Home Screen option when needed.
+
 ## 0.3.0 release candidate
 
 - Improved swipe planting, harvesting, feeding, collection and farm placement. Added clearer queues, order requirements and stock actions.
