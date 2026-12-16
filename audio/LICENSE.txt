@@ -3,3 +3,7 @@ The original meadow music and countryside and cove rain ambience are dedicated t
 Source score and renderer: tools/farm_audio.py
 The action cue score and timbres in src/game/audio.ts are also original CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/
+
+The original weather-wind, weather-drizzle, weather-heavy-rain, weather-storm,
+weather-winter, weather-snow and weather-thunder Ogg assets are CC0 1.0.
+Source and generation: tools/farm_weather_audio.py (periodic synthesized noise and FFmpeg).
