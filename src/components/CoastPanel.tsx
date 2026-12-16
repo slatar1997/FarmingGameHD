@@ -34,9 +34,9 @@ export function CoastPanel({game,lang,now,send,tab,setTab}:Props & {tab:CoastFac
 
 function CoastScene({boat,casting}:{boat?:'berthed'|'sailing';casting?:boolean}) {
   return <div className="coast-scene" aria-hidden="true">
-    <img src={image('cove')} className="coast-water" alt=""/>
+    <img src={image('cove')} className="coast-water" draggable={false} alt=""/>
     {casting&&<span className="coast-float"/>}
-    {boat&&<img key={boat} src={image('boat')} className="coast-boat" data-phase={boat} alt=""/>}
+    {boat&&<img key={boat} src={image('boat')} className="coast-boat" data-phase={boat} draggable={false} alt=""/>}
   </div>
 }
 

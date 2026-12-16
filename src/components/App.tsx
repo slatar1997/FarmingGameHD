@@ -530,7 +530,12 @@ export function App() {
     : fullscreen.problem==='blocked'
       ? tr(lang,'Fullscreen is blocked. Open the game in its own browser tab and try again.','เบราว์เซอร์บล็อกโหมดเต็มจอ ให้เปิดเกมในแท็บแยกแล้วลองอีกครั้ง')
       : tr(lang,'This browser does not support fullscreen for the game.','เบราว์เซอร์นี้ไม่รองรับการเล่นเกมแบบเต็มจอ'))
-  return <main className="game" ref={fullscreen.root} style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
+  return <main className="game"
+    onContextMenu={event=>{
+      if(event.target instanceof Element && !event.target.closest('input, textarea, select, [contenteditable]')) event.preventDefault()
+    }}
+    onDragStart={event=>{if(event.target instanceof HTMLImageElement) event.preventDefault()}}
+    ref={fullscreen.root} style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
