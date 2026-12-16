@@ -78,7 +78,13 @@ export class BuildingSigns {
     }else button.remove()
   }
 
-  invalidateLayout(){ this.cameraKey='' }
+  invalidateLayout(){
+    this.cameraKey=''
+    for(const sign of this.signs.values()){
+      if(sign.name) sign.name.width=0
+      for(const marker of sign.markers.values()) marker.width=0
+    }
+  }
 
   update(buildings:Building[]){
     const targets=buildings.filter(building=>building.pickable).flatMap(building=>{
@@ -181,16 +187,22 @@ export class BuildingSigns {
     if(changed) this.cameraKey=''
   }
 
-  layout(width:number,height:number,center:Cell,zoom:number,visible:boolean,selection?:string){
+  layout(width:number,height:number,center:Cell,zoom:number,visible:boolean,selection?:string,preview=false){
     const mode=this.mode()
     const interactive=mode==='browse'||mode==='plant'
-    const key=[width,height,center.x,center.y,zoom,visible,selection,mode].join(',')
+    const key=[width,height,center.x,center.y,zoom,visible,selection,mode,preview].join(',')
     if(key===this.cameraKey) return
     this.cameraKey=key
     this.overlay.hidden=!visible
     if(!visible) return
     const host=this.host.getBoundingClientRect()
-    const occupied:Bounds[]=Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.map-hud,.map-controls,.farm-dock,.seed-bag,.seed-picker,.sheet:not(.sheet-exit)')??[])
+    const hud=this.host.parentElement?.querySelector('.map-hud')?.getBoundingClientRect()
+    const toolbar=this.host.parentElement?.querySelector('.farm-toolbar')?.getBoundingClientRect()
+    const safeLeft=hud?hud.left-host.left:5
+    const safeRight=hud?hud.right-host.left:width-5
+    const safeTop=hud?hud.top-host.top:5
+    const safeBottom=toolbar?toolbar.bottom-host.top:height-5
+    const occupied:Bounds[]=Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.hud-resources,.hud-tools,.map-controls,.farm-dock,.seed-bag,.seed-picker,.sheet:not(.sheet-exit)')??[])
       .map(element=>element.getBoundingClientRect())
       .filter(box=>box.width>0 && box.height>0)
       .map(box=>({left:box.left-host.left,top:box.top-host.top,right:box.right-host.left,bottom:box.bottom-host.top}))
@@ -215,9 +227,9 @@ export class BuildingSigns {
           entry.height=entry.button.offsetHeight
         }
         for(const {x,y} of positions(entry.width,entry.height)){
-          const left=Math.max(5,Math.min(width-entry.width-5,x))
+          const left=Math.max(safeLeft,Math.min(safeRight-entry.width,x))
           const box={left,top:y,right:left+entry.width,bottom:y+entry.height}
-          if(y<5 || box.bottom>height-5 || occupied.some(other=>
+          if(y<safeTop || box.bottom>safeBottom || box.right>safeRight || occupied.some(other=>
             (!ownFootprint || other.owner!==ownFootprint) &&
             box.left<other.right+3 && box.right+3>other.left && box.top<other.bottom+3 && box.bottom+3>other.top)) continue
           chosen=box
@@ -237,7 +249,7 @@ export class BuildingSigns {
       if(!output) continue
       const point=at(building)
       const roof=(building.roof??52)*zoom
-      place(output,point,(w,h)=>{
+      const shown=place(output,point,(w,h)=>{
         const left=point.x-w/2, top=point.y-roof-h-4
         const preferred=[
           {x:left,y:top},
@@ -247,11 +259,16 @@ export class BuildingSigns {
           {x:point.x+18,y:point.y-h/2},
           {x:left,y:point.y+10},
         ]
-        for(const dy of [12,26,40,-12]){
-          for(const dx of [0,-18,18,-36,36,-54,54]) preferred.push({x:left+dx,y:top+dy})
+        for(const dy of [12,26,40,54,68,-12]){
+          for(const dx of [0,-18,18,-36,36,-54,54,-72,72]) preferred.push({x:left+dx,y:top+dy})
         }
         return preferred
-      },interactive)
+      },interactive||preview)
+      output.button.toggleAttribute('data-passive',preview)
+      if(preview){
+        output.button.setAttribute('aria-hidden','true')
+        if(shown) output.button.tabIndex=-1
+      }else output.button.removeAttribute('aria-hidden')
     }
     for(const {name,building,markers} of signs){
       const point=at(building)
@@ -262,7 +279,7 @@ export class BuildingSigns {
         label=place(name,point,(w,h)=>{
           const offsets=roof===undefined?[12,37,-38,61]:[-roof-h-5,12,37,-38,61]
           return offsets.map(y=>({x:point.x-w/2,y:point.y+y}))
-        },mode!=='plant',building.id)
+        },mode!=='plant'&&!preview,building.id)
       }
       for(const entry of markers.values()){
         if(entry.marker.target.type==='collect') continue
@@ -273,9 +290,9 @@ export class BuildingSigns {
           const right=label?.right??point.x
           return [
             {x:right+5+slot*(w+5),y:y-h/2},
-            {x:right+5+slot*(w+5),y:y-h*.73},
+            {x:right+5+slot*(w+5),y:y-h*.68},
             {x:left-w-5-slot*(w+5),y:y-h/2},
-            {x:left-w-5-slot*(w+5),y:y-h*.73},
+            {x:left-w-5-slot*(w+5),y:y-h*.68},
             {x:left+slot*(w+5),y:y+5},
           ]
         },interactive)

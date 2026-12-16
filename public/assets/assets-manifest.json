@@ -8185,5 +8185,75 @@
     "source": "tools/draw_sprites.py",
     "sha256": "d96eee4139c10d142575763a8405dfd621f34fc0b459f0d34402d6752b27cb92",
     "atlasOnly": true
+  },
+  "ui-orders": {
+    "path": "/assets/ui-orders.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "c96dbb3d702b4eb8b364f3e359fa7f73ace7edf084e6f461d16a511c845502b0"
+  },
+  "ui-menu": {
+    "path": "/assets/ui-menu.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "019892066de37b0c1dc6ee666431d701690e94337f0e3b6b6c8a45d6b6a0e49d"
+  },
+  "ui-missions": {
+    "path": "/assets/ui-missions.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "d8098cfe870d2d99ed958aa4b303deac7f7a1c597ecf7c681e54d16640cce021"
+  },
+  "ui-coin": {
+    "path": "/assets/ui-coin.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "4b4fbfe84d6b6a097c8f0e39a84a4c54ce496bde476896be92c4bb2f7074986d"
+  },
+  "ui-build": {
+    "path": "/assets/ui-build.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "07b5b090a6490d53a08c479642f94f3f641d4729f22957bf6c2d986a7393b883"
   }
 }

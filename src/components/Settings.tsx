@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import { version } from '../../package.json'
 import type { Game } from '../game/core/state'
 import type { Preferences } from '../storage/preferences'
+import { defaultUiSize, uiSizeOptions } from '../storage/uiSizing'
 import { applyUpdate, useOffline } from '../storage/pwa'
 import { exportSave, replaceSave, useSaves } from '../storage/saves'
 import { parseSave } from '../storage/validate'
 import { Status } from './GameUI'
 import { Icon } from './icons'
-import { tr } from './labels'
+import { label, tr } from './labels'
 
 export function Settings({value,change}:{value:Preferences;change:(next:Preferences)=>void}){
   const {lang}=value
@@ -48,6 +49,21 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
     }
   }
   return <div className="settings">
+    <section className="settings-group ui-size">
+      <div className="section-caption">
+        <h3>{tr(lang,'UI Size','ขนาดหน้าจอเกม')}</h3>
+        <button className="secondary" onClick={()=>change({...value,uiSize:defaultUiSize})}>
+          {tr(lang,'Reset to Default','คืนค่าเริ่มต้น')}
+        </button>
+      </div>
+      {uiSizeOptions.map(({id,min,max,name})=><label key={id}>
+        <span>{label(lang,name)}</span>
+        <input type="range" min={min} max={max} step={5} value={value.uiSize[id]}
+          aria-label={label(lang,name)} aria-valuetext={value.uiSize[id]+'%'}
+          onChange={event=>change({...value,uiSize:{...value.uiSize,[id]:event.target.valueAsNumber}})}/>
+        <output aria-hidden="true">{value.uiSize[id]}%</output>
+      </label>)}
+    </section>
     <div className="settings-shortcuts">
       <Status tone={offline.ready?'ready':offline.error?'warning':'neutral'}>
         {offline.ready?tr(lang,'Ready to play offline','พร้อมเล่นออฟไลน์'):offline.error?tr(lang,'Offline cache unavailable','แคชออฟไลน์ใช้ไม่ได้'):tr(lang,'Preparing offline play…','กำลังเตรียมโหมดออฟไลน์…')}

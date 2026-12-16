@@ -9,8 +9,14 @@ export const SpriteIcon=memo(function SpriteIcon({sprite,className=''}:{sprite:s
   return file?<img className={`item-sprite ${className}`.trim()} src={publicAsset(file)} alt="" draggable={false} loading="lazy" decoding="async"/>:null
 })
 
-export function Sheet({title,close,children,lang,compact=false,side,icon,sprite,fallbackFocus}:{
-  title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
+const gameIconPaths={orders:'ui-orders',menu:'ui-menu',build:'ui-build',missions:'ui-missions',coin:'ui-coin',
+  coast:'coast-boat',shop:'coast-stall',inventory:'warehouse',plant:'wheat-2'}
+export function GameIcon({name}:{name:keyof typeof gameIconPaths}){
+  return <img className="game-icon" src={publicAsset('/assets/'+gameIconPaths[name]+'.png')} alt="" draggable={false}/>
+}
+
+export function Sheet({title,close,children,lang,compact=false,side,settings=false,icon,sprite,fallbackFocus}:{
+  title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';settings?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
 }){
   const titleId=useId()
   const closeButton=useRef<HTMLButtonElement>(null)
@@ -52,11 +58,12 @@ export function Sheet({title,close,children,lang,compact=false,side,icon,sprite,
     }
     close()
   }
-  return <section ref={sheet} className="sheet" data-compact={compact} data-side={side} aria-labelledby={titleId} onKeyDown={event=>{
+  return <section ref={sheet} className="sheet" data-compact={compact} data-side={side} data-settings={settings} aria-labelledby={titleId} onKeyDown={event=>{
     if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();dismiss()}
   }}>
     <header className="sheet-header">
-      {(sprite||icon)&&<span className="sheet-emblem">{sprite?<SpriteIcon sprite={sprite}/>:<Icon name={icon!}/>}</span>}
+      {(sprite||icon)&&<span className="sheet-emblem">{sprite?<SpriteIcon sprite={sprite}/>:
+        icon && Object.hasOwn(gameIconPaths,icon)?<GameIcon name={icon as keyof typeof gameIconPaths}/>:<Icon name={icon!}/>}</span>}
       <h2 id={titleId}>{title}</h2>
       <button ref={closeButton} className="icon-button" onClick={dismiss} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
     </header>

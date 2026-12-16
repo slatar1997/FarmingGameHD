@@ -12,6 +12,7 @@ from farm_animal_art import animal_art
 from farm_decoration_art import decoration_art
 from farm_item_art import item_art
 from farm_coast_art import coast_art
+from farm_ui_art import ui_art
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets"
@@ -470,6 +471,7 @@ thumbnails=({row["sprite"] for row in catalogue["buildings"]+catalogue["goods"]}
             | {name+"-0" for name in creatures})
 for name in scene_ids-thumbnails:
     manifest[name]["atlasOnly"]=True
+manifest.update(ui_art(ASSETS))
 (ASSETS / "assets-manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
 
 atlas_size=2048

@@ -13,8 +13,7 @@ const slots=['fish','boat','shop'] as const
 const image=(name:string)=>publicAsset('/assets/coast-'+name+'.png')
 const coins=(lang:Locale,value:number)=>value.toLocaleString(lang)+' '+tr(lang,'coins','เหรียญ')
 
-export function CoastPanel({game,lang,now,send}:Props) {
-  const [tab,setTab]=useState<CoastFacility>('fish')
+export function CoastPanel({game,lang,now,send,tab,setTab}:Props & {tab:CoastFacility;setTab:(tab:CoastFacility)=>void}) {
   const fishing=game.coast?.fishing, boat=game.coast?.boat, shop=game.coast?.shop
   const active=tab==='fish'?fishing:tab==='boat'?boat:shop
   const facility=coast.facilities[tab]

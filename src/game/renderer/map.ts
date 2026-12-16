@@ -17,7 +17,7 @@ const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
 export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; markers?:MapMarker[]; pickable?:boolean }
-export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'; pauseMotion?: boolean }
+export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'|'preview'; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type TileIntent = 'plant' | 'harvest'
 type Intent = TileIntent | 'feed' | 'collect'
@@ -478,7 +478,7 @@ export class FarmMap {
     this.cullTerrain()
     this.renderer?.render(this.scene,this.camera)
     this.fallback?.render(this.width,this.height,this.center,this.zoom)
-    this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id)
+    this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id,this.landscape.signs==='preview')
     if(this.pulses.size||this.growth.size||this.feeds.size) this.invalidate()
     else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,active===.5?230:this.low?65:active===2?24:55)
   }

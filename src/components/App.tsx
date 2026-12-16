@@ -1,7 +1,7 @@
 import type { FarmTarget } from '../game/renderer/swipePath'
 import type { MapMarker } from '../game/renderer/buildingSigns'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, orchardIndex, petIndex, recipeIndex, type CoastFacility } from '../data/catalogue'
 import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
@@ -18,7 +18,7 @@ import { type MapFrame, type MapSprite, type FarmMap } from '../game/renderer/ma
 import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
 import { FarmHud, SeedBag, SeedTray } from './FarmHud'
-import { Sheet, SpriteIcon, Status } from './GameUI'
+import { GameIcon, Sheet, SpriteIcon, Status } from './GameUI'
 import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
 import { Build, Context, Inventory, Land, Market, Missions, Orders, Progression, levelUnlocks } from './Panels'
@@ -130,10 +130,18 @@ export function App() {
   const [selection,select]=useState<string>()
   const [contextSide,setContextSide]=useState<'left'|'right'>('right')
   const [landZone,setLandZone]=useState<number>()
+  const [coastTab,setCoastTab]=useState<CoastFacility>('fish')
   const [mode,setMode]=useState<'browse'|'plant'>('browse')
   const [seedTrayOpen,setSeedTrayOpen]=useState(false)
   const seed=preferences.seed && cropIndex[preferences.seed].level<=game.level ? preferences.seed : undefined
-  useEffect(()=>map.current?.refreshOverlays(),[mode,seed,seedTrayOpen])
+  const uiSize=preferences.uiSize
+  useEffect(()=>map.current?.refreshOverlays(),[mode,seed,seedTrayOpen,uiSize])
+  const uiStyle={
+    '--ui-scale':uiSize.overall/100,
+    '--control-scale':uiSize.controls/100,
+    '--text-scale':uiSize.text/100,
+    '--bubble-scale':uiSize.bubbles/100,
+  } as CSSProperties
   const [actionFeedback,setActionFeedback]=useState<string>()
   const [placement,setPlacement]=useState<Placement>()
   const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
@@ -449,7 +457,8 @@ export function App() {
   const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
     sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined,[placement,placementError])
   const selectedX=selected?.x,selectedY=selected?.y
-  const showSigns=!placement&&!portrait&&(!panel||panel==='context') && (mode==='plant'?'actions':true)
+  const showSigns=!placement&&!portrait&&(!panel||panel==='context'||panel==='settings') &&
+    (panel==='settings'?'preview':mode==='plant'?'actions':true)
   const pauseMotion=panel==='settings'
   const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,
     selected:row && selection && selectedX!==undefined && selectedY!==undefined
@@ -474,7 +483,7 @@ export function App() {
     : fullscreen.problem==='blocked'
       ? tr(lang,'Fullscreen is blocked. Open the game in its own browser tab and try again.','เบราว์เซอร์บล็อกโหมดเต็มจอ ให้เปิดเกมในแท็บแยกแล้วลองอีกครั้ง')
       : tr(lang,'This browser does not support fullscreen for the game.','เบราว์เซอร์นี้ไม่รองรับการเล่นเกมแบบเต็มจอ'))
-  return <main className="game" ref={fullscreen.root} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
+  return <main className="game" ref={fullscreen.root} style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
@@ -525,11 +534,11 @@ export function App() {
             setSeedTrayOpen(mode!=='plant')
             setMode(mode==='plant'?'browse':'plant')
           }}>
-            <SpriteIcon sprite="wheat-2"/><span>{tr(lang,'Plant','ปลูก')}</span>
+            <GameIcon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span>
           </button>
-          <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><Icon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
+          <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><GameIcon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
           <button ref={menuButton} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
-            <Icon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
+            <GameIcon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
           </button>
         </nav>
         {mode==='plant'&&!panel&&seed&&<SeedBag lang={lang} seed={seed} expanded={seedTrayOpen} toggle={toggleSeedTray}/>}
@@ -539,21 +548,21 @@ export function App() {
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}
       }}>
         {(['build','missions','coast'] as const).map(id=>
-          <button key={id} onClick={()=>selectPanel(id)}><Icon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
+          <button key={id} onClick={()=>selectPanel(id)}><GameIcon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:undefined}
-        compact={panel==='context'&&row?.kind==='plot'} side={panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} close={closePanel}
+        compact={panel==='context'&&row?.kind==='plot'} side={panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
         fallbackFocus={()=>menuButton.current}>
         {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
-        {panel==='coast' && <CoastPanel {...props}/>}
+        {panel==='coast' && <CoastPanel {...props} tab={coastTab} setTab={setCoastTab}/>}
         {panel==='inventory' && <Inventory {...props}/>}
         {panel==='build' && <Build {...props} choose={beginBuild} land={()=>{setLandZone(undefined);setPanel('land')}}/>}
         {panel==='land' && <Land {...props} highlight={landZone}/>}
         {panel==='orders' && <Orders {...props} openSource={source=>{
           if(source==='market'){selectPanel('shop');return}
-          if(source==='coast'){selectPanel('coast');return}
+          if(source==='coast'){setCoastTab('fish');selectPanel('coast');return}
           const owned=game.objects.find(object=>object.definition===source)
           if(owned){setContextSide('right');select(owned.id);setPanel('context');map.current?.focus(owned)}
           else selectPanel('build')

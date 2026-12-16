@@ -4,3 +4,4 @@ Legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 Original raster source: tools/draw_sprites.py
 Supporting original art modules: tools/farm_terrain_art.py, tools/farm_botany_art.py,
 tools/farm_animal_art.py, tools/farm_decoration_art.py and tools/farm_item_art.py.
+Original interface icons: tools/farm_ui_art.py.

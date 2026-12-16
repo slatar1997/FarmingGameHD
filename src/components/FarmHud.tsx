@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef } from 'react'
 import { cropIndex, crops, maxLevel } from '../data/catalogue'
 import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
 import { useFarm } from '../store/farm'
-import { Meter, SpriteIcon } from './GameUI'
+import { GameIcon, Meter, SpriteIcon } from './GameUI'
 import { Icon } from './icons'
 import { duration, label, tr, type Locale } from './labels'
 
@@ -26,7 +26,7 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progr
       </button>
       <button className="hud-chip coin-chip" data-flight-target="coins" onClick={market} aria-label={tr(lang,'Market','ตลาด')}
         aria-description={coins.toLocaleString(lang)+' '+tr(lang,'coins','เหรียญ')}>
-        <span className="coin-emblem"><Icon name="coin"/></span><span className="resource-copy">
+        <span className="coin-emblem"><GameIcon name="coin"/></span><span className="resource-copy">
           <strong>{coins.toLocaleString(lang)}</strong><small>{tr(lang,'Market','ตลาด')}</small>
         </span>
       </button>
