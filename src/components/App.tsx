@@ -598,7 +598,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       {!panel&&!offer&&<UpdateNotice lang={lang}/>}
       <AutosaveNotice lang={lang}/>
       {climateNotice&&!panel&&<div className="climate-toast" role="status">{climateName(lang,climate)}</div>}
-      {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
+      {(returned>0 || !['ready','loading','validating'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
          saveStatus==='corrupt'?tr(lang,'Save could not be opened. Export recovery data in Settings.','เปิดเซฟไม่ได้ ส่งออกข้อมูลกู้คืนได้ในการตั้งค่า'):
          saveStatus==='backup'?tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว'):

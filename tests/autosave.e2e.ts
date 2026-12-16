@@ -101,6 +101,8 @@ test('saves on backgrounding, keeps a waiting reader from autosaving and flushes
     }
   })
   await other.goto('/')
+  await expect(other.locator('.map-hud')).toBeVisible()
+  await other.clock.runFor(500)
   await expect(other.getByText('This farm is open in another tab.')).toBeVisible()
   // Playwright advances the shared browser clock, so observe writes from the reader itself.
   await other.clock.fastForward(interval*2)

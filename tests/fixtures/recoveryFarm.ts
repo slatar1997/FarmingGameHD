@@ -64,10 +64,12 @@ export async function storedFarm(page:Page){
       req.onsuccess=()=>resolve(req.result)
       req.onerror=()=>reject(req.error)
     })
-    const [primary,index,keys]=await Promise.all([get(store.get('primary')),get(store.get('farm-session')),get(store.getAllKeys())])
+    const [primary,index,keys,ownership]=await Promise.all([
+      get(store.get('primary')),get(store.get('farm-session')),get(store.getAllKeys()),get(store.get('farm-writer')),
+    ])
     const checkpoints=await Promise.all(keys.filter(key=>String(key).startsWith('farm-preserved:update:')).map(key=>get(store.get(key))))
     const autosaves=await Promise.all(keys.filter(key=>String(key).startsWith('farm-preserved:auto:')).map(key=>get(store.get(key))))
     db.close()
-    return {primary,index,keys,checkpoints,autosaves}
+    return {primary,index,keys,ownership,checkpoints,autosaves}
   })
 }

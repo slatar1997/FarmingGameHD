@@ -21,10 +21,23 @@ function Session(){
   const fullscreen=useGameFullscreen(host)
   const active=useSaves(state=>state.index?.active)
   const hydrated=useSaves(state=>state.hydrated)
+  const status=useSaves(state=>state.status)
   useEffect(()=>{
-    verifyUpdate(receipt)
     finishSaveStartup()
+    if(!receipt) return
+    const verify=()=>{
+      const {status}=useSaves.getState()
+      if(status==='validating'||status==='read-only') return false
+      verifyUpdate(receipt)
+      return true
+    }
+    if(verify()) return
+    const unsubscribe=useSaves.subscribe(()=>{if(verify()) unsubscribe()})
+    return unsubscribe
   },[])
+  if(!hydrated&&status==='validating') return <main className="boot-status" role="status">
+    {tr(loadPreferences().lang,'Loading saved farm…','กำลังโหลดฟาร์ม…')}
+  </main>
   return hydrated?<App key={active} fullscreen={fullscreen}/>:<SaveRecovery/>
 }
 

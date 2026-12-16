@@ -17,6 +17,12 @@ export const useSaves=create<{
 
 const storeName='snapshots'
 const writerLock='farm-village/save-writer'
+const ownerKey='farm-writer'
+const ownershipSignal='farm-village/save-signal'
+const leaseDuration=15_000
+const heartbeatInterval=4_000
+const retryInterval=400
+type Ownership={token:string;native:boolean;expires:number}
 const indexKey='farm-session'
 const archiveKey=(id:string)=>'farm-slot:'+id
 const parts=['primary','backup','recovery'] as const
@@ -32,26 +38,67 @@ let booting=true
 let database:IDBDatabase|undefined
 let index:SaveIndex|undefined
 let revision=0
-let writer=false
+let owner:Ownership|undefined
 let unlockWriter:(()=>void)|undefined
-let waitingForWriter=false
+let acquiring:Promise<void>|undefined
+let retryTimer:number|undefined
+let heartbeat:number|undefined
+let suspended=false
 let transferring=false
+let lifecycle=0
+let contention=0
+let nativeLocks=true
 let ownershipChannel:BroadcastChannel|undefined
+let observedLease:{token:string;checked:number;heard:number}|undefined
+type OwnershipMessage='takeover'|'released'|{kind:'probe'|'present';token:string}
 
-function holdWriter(){
-  return new Promise<void>(resolve=>{unlockWriter=resolve})
+function sendOwnership(message:OwnershipMessage){
+  try{
+    if(ownershipChannel) ownershipChannel.postMessage(message)
+    else localStorage.setItem(ownershipSignal,JSON.stringify({message,nonce:crypto.randomUUID()}))
+  }catch{ /* The browser lock and the expiring record remain authoritative. */ }
+}
+
+function receiveOwnership(message:OwnershipMessage){
+  if(message==='takeover') void yieldSaveOwnership()
+  else if(message==='released'&&!transferring) void refreshOwnership()
+  else if(typeof message==='object'&&message?.kind==='probe'&&owner?.token===message.token&&availableToWrite()){
+    sendOwnership({kind:'present',token:message.token})
+  }else if(typeof message==='object'&&message?.kind==='present'&&observedLease?.token===message.token){
+    observedLease.heard=Date.now()
+    if(!owner&&!suspended){
+      contention=2
+      useSaves.setState({status:'read-only',canManage:false})
+    }
+  }
+}
+
+function availableToWrite(){
+  return !!owner&&!suspended&&!transferring
 }
 
 function relinquishWriter(){
-  writer=false
+  const previous=owner
+  owner=undefined
+  automaticWrite=undefined
+  if(heartbeat!==undefined) window.clearInterval(heartbeat)
+  heartbeat=undefined
   useFarm.setState({writable:false})
-  useSaves.setState({status:'read-only',canManage:false})
+  useSaves.setState({status:'validating',canManage:false})
   const unlock=unlockWriter
   unlockWriter=undefined
+  const opened=database
+  if(previous&&opened){
+    // Queue the conditional deletion before releasing the browser lock. An older cleanup
+    // can only delete its own token, even if a new document has already taken ownership.
+    void editOwnership(opened,current=>current?.token===previous.token?null:undefined)
+      .then(()=>sendOwnership('released')).catch(()=>{})
+  }
   unlock?.()
 }
+
 let raw:unknown
-let pending:{game:Game; checkpoint?:string; automatic:boolean; complete:Array<(saved:boolean)=>void>}|undefined
+let pending:{token:string;game:Game; checkpoint?:string; automatic:boolean; complete:Array<(saved:boolean)=>void>}|undefined
 let draining=false
 let recoveryConfirmed=false
 let playable=false
@@ -80,13 +127,26 @@ function completed(transaction:IDBTransaction){
   })
 }
 
-async function acquireWriter(){
-  if(!navigator.locks) return true
-  return new Promise<boolean>(resolve=>{
+async function editOwnership(opened:IDBDatabase,edit:(current?:Ownership)=>Ownership|null|undefined){
+  const transaction=opened.transaction(storeName,'readwrite')
+  const done=completed(transaction)
+  void done.catch(()=>{})
+  const store=transaction.objectStore(storeName)
+  return requestValue<Ownership|undefined>(store.get(ownerKey)).then(async current=>{
+    const next=edit(current)
+    if(next) store.put(next,ownerKey)
+    else if(next===null) store.delete(ownerKey)
+    await done
+    return next
+  })
+}
+
+function acquireNative():Promise<(() => void)|null>{
+  return new Promise((resolve,reject)=>{
     void navigator.locks.request(writerLock,{ifAvailable:true},lock=>{
-      resolve(!!lock)
-      if(lock) return holdWriter()
-    }).catch(()=>resolve(false))
+      if(!lock){resolve(null);return}
+      return new Promise<void>(release=>resolve(release))
+    }).catch(reject)
   })
 }
 
@@ -122,27 +182,35 @@ function publish(records:Records,next:SaveIndex,game?:Game,backup=false){
   playable=!!game
   const now=Date.now()
   if(game) useFarm.getState().load(game)
-  useSaves.setState({index:next,autosave:undefined,hydrated:!!game,canManage:writer,hasBackup:'game' in checkSave(records.backup?.game),
+  useSaves.setState({index:next,autosave:undefined,hydrated:!!game,canManage:availableToWrite(),hasBackup:'game' in checkSave(records.backup?.game),
     returned:game?readySince(game,game.lastTime,now):0,
-    status:!writer?'read-only':!game?'corrupt':backup?'backup':'ready'})
-  useFarm.setState({writable:!booting&&writer&&!!game&&!useSaves.getState().busy})
+    status:!availableToWrite()?(contention>=2?'read-only':'validating'):!game?'corrupt':backup?'backup':'ready'})
+  useFarm.setState({writable:!booting&&availableToWrite()&&!!game&&!useSaves.getState().busy})
 }
 
 /** Guard the active pointer and snapshot together, including browsers without Web Locks. */
 async function mutate<T>(operation:(store:IDBObjectStore,active:Records)=>T|Promise<T>):Promise<T>{
-  if(!database||!writer||!index) throw Error('No save writer')
+  const token=owner?.token
+  if(!database||!token||!index) throw Error('No save writer')
   const transaction=database.transaction(storeName,'readwrite')
   const done=completed(transaction)
   void done.catch(()=>{})
   const store=transaction.objectStore(storeName)
   try{
-    const [active,current]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
-    if(current?.active!==diskActive||(active.primary?.revision??0)!==revision){
-      relinquishWriter()
+    const [active,current,persistedOwner]=await Promise.all([readActive(store),
+      requestValue<SaveIndex|undefined>(store.get(indexKey)),requestValue<Ownership|undefined>(store.get(ownerKey))])
+    if(persistedOwner?.token!==token||
+      current?.active!==diskActive||(active.primary?.revision??0)!==revision){
+      if(owner?.token===token){
+        relinquishWriter()
+        scheduleAcquisition()
+      }
       throw Error('Another tab saved first')
     }
+    store.put({...persistedOwner,expires:Date.now()+leaseDuration},ownerKey)
     const result=await operation(store,active)
     await done
+    if(owner?.token!==token) throw Error('Save ownership changed')
     return result
   }catch(error){
     try{transaction.abort()}catch{ /* Already finished. */ }
@@ -217,7 +285,7 @@ async function drainSaves(){
     const batch=pending
     pending=undefined
     let saved=false
-    try{saved=await write(batch.game,batch.checkpoint,batch.automatic)}catch{if(writer&&!batch.automatic) useSaves.setState({status:playable?'error':'corrupt'})}
+    try{if(batch.token===owner?.token) saved=await write(batch.game,batch.checkpoint,batch.automatic)}catch{if(batch.token===owner?.token&&!batch.automatic) useSaves.setState({status:playable?'error':'corrupt'})}
     for(const complete of batch.complete) complete(saved)
   }
   draining=false
@@ -225,24 +293,33 @@ async function drainSaves(){
 
 function enqueue(game:Game,checkpoint?:string,automatic=false):Promise<boolean>{
   return new Promise(complete=>{
+    const token=owner?.token
+    if(!token){complete(false);return}
+    if(pending&&pending.token!==token){
+      for(const cancelled of pending.complete) cancelled(false)
+      pending=undefined
+    }
     if(pending){
       pending.game=game
       pending.checkpoint=checkpoint??pending.checkpoint
       pending.automatic=!pending.checkpoint&&(automatic||pending.automatic)
       pending.complete.push(complete)
-    }else pending={game,checkpoint,automatic,complete:[complete]}
+    }else pending={token,game,checkpoint,automatic,complete:[complete]}
     if(!draining) void drainSaves()
   })
 }
 
-async function restoreActive(database:IDBDatabase){
-  const transaction=database.transaction(storeName,writer?'readwrite':'readonly')
+async function restoreActive(database:IDBDatabase,token?:string){
+  const transaction=database.transaction(storeName,token?'readwrite':'readonly')
   const done=completed(transaction)
   void done.catch(()=>{})
   const store=transaction.objectStore(storeName)
-  const [records,savedIndex,keys]=await Promise.all([
+  const [records,savedIndex,keys,persistedOwner]=await Promise.all([
     readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey)),requestValue(store.getAllKeys()),
+    requestValue<Ownership|undefined>(store.get(ownerKey)),
   ])
+  const writer=!!token&&persistedOwner?.token===token&&owner?.token===token
+  if(token&&!writer) throw Error('Save ownership changed while loading')
   diskActive=savedIndex?.active
   const slots=Array.isArray(savedIndex?.slots)?savedIndex.slots.filter(slot=>slot&&typeof slot.id==='string'&&typeof slot.name==='string'):[]
   const archives=keys.filter(key=>typeof key==='string'&&key.startsWith('farm-slot:')) as string[]
@@ -298,58 +375,143 @@ async function restoreActive(database:IDBDatabase){
     diskActive=active
   }
   await done
+  if(token&&owner?.token!==token) return
   if(!writer&&!diskActive&&active) recovered=undefined
   publish(records,next,recovered?.game,recovered?.backup)
 
 }
 
-function waitForWriter(){
-  const opened=database
-  if(!opened || !navigator.locks || waitingForWriter || useSaves.getState().status!=='read-only') return
-  waitingForWriter=true
-  void navigator.locks.request(writerLock,async()=>{
-    waitingForWriter=false
-    if(database!==opened || useSaves.getState().status!=='read-only') return
-    try {
-      writer=true
-      // Reload the latest saved slot before allowing commands in this tab.
-      await restoreActive(opened)
-      if(writer) await holdWriter()
-    } catch {
-      relinquishWriter()
-      useSaves.setState({status:'error'})
-    }
-  }).catch(()=>{waitingForWriter=false})
+function scheduleAcquisition(){
+  if(retryTimer!==undefined||suspended||owner||!database) return
+  retryTimer=window.setTimeout(()=>{
+    retryTimer=undefined
+    void refreshOwnership()
+  },retryInterval)
 }
 
-async function yieldSaveOwnership(leaving=false){
-  if(!writer || transferring || useSaves.getState().busy) return
-  const shouldAutosave=leaving&&canAutosave()
+function refreshOwnership():Promise<void>{
+  if(acquiring) return acquiring
+  const opened=database
+  if(!opened||suspended||owner) return Promise.resolve()
+  const turn=lifecycle
+  acquiring=(async()=>{
+    let release:(()=>void)|null=null
+    try{
+      if(nativeLocks&&navigator.locks){
+        try{release=await acquireNative()}
+        catch(error){
+          if(!(error instanceof DOMException)||!['SecurityError','NotSupportedError'].includes(error.name)) throw error
+          nativeLocks=false
+        }
+      }
+      if(turn!==lifecycle||suspended||database!==opened) return
+      const needsNative=nativeLocks&&!!navigator.locks
+      const candidate={token:crypto.randomUUID(),native:!!release,expires:Date.now()+leaseDuration}
+      let blockedToken:string|undefined
+      const claimed=(!needsNative||release)&&await editOwnership(opened,current=>{
+        // Acquiring the native lock proves that the previous native holder has left.
+        const now=Date.now()
+        const live=current&&typeof current.token==='string'&&Number.isFinite(current.expires)&&
+          current.expires>now&&current.expires<=now+leaseDuration
+        if(!live||(release&&current.native===true)) return {...candidate,expires:now+leaseDuration}
+        blockedToken=current.token
+      })
+      if(claimed){
+        owner=candidate
+        unlockWriter=release??undefined
+        release=null
+        if(turn!==lifecycle||suspended||database!==opened){relinquishWriter();return}
+        contention=0
+        observedLease=undefined
+        await restoreActive(opened,candidate.token)
+        if(owner?.token===candidate.token){
+          heartbeat=window.setInterval(()=>{
+            if(suspended||owner?.token!==candidate.token) return
+            void editOwnership(opened,current=>current?.token===candidate.token?
+              {...current,expires:Date.now()+leaseDuration}:undefined).then(renewed=>{
+              if(!renewed&&owner?.token===candidate.token){
+                relinquishWriter()
+                scheduleAcquisition()
+              }
+            }).catch(()=>{
+              if(owner?.token===candidate.token){
+                relinquishWriter()
+                scheduleAcquisition()
+              }
+            })
+          },heartbeatInterval)
+        }
+      }else if(turn===lifecycle&&!suspended){
+        if(blockedToken){
+          const now=Date.now()
+          if(observedLease?.token!==blockedToken) observedLease={token:blockedToken,checked:-Infinity,heard:-Infinity}
+          if(now-observedLease.checked>=1_200){
+            observedLease.checked=now
+            sendOwnership({kind:'probe',token:blockedToken})
+          }
+          // A record alone could belong to an interrupted document. While it expires,
+          // keep the UI neutral unless that writer answers from a live document.
+          contention=now-observedLease.heard<2_400?2:0
+        }else contention++
+        if(!index) await restoreActive(opened)
+        else useSaves.setState({status:contention>=2?'read-only':'validating',canManage:false})
+      }
+    }catch{
+      if(turn===lifecycle&&database===opened){
+        relinquishWriter()
+        useSaves.setState({status:'error'})
+      }
+    }finally{
+      release?.()
+    }
+  })().finally(()=>{
+    acquiring=undefined
+    scheduleAcquisition()
+  })
+  return acquiring
+}
+
+async function yieldSaveOwnership(){
+  if(!owner||transferring||suspended||useSaves.getState().busy) return
   transferring=true
-  const wasPlayable=useFarm.getState().writable
+  const token=owner.token
+  const wasWritable=useFarm.getState().writable
   useFarm.setState({writable:false})
-  try {
-    if(!wasPlayable || !recoveryConfirmed || await (shouldAutosave?saveAutomatically():enqueue(snapshot()))) relinquishWriter()
-    else if(writer) useFarm.setState({writable:wasPlayable})
-  } finally {transferring=false}
+  try{
+    if(!wasWritable||!recoveryConfirmed||await enqueue(snapshot())){
+      if(owner?.token===token) relinquishWriter()
+    }
+  }finally{
+    transferring=false
+    useFarm.setState({writable:availableToWrite()&&playable&&!useSaves.getState().busy})
+    // Give the requesting document a turn before this tab tries again.
+    scheduleAcquisition()
+  }
+}
+
+function suspendSaves(){
+  if(suspended) return
+  ++lifecycle
+  if(canAutosave()) void saveAutomatically()
+  suspended=true
+  contention=0
+  // Do not wait for an asynchronous save callback in a document about to be frozen.
+  relinquishWriter()
+}
+
+function resumeSaves(){
+  if(document.hidden) return
+  if(suspended){
+    suspended=false
+    ++lifecycle
+  }
+  void refreshOwnership()
 }
 
 export async function playInThisTab(){
-  if(!database || useSaves.getState().status!=='read-only' || transferring) return
-  if(navigator.locks){
-    waitForWriter()
-    ownershipChannel?.postMessage('takeover')
-    return
-  }
-  // IndexedDB's revision check still fences stale writes on browsers without Web Locks.
-  transferring=true
-  try {
-    writer=true
-    await restoreActive(database)
-  } catch {
-    relinquishWriter()
-    useSaves.setState({status:'error'})
-  } finally {transferring=false}
+  if(!database||useSaves.getState().status!=='read-only'||transferring) return
+  sendOwnership('takeover')
+  await refreshOwnership()
 }
 
 export async function startSaves(expected?:string){
@@ -357,32 +519,35 @@ export async function startSaves(expected?:string){
   try{
     database=await openDatabase()
     database.onversionchange=()=>{
-      database?.close()
+      const opened=database
       database=undefined
       relinquishWriter()
+      opened?.close()
       useSaves.setState({canManage:false,status:'error'})
     }
     useSaves.setState({status:'validating'})
-    writer=await acquireWriter()
-    await restoreActive(database)
     if(typeof BroadcastChannel!=='undefined'){
       ownershipChannel=new BroadcastChannel(writerLock)
-      ownershipChannel.onmessage=event=>{
-        if(event.data==='takeover') void yieldSaveOwnership()
-      }
-    }
-    waitForWriter()
-    window.addEventListener('pagehide',()=>{void yieldSaveOwnership(true)})
-    document.addEventListener('freeze',()=>{void yieldSaveOwnership(true)})
-    window.addEventListener('pageshow',event=>{if(event.persisted) waitForWriter()})
+      ownershipChannel.onmessage=event=>receiveOwnership(event.data)
+    }else window.addEventListener('storage',event=>{
+      if(event.key!==ownershipSignal||!event.newValue) return
+      try{receiveOwnership(JSON.parse(event.newValue).message)}catch{ /* Ignore unrecognized signals. */ }
+    })
+    window.addEventListener('pagehide',suspendSaves)
+    document.addEventListener('freeze',suspendSaves)
+    window.addEventListener('pageshow',resumeSaves)
+    document.addEventListener('resume',resumeSaves)
     useFarm.subscribe((next,old)=>{
       if(next.writable!==old.writable) syncAutosaveTimer()
     })
     useSaves.subscribe(syncAutosaveTimer)
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&canAutosave()) void saveAutomatically()
-      if(!document.hidden) waitForWriter()
+      if(!document.hidden) resumeSaves()
+      else if(!useSaves.getState().busy) suspendSaves()
     })
+    suspended=document.hidden
+    if(suspended) await restoreActive(database)
+    else await refreshOwnership()
   }catch{
     relinquishWriter()
     useSaves.setState({status:'error'})
@@ -392,7 +557,7 @@ export async function startSaves(expected?:string){
 export function finishSaveStartup(){
   booting=false
   if(playable&&index?.active===expectedSave) expectedSave=undefined
-  useFarm.setState({writable:writer&&playable&&!useSaves.getState().busy})
+  useFarm.setState({writable:availableToWrite()&&playable&&!useSaves.getState().busy})
 }
 
 function snapshot(){
@@ -402,7 +567,7 @@ function snapshot(){
 
 function canAutosave(){
   const {status,busy,hydrated}=useSaves.getState()
-  return !booting&&writer&&!transferring&&hydrated&&playable&&recoveryConfirmed&&!busy&&
+  return !booting&&availableToWrite()&&hydrated&&playable&&recoveryConfirmed&&!busy&&
     useFarm.getState().writable&&(status==='ready'||status==='error')
 }
 
@@ -410,9 +575,10 @@ function saveAutomatically():Promise<boolean>{
   const slotId=index?.active
   if(!slotId) return Promise.resolve(false)
   const game=useFarm.getState().game
+  const token=owner?.token
   if(automaticWrite?.slotId===slotId&&automaticWrite.game===game) return automaticWrite.result
   const result=enqueue(snapshot(),undefined,true).then(ok=>{
-    if(index?.active===slotId&&!useSaves.getState().busy) useSaves.setState({autosave:{ok,at:Date.now()}})
+    if(token===owner?.token&&index?.active===slotId&&!useSaves.getState().busy) useSaves.setState({autosave:{ok,at:Date.now()}})
     return ok
   }).finally(()=>{
     if(automaticWrite?.result===result) automaticWrite=undefined
@@ -438,7 +604,8 @@ export function flushSave(){
 }
 
 function begin(){
-  if(!writer||transferring||useSaves.getState().busy) return false
+  const {busy,canManage}=useSaves.getState()
+  if(!availableToWrite()||!canManage||busy) return false
   useSaves.setState({busy:true})
   useFarm.setState({writable:false})
   return true
@@ -446,7 +613,8 @@ function begin(){
 
 export function releaseSave(){
   useSaves.setState(state=>({busy:false,status:state.status==='updating'?'ready':state.status}))
-  useFarm.setState({writable:writer&&playable})
+  useFarm.setState({writable:availableToWrite()&&playable})
+  if(document.hidden) suspendSaves()
 }
 
 /** Publish a quick claim only after its authoritative action result is durable. */
