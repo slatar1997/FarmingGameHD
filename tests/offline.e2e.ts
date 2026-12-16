@@ -43,5 +43,7 @@ test('only one tab writes and invalid imports leave the active farm intact', asy
   await expect(second.getByText('This farm is open in another tab.')).toBeVisible()
   await second.getByRole('button',{name:'Settings',exact:true}).click()
   await expect(second.locator('input[type=file]')).toBeDisabled()
+  await expect(second.getByRole('button',{name:'Save Game',exact:true})).toBeDisabled()
+  await expect(second.getByRole('button',{name:'New Game',exact:true})).toBeDisabled()
   await second.close()
 })

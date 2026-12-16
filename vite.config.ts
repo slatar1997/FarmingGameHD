@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { version } from './package.json'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,11 +13,22 @@ const artIds=Object.keys(art)
 if(Object.entries(art).some(([id,asset])=>asset.path!=='/assets/'+id+'.png')){
   throw Error('The sprite path must match its asset ID.')
 }
-export default defineConfig(({mode})=>({
-  define:{__FARM_SPRITE_IDS__:JSON.stringify(artIds)},
+export default defineConfig(({mode,command})=>{
+  const build={version,id:command==='build'?Date.now().toString(36)+'-'+randomUUID().slice(0,8):'dev'}
+  const workerMetadata='worker-build-'+build.id+'.js'
+  return {
+  define:{__FARM_SPRITE_IDS__:JSON.stringify(artIds),__FARM_BUILD__:JSON.stringify(build)},
   base:mode==='pages'?'/FarmingGameHD/':'/',
-  plugins: [react(), tailwindcss(), VitePWA({
-    registerType:'prompt',
+  plugins: [react(), tailwindcss(), {
+    name:'farm-build-metadata',apply:'build',
+    generateBundle(){
+      this.emitFile({type:'asset',fileName:'version.json',source:JSON.stringify(build)})
+      this.emitFile({type:'asset',fileName:workerMetadata,source:
+        `self.addEventListener('message', event => { if(event.data?.type === 'FARM_BUILD') event.ports[0]?.postMessage(${JSON.stringify(build)}); });`})
+      if(mode==='pages') this.emitFile({type:'asset',fileName:'.nojekyll',source:''})
+    },
+  }, VitePWA({
+    registerType:'prompt',injectRegister:false,
     manifest:{
       name:'Farm Village',short_name:'Farm Village',description:'An offline isometric farming game.',
       display:'standalone',orientation:'landscape',theme_color:'#29483d',background_color:'#29483d',
@@ -23,8 +36,10 @@ export default defineConfig(({mode})=>({
     },
     workbox:{globPatterns:['**/*.{js,css,html,png,webp,woff,woff2,json,txt,mp3,ogg,wav,webmanifest}'],
       // Sprite identifiers and atlas frames are already compiled into the cached game bundle.
-      globIgnores:['**/node_modules/**/*','assets/assets-manifest.json','assets/scene-atlas.json',...atlasSources],
+      importScripts:[workerMetadata],
+      globIgnores:['version.json','worker-build-*.js','**/node_modules/**/*','assets/assets-manifest.json','assets/scene-atlas.json',...atlasSources],
       cleanupOutdatedCaches:true,clientsClaim:true,dontCacheBustURLsMatching:/-[A-Za-z0-9_-]{8}\.[^.]+$/},
   })],
   build:{rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/')) return 'three'}}}},
-}))
+  }
+})

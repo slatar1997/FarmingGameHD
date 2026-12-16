@@ -1,2 +1,33 @@
 # Save and offline
-IndexedDB versioned atomic snapshot and last-known-good backup; serialized writes after mutations, visibility save best effort. Validate import before replacing with confirmation; migration failure keeps old save. Single active writer or explicit read-only second tab. Absolute timestamps and scheduled queue end times; effective clock clamps rollback to last observed time. Offline not cheat-proof. No infinite automatic production. PWA cache all necessary local resources; offline-ready only after cache success. Save before update; preserve IndexedDB across cache updates. Test corrupted save, quota failure, interrupted write, reload and airplane mode.
+
+Farm Village keeps its saves in IndexedDB on the current browser and site origin. The existing `farm-village` database and `snapshots` store remain in use. Saves retain game schema 1, including world objects, timers, quests and coastal state. Player preferences stay in their existing local storage entry.
+
+## Starting and switching farms
+
+Startup shows a loading state and keeps commands and autosave disabled until the session opens. The `farm-session` record identifies the active farm and lists its save ID, farm name, player level, creation date, last durable save date and schema version. An existing single-farm save receives a stable ID on first open. Its earliest available save timestamp supplies its creation date. Existing primary, backup and recovery records stay intact.
+
+- **Continue Game** closes Settings and resumes the active farm. Normal refresh and browser reopening resume it automatically.
+- **Load Game** displays each farm's metadata before switching. The outgoing farm is saved first when it is playable. The outgoing snapshot and backups, incoming snapshots and active pointer are then exchanged in one IndexedDB transaction. Invalid target data or a failed write leaves the active farm in place.
+- **New Game** requires confirmation and creates a separate ID with the default farm. The outgoing farm remains available in Load Game.
+- **Import save** parses and validates the JSON before asking to replace the current farm. It keeps that slot's identity and saves the outgoing farm as its backup. **Export save** continues to produce compatible game JSON.
+- A valid backup can open when the primary is damaged. Settings also offers an explicit backup restore with confirmation. If neither record can open, gameplay stays locked and Settings offers recovery export, import, another slot or a confirmed new game. Corrupted raw records remain available for recovery.
+
+Game commands enqueue complete snapshots promptly. The queue coalesces waiting autosaves while keeping transactions serial. An active-pointer and revision check guards against cross-tab writes, backed by the browser's Web Lock where available. A second tab stays read-only. The manual **Save Game** button uses the same queue. A best-effort visibility save supplements gameplay autosaves. The game uses saved timestamps to process offline work and never replays production rewards on reload.
+
+## Published build updates
+
+The previous Save & updates shortcut only scrolled to controls near the bottom of Settings. The update action appeared only after an existing worker update event, and it reloaded on an activation state without checking which controller or app build had taken over. Every bundle displayed the same package version.
+
+Settings now shows the running package version and a unique build ID, along with separate **Check for Updates** and **Update Game** actions. The scrollable settings body has a fixed header and Save Game footer. The Actions, progress and recovery messages are localized in Thai and English.
+
+Each production build emits its compiled ID, a scoped worker identity script and a public `version.json`. The version check uses a unique query and `cache: no-store`. Workbox excludes this manifest from precaching. A site that has yet to publish version metadata reports that a newer published build could not be verified. Source branch commits do not affect the update check.
+
+Applying an update checks the published ID again, waits for the matching installed or waiting worker, freezes game commands and flushes and verifies the active save. It records the expected build and save IDs in a one-use session receipt. It then asks the worker to activate and waits for the matching controller before one reload. Startup reports success only if the running build ID matches and the same active save restores successfully. A mismatch surfaces an error without an automatic retry or reload. Download, connectivity and save failures offer retry and preserve the playable session.
+
+Workbox owns precache installation and cleanup. It removes superseded precache entries within the application scope. The update path leaves IndexedDB, browser preferences and unrelated caches intact.
+
+## Verification
+
+The real update test serves two distinct production artifacts at `/FarmingGameHD/`. It verifies fresh version metadata even with a stale cached response, interrupted asset download and retry, failed IndexedDB flush and retry, one controller-driven reload, the same active save ID and progress in Build B, and an offline reload. The session and layout tests cover legacy migration, slot isolation, import, recovery, reopening, multi-tab protection, one-time offline rewards and the settings footer at multiple landscape sizes and UI scales.
+
+Tested in Chromium. Physical phone and installed-PWA behavior remain to be verified. A version of the game published before this release lacks the new manual update controls and metadata check. Those become available after the first rollout of a compatible Pages build.

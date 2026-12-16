@@ -1,30 +1,47 @@
-import { useRef, useState } from 'react'
-import { version } from '../../package.json'
+import { useEffect, useRef, useState } from 'react'
 import type { Game } from '../game/core/state'
 import type { Preferences } from '../storage/preferences'
 import { defaultUiSize, uiSizeOptions } from '../storage/uiSizing'
-import { applyUpdate, useOffline } from '../storage/pwa'
-import { exportSave, replaceSave, useSaves } from '../storage/saves'
+import { applyUpdate, checkForUpdates, runningBuild, useOffline } from '../storage/pwa'
+import { exportSave, flushSave, loadSave, newSave, replaceSave, restoreBackup, useSaves, type SaveInfo } from '../storage/saves'
 import { parseSave } from '../storage/validate'
 import { Status } from './GameUI'
-import { Icon } from './icons'
-import { label, tr } from './labels'
+import { label, tr, type Locale } from './labels'
 
-export function Settings({value,change}:{value:Preferences;change:(next:Preferences)=>void}){
+export function Settings({value,change,close}:{value:Preferences;change:(next:Preferences)=>void;close:()=>void}){
   const {lang}=value
   const [pending,setPending]=useState<Game>()
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
-  const [updating,setUpdating]=useState(false)
+  const [view,setView]=useState<'load'|'new'|'backup'>()
   const importRequest=useRef(0)
-  const saveControls=useRef<HTMLElement>(null)
+  const prompt=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(view||pending) prompt.current?.scrollIntoView({block:'nearest'})
+  },[view,pending])
   const replacing=useRef(false)
-  const saves=useSaves(state=>state.status)
+  const {status:saves,index,busy:saving,canManage,hasBackup}=useSaves()
   const offline=useOffline()
-  const canImport=saves!=='read-only'&&saves!=='loading'&&!busy
+  const active=index?.slots.find(slot=>slot.id===index.active)
+  const canImport=canManage&&!busy&&!saving&&!updateBusy(offline.status)
+  function showSaves(next:typeof view){
+    ++importRequest.current
+    setPending(undefined)
+    setView(next)
+  }
+  async function manage(operation:()=>Promise<boolean>,success:string){
+    if(!canImport) return
+    setBusy(true)
+    try{
+      const ok=await operation()
+      setMessage(ok?success:tr(lang,'Could not open this save. Your farm data was kept.','เปิดเซฟนี้ไม่ได้ ข้อมูลฟาร์มยังอยู่'))
+      if(ok) setView(undefined)
+    }finally{setBusy(false)}
+  }
   async function readSave(file:File){
     const request=++importRequest.current
     setPending(undefined)
+    setView(undefined)
     setMessage('')
     try{
       const result=file.size<=3_000_000?parseSave(await file.text()):{error:'invalid'}
@@ -49,6 +66,65 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
     }
   }
   return <div className="settings">
+    <GameUpdate lang={lang} disabled={busy||saving}/>
+    <section className="settings-group farm-saves" aria-label={tr(lang,'Save management','จัดการเซฟ')}>
+      <h3>{tr(lang,'Save management','จัดการเซฟ')}</h3>
+      {saves==='backup'&&<p>{tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว')}</p>}
+      {active&&saves!=='corrupt'&&<FarmDetails info={active} lang={lang}/>}
+      <div className="actions">
+        <button disabled={!active||saves==='corrupt'||saving} onClick={close}>{tr(lang,'Continue Game','เล่นต่อ')}</button>
+        <button className="secondary" aria-expanded={view==='load'} onClick={()=>showSaves(view==='load'?undefined:'load')}>{tr(lang,'Load Game','โหลดเกม')}</button>
+        <button className="secondary" disabled={!canImport} onClick={()=>showSaves('new')}>{tr(lang,'New Game','เกมใหม่')}</button>
+      </div>
+      {view==='load'&&<div className="save-options" ref={prompt} role="group" aria-label={tr(lang,'Choose a farm','เลือกฟาร์ม')}>
+        <div className="save-options-header">
+          <h3>{tr(lang,'Choose a farm','เลือกฟาร์ม')}</h3>
+          <button className="secondary" onClick={()=>showSaves(undefined)}>{tr(lang,'Back','กลับ')}</button>
+        </div>
+        {index?.slots.map(slot=><article key={slot.id} className="save-slot">
+          <FarmDetails info={slot} lang={lang}/>
+          {slot.id===index.active?<small>{tr(lang,'Active slot','ช่องเซฟปัจจุบัน')}</small>:
+            <button disabled={!canImport} onClick={()=>void manage(()=>loadSave(slot.id),'')}>{tr(lang,'Load ','โหลด ')}{slot.name}</button>}
+        </article>)}
+      </div>}
+      {view==='new'&&<div className="import-confirm" ref={prompt} role="group" aria-label={tr(lang,'Confirm new game','ยืนยันเกมใหม่')}>
+        <p>{tr(lang,'Create a separate farm? Your other farms will stay in Load Game.','สร้างฟาร์มแยกหรือไม่ เซฟฟาร์มเดิมยังอยู่ในเมนูโหลดเกม')}</p>
+        <div className="actions">
+          <button disabled={!canImport} onClick={()=>void manage(newSave,'')}>{tr(lang,'Create farm','สร้างฟาร์ม')}</button>
+          <button className="secondary" onClick={()=>setView(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
+        </div>
+      </div>}
+      {hasBackup&&view!=='backup'&&<button className="secondary" disabled={!canImport} onClick={()=>showSaves('backup')}>
+        {tr(lang,'Recover backup','กู้คืนข้อมูลสำรอง')}
+      </button>}
+      {view==='backup'&&<div className="import-confirm" ref={prompt} role="group" aria-label={tr(lang,'Confirm backup recovery','ยืนยันการกู้คืนข้อมูลสำรอง')}>
+        <p>{tr(lang,'Restore the previous snapshot of this farm?','กลับไปใช้ข้อมูลสำรองก่อนหน้าของฟาร์มนี้หรือไม่')}</p>
+        <div className="actions">
+          <button disabled={!canImport} onClick={()=>void manage(restoreBackup,tr(lang,'Backup restored.','กู้คืนข้อมูลสำรองแล้ว'))}>{tr(lang,'Restore backup','กู้คืนข้อมูลสำรอง')}</button>
+          <button className="secondary" onClick={()=>setView(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
+        </div>
+      </div>}
+      <div className="actions">
+        <button onClick={()=>exportSave(saves==='corrupt')}>{saves==='corrupt'?tr(lang,'Export recovery data','ส่งออกข้อมูลกู้คืน'):tr(lang,'Export save','ส่งออกเซฟ')}</button>
+        <label className="file-button" data-disabled={!canImport}>{tr(lang,'Import save','นำเข้าเซฟ')}
+          <input type="file" accept=".json,application/json" disabled={!canImport} onChange={event=>{
+            const file=event.target.files?.[0]
+            event.target.value=''
+            if(file) void readSave(file)
+          }}/>
+        </label>
+      </div>
+      {pending&&<div className="import-confirm" ref={prompt} role="group" aria-label={tr(lang,'Confirm import','ยืนยันการนำเข้า')}>
+        <p><strong>{tr(lang,'Replace this farm with the imported save?','แทนที่ฟาร์มนี้ด้วยเซฟที่นำเข้าหรือไม่')}</strong></p>
+        <p>{tr(lang,'Imported farm','ฟาร์มที่นำเข้า')} · {tr(lang,'Level ','ระดับ ')}{pending.level} · {pending.coins.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')}</p>
+        <div className="actions">
+          <button disabled={!canImport} onClick={confirmImport}>{tr(lang,'Replace farm','แทนที่ฟาร์ม')}</button>
+          <button className="secondary" disabled={busy} onClick={()=>setPending(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
+        </div>
+      </div>}
+      {message&&<p className="settings-message" role="status">{message}</p>}
+    </section>
+
     <section className="settings-group ui-size">
       <div className="section-caption">
         <h3>{tr(lang,'UI Size','ขนาดหน้าจอเกม')}</h3>
@@ -64,15 +140,6 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
         <output aria-hidden="true">{value.uiSize[id]}%</output>
       </label>)}
     </section>
-    <div className="settings-shortcuts">
-      <Status tone={offline.ready?'ready':offline.error?'warning':'neutral'}>
-        {offline.ready?tr(lang,'Ready to play offline','พร้อมเล่นออฟไลน์'):offline.error?tr(lang,'Offline cache unavailable','แคชออฟไลน์ใช้ไม่ได้'):tr(lang,'Preparing offline play…','กำลังเตรียมโหมดออฟไลน์…')}
-      </Status>
-      <button className="secondary" onClick={()=>{
-        saveControls.current?.scrollIntoView({block:'start'})
-        saveControls.current?.focus({preventScroll:true})
-      }}><Icon name="inventory"/>{tr(lang,'Save & updates','เซฟและอัปเดต')}</button>
-    </div>
     <section className="settings-group">
       <h3>{tr(lang,'Graphics & accessibility','กราฟิกและการเข้าถึง')}</h3>
       <label>{tr(lang,'Graphics quality','คุณภาพกราฟิก')}<select value={value.quality}
@@ -110,39 +177,100 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
       <h3>{tr(lang,'Game preferences','การตั้งค่าเกม')}</h3>
       <button className="secondary wide" onClick={()=>change({...value,tutorialStep:0})}>{tr(lang,'Replay tutorial','เล่นบทสอนใหม่')}</button>
     </section>
-    <section className="settings-group" ref={saveControls} tabIndex={-1}
-      aria-label={tr(lang,'Save management','จัดการเซฟ')}>
-      <h3>{tr(lang,'Save management','จัดการเซฟ')}</h3>
-      {saves==='backup'&&<p>{tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว')}</p>}
-      <div className="actions">
-        <button onClick={()=>exportSave(saves==='corrupt')}>{saves==='corrupt'?tr(lang,'Export recovery data','ส่งออกข้อมูลกู้คืน'):tr(lang,'Export save','ส่งออกเซฟ')}</button>
-        <label className="file-button" data-disabled={!canImport}>{tr(lang,'Import save','นำเข้าเซฟ')}
-          <input type="file" accept=".json,application/json" disabled={!canImport} onChange={event=>{
-            const file=event.target.files?.[0]
-            event.target.value=''
-            if(file) void readSave(file)
-          }}/>
-        </label>
-      </div>
-      {pending&&<div className="import-confirm" role="group" aria-label={tr(lang,'Confirm import','ยืนยันการนำเข้า')}>
-        <p><strong>{tr(lang,'Replace this farm with the imported save?','แทนที่ฟาร์มนี้ด้วยเซฟที่นำเข้าหรือไม่')}</strong></p>
-        <p>{tr(lang,'Imported farm','ฟาร์มที่นำเข้า')} · {tr(lang,'Level ','ระดับ ')}{pending.level} · {pending.coins.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')}</p>
-        <div className="actions">
-          <button disabled={!canImport} onClick={confirmImport}>{tr(lang,'Replace farm','แทนที่ฟาร์ม')}</button>
-          <button className="secondary" disabled={busy} onClick={()=>setPending(undefined)}>{tr(lang,'Cancel','ยกเลิก')}</button>
-        </div>
-      </div>}
-      {message&&<p className="settings-message" role="status">{message}</p>}
-    </section>
-    <section className="settings-group">
-      <h3>{tr(lang,'Game information & updates','ข้อมูลเกมและการอัปเดต')}</h3>
-      <p>Farm Village v{version}</p>
-      {offline.update&&<button className="wide" disabled={updating||busy} onClick={async()=>{
-        setUpdating(true)
-        try{if(!await applyUpdate())setMessage(tr(lang,'Save failed. Update postponed.','บันทึกไม่สำเร็จ จึงเลื่อนการอัปเดต'))}
-        finally{setUpdating(false)}
-        saveControls.current?.scrollIntoView({block:'nearest'})
-      }}>{updating?tr(lang,'Saving…','กำลังบันทึก…'):tr(lang,'Save and update','บันทึกและอัปเดต')}</button>}
-    </section>
   </div>
+}
+
+function FarmDetails({info,lang}:{info:SaveInfo;lang:Locale}){
+  const date=new Intl.DateTimeFormat(lang==='th'?'th-TH':'en',{dateStyle:'short',timeStyle:'short'})
+  return <div className="farm-details" data-save-id={info.id}>
+    <strong>{info.name}</strong> · {tr(lang,'Level ','ระดับ ')}{info.level}
+    <small>{tr(lang,'Saved ','บันทึก ')}{date.format(info.savedAt)}</small>
+    <small>{tr(lang,'Created ','สร้าง ')}{date.format(info.createdAt)} · {tr(lang,'Schema ','รูปแบบเซฟ ')}{info.schemaVersion}</small>
+    <small title={info.id}>ID {info.id}</small>
+  </div>
+}
+
+type UpdateState=ReturnType<typeof useOffline.getState>
+const updateNames:Record<UpdateState['status'],readonly [string,string]>={
+  idle:['Check the published game build.','ตรวจสอบบิลด์เกมที่เผยแพร่แล้ว'],
+  checking:['Checking for updates…','กำลังตรวจสอบอัปเดต…'],
+  latest:['Latest published version installed.','ติดตั้งเวอร์ชันล่าสุดที่เผยแพร่แล้ว'],
+  available:['New version available.','มีเวอร์ชันใหม่'],
+  saving:['Saving progress…','กำลังบันทึกความคืบหน้า…'],
+  downloading:['Downloading update…','กำลังดาวน์โหลดอัปเดต…'],
+  applying:['Applying update…','กำลังติดตั้งอัปเดต…'],
+  restoring:['Restoring game session…','กำลังกู้คืนฟาร์ม…'],
+  complete:['Update completed.','อัปเดตสำเร็จ'],
+  failed:['Update failed.','อัปเดตไม่สำเร็จ'],
+  offline:['No internet connection. Try again when online.','ไม่มีอินเทอร์เน็ต ลองใหม่เมื่อเชื่อมต่อแล้ว'],
+  unpublished:['No newer published build could be verified.','ยังตรวจสอบบิลด์ใหม่ที่เผยแพร่ไม่ได้'],
+}
+const errors:Record<NonNullable<UpdateState['issue']>,readonly [string,string]>={
+  metadata:['Published version information could not be read.','อ่านข้อมูลเวอร์ชันที่เผยแพร่ไม่ได้'],
+  worker:['The download or cache setup did not finish.','ดาวน์โหลดหรือตั้งค่าแคชไม่เสร็จ'],
+  save:['Your farm could not be verified on disk.','ยืนยันเซฟที่บันทึกลงอุปกรณ์ไม่ได้'],
+  reload:['The expected build did not start.','บิลด์ที่ต้องการยังไม่เริ่มทำงาน'],
+  session:['The active farm could not be confirmed.','ยืนยันฟาร์มที่เล่นอยู่ไม่ได้'],
+  unsupported:['Offline updates are unavailable in this tab.','แท็บนี้ใช้อัปเดตแบบออฟไลน์ไม่ได้'],
+}
+const updateBusy=(status:UpdateState['status'])=>['checking','saving','downloading','applying','restoring'].includes(status)
+function updateMessage(state:UpdateState,lang:Locale){
+  return label(lang,updateNames[state.status])+(state.status==='failed'&&state.issue?' '+label(lang,errors[state.issue]):'')
+}
+
+function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
+  const state=useOffline()
+  const result=useRef<HTMLDivElement>(null)
+  const canManage=useSaves(save=>save.canManage&&save.status!=='corrupt')
+  useEffect(()=>{
+    if(state.status!=='idle') result.current?.scrollIntoView({block:'nearest'})
+  },[state.status])
+  return <section className="settings-group game-update" aria-label={tr(lang,'Game update','อัปเดตเกม')}>
+    <p className="build-line"><strong>Farm Village v{runningBuild.version}</strong> <code data-build-id={runningBuild.id}>{runningBuild.id}</code></p>
+    <div className="actions">
+      <button className="secondary" disabled={disabled||updateBusy(state.status)} onClick={()=>void checkForUpdates()}>
+        {state.status==='failed'||state.status==='offline'?tr(lang,'Retry update check','ตรวจสอบอีกครั้ง'):tr(lang,'Check for Updates','ตรวจสอบอัปเดต')}
+      </button>
+      {state.available&&<button disabled={disabled||!canManage||updateBusy(state.status)} onClick={()=>void applyUpdate()}>
+        {tr(lang,'Update Game','อัปเดตเกม')}
+      </button>}
+    </div>
+    <div className="update-status" ref={result} role="status" aria-live="polite">
+      {updateMessage(state,lang)}
+      {state.installed&&state.installed.id!==runningBuild.id&&<small>{tr(lang,'Installed worker ','ตัวติดตั้ง ')}{state.installed.id}</small>}
+      {state.available&&<small>{tr(lang,'Published ','เผยแพร่แล้ว ')}{state.available.version} · {state.available.id}</small>}
+      {state.waiting&&<small>{tr(lang,'Ready to install ','พร้อมติดตั้ง ')}{state.waiting.id}</small>}
+    </div>
+    <Status tone={state.ready?'ready':state.error?'warning':'neutral'}>
+      {state.ready?tr(lang,'Ready to play offline','พร้อมเล่นออฟไลน์'):state.error?tr(lang,'Offline cache unavailable','แคชออฟไลน์ใช้ไม่ได้'):tr(lang,'Preparing offline play…','กำลังเตรียมโหมดออฟไลน์…')}
+    </Status>
+  </section>
+}
+
+export function UpdateNotice({lang}:{lang:Locale}){
+  const state=useOffline()
+  if(!['saving','downloading','applying','complete','failed','offline'].includes(state.status)) return null
+  return <aside className="update-notice" role="status">
+    {updateMessage(state,lang)}
+    {!updateBusy(state.status)&&<button className="secondary" onClick={()=>useOffline.setState({status:'idle'})}>{tr(lang,'Dismiss','ปิด')}</button>}
+  </aside>
+}
+
+export function SaveFooter({lang}:{lang:Locale}){
+  const [message,setMessage]=useState('')
+  const busy=useSaves(state=>state.busy)
+  const saves=useSaves(state=>state.status)
+  const canManage=useSaves(state=>state.canManage)
+  const status=useOffline(state=>state.status)
+  const [saving,setSaving]=useState(false)
+  return <>
+    <p role="status">{message||tr(lang,'Progress autosaves on this device.','เกมบันทึกอัตโนมัติบนอุปกรณ์นี้')}</p>
+    <button disabled={!canManage||saves==='corrupt'||busy||saving||updateBusy(status)} onClick={async()=>{
+      setSaving(true)
+      setMessage(tr(lang,'Saving progress…','กำลังบันทึกความคืบหน้า…'))
+      const ok=await flushSave()
+      setMessage(ok?tr(lang,'Game saved.','บันทึกเกมแล้ว'):tr(lang,'Could not save. Try again.','บันทึกไม่ได้ โปรดลองอีกครั้ง'))
+      setSaving(false)
+    }}>{tr(lang,'Save Game','บันทึกเกม')}</button>
+  </>
 }

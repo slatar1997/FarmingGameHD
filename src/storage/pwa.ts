@@ -1,51 +1,223 @@
-import { registerSW } from 'virtual:pwa-register'
 import { create } from 'zustand'
-import { useFarm } from '../store/farm'
-import { flushSave, useSaves } from './saves'
+import { lockSavedSession, releaseSave, useSaves } from './saves'
 
-export const useOffline=create<{ ready:boolean; update:boolean; error:boolean }>(()=>({ready:false,update:false,error:false}))
-let workerRegistration:ServiceWorkerRegistration|undefined
-let applying=false
-export function startOffline(){
-  registerSW({
-    immediate:true,
-    onOfflineReady:()=>useOffline.setState({ready:true}),
-    onNeedRefresh:()=>useOffline.setState({update:true}),
-    onRegisterError:()=>useOffline.setState({error:true}),
-    onRegisteredSW:(_,registration)=>{
-      workerRegistration=registration
-      if(registration?.active && navigator.serviceWorker.controller) useOffline.setState({ready:true})
-    },
+type Build = {version:string;id:string}
+declare const __FARM_BUILD__:Build
+export const runningBuild=__FARM_BUILD__
+type UpdateStatus='idle'|'checking'|'latest'|'available'|'saving'|'downloading'|'applying'|'restoring'|'complete'|'failed'|'offline'|'unpublished'
+type Issue='metadata'|'worker'|'save'|'reload'|'session'|'unsupported'
+export const useOffline=create<{
+  ready:boolean;error:boolean;status:UpdateStatus;issue?:Issue;available?:Build;waiting?:Build;installed?:Build
+}>(()=>({ready:false,error:false,status:'idle'}))
+type Receipt={build:string;save:string}
+const receiptKey='farm-village/update'
+let registration:Promise<ServiceWorkerRegistration>|undefined
+let requested=false
+
+function buildRecord(value:unknown):Build|undefined{
+  if(!value||typeof value!=='object') return
+  const {id,version}=value as Build
+  if(typeof id==='string'&&/^[\w.-]{1,80}$/.test(id)&&typeof version==='string'&&/^\d+\.\d+\.\d+[-+.\w]*$/.test(version))
+    return {version,id}
+}
+
+function identify(worker:ServiceWorker|null|undefined):Promise<Build|undefined>{
+  return new Promise(resolve=>{
+    if(!worker){resolve(undefined);return}
+    const channel=new MessageChannel()
+    const timer=window.setTimeout(()=>finish(),1800)
+    function finish(value?:Build){
+      clearTimeout(timer)
+      channel.port1.close()
+      resolve(value)
+    }
+    channel.port1.onmessage=event=>finish(buildRecord(event.data))
+    try{worker.postMessage({type:'FARM_BUILD'},[channel.port2])}catch{finish()}
   })
 }
-function activate(worker:ServiceWorker):Promise<boolean>{
-  return new Promise(resolve=>{
-    const timeout=window.setTimeout(()=>finish(false),10000)
-    function finish(ok:boolean){
-      clearTimeout(timeout)
-      worker.removeEventListener('statechange',changed)
-      resolve(ok)
+
+async function showWorkers(reg:ServiceWorkerRegistration){
+  const active=navigator.serviceWorker.controller
+  const waiting=reg.waiting
+  const [installed,pending]=await Promise.all([identify(active),identify(waiting)])
+  if(active===navigator.serviceWorker.controller&&waiting===reg.waiting)
+    useOffline.setState({installed,waiting:pending,ready:!!active})
+}
+
+export function startOffline(){
+  if(registration||!import.meta.env.PROD||!('serviceWorker' in navigator)) return
+  registration=navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'})
+  void registration.then(reg=>{
+    const show=()=>{void showWorkers(reg)}
+    navigator.serviceWorker.addEventListener('controllerchange',show)
+    reg.addEventListener('updatefound',()=>{
+      reg.installing?.addEventListener('statechange',show)
+    })
+    show()
+  }).catch(()=>{
+    registration=undefined
+    useOffline.setState({error:true})
+  })
+}
+
+async function publishedBuild(){
+  const url=new URL(import.meta.env.BASE_URL+'version.json',location.origin)
+  // A distinct URL defeats stale HTTP responses. The SW intentionally excludes this file.
+  url.searchParams.set('check',crypto.randomUUID())
+  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  if(response.status===404) return undefined
+  if(!response.ok) throw Error('Could not read published version')
+  const build=buildRecord(await response.json())
+  if(!build) throw Error('Invalid published version metadata')
+  return build
+}
+
+function updateState(status:UpdateStatus,issue?:Issue){
+  useOffline.setState({status,issue})
+}
+
+export async function checkForUpdates(){
+  if(requested) return
+  requested=true
+  updateState('checking')
+  try{
+    const build=await publishedBuild()
+    useOffline.setState({available:build?.id===runningBuild.id?undefined:build})
+    updateState(!build?'unpublished':build.id===runningBuild.id?'latest':'available')
+  }catch{
+    useOffline.setState({available:undefined})
+    updateState(navigator.onLine?'failed':'offline','metadata')
+  }finally{requested=false}
+}
+
+function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
+  return new Promise<ServiceWorker|undefined>((resolve,reject)=>{
+    let settled=false
+    let running=false
+    let checked:ServiceWorker|null|undefined
+    const interval=window.setInterval(()=>void inspect(),200)
+    const timeout=window.setTimeout(()=>finish(undefined,true),45_000)
+    let installing:ServiceWorker|null=null
+    function installingChanged(){
+      if(installing?.state==='redundant') finish(undefined,true)
+      else void inspect()
     }
-    function changed(){
-      if(worker.state==='activated') finish(true)
+    function found(){
+      installing?.removeEventListener('statechange',installingChanged)
+      installing=reg.installing
+      installing?.addEventListener('statechange',installingChanged)
+    }
+    reg.addEventListener('updatefound',found)
+    found()
+    function finish(worker?:ServiceWorker,failed=false){
+      if(settled) return
+      settled=true
+      clearInterval(interval)
+      clearTimeout(timeout)
+      reg.removeEventListener('updatefound',found)
+      installing?.removeEventListener('statechange',installingChanged)
+      if(failed) reject(Error('Worker install did not finish'))
+      else resolve(worker)
+    }
+    async function inspect(){
+      if(settled||running) return
+      const worker=reg.waiting??navigator.serviceWorker.controller
+      if(!worker||worker===checked) return
+      checked=worker
+      running=true
+      const current=await identify(worker)
+      running=false
+      if(current?.id===build.id&&(worker===reg.waiting||worker===navigator.serviceWorker.controller)) finish(worker)
+    }
+    void inspect()
+    void reg.update().catch(()=>finish(undefined,true))
+  })
+}
+
+function activate(worker:ServiceWorker){
+  if(navigator.serviceWorker.controller===worker) return Promise.resolve()
+  return new Promise<void>((resolve,reject)=>{
+    const timer=window.setTimeout(()=>finish(false),12000)
+    function finish(ok:boolean){
+      clearTimeout(timer)
+      navigator.serviceWorker.removeEventListener('controllerchange',check)
+      worker.removeEventListener('statechange',check)
+      if(ok) resolve()
+      else reject(Error('Controller did not switch'))
+    }
+    function check(){
+      if(navigator.serviceWorker.controller===worker) finish(true)
       else if(worker.state==='redundant') finish(false)
     }
-    worker.addEventListener('statechange',changed)
-    worker.postMessage({type:'SKIP_WAITING'})
-    changed()
+    navigator.serviceWorker.addEventListener('controllerchange',check)
+    worker.addEventListener('statechange',check)
+    try{worker.postMessage({type:'SKIP_WAITING'});check()}catch{finish(false)}
   })
 }
+
 export async function applyUpdate(){
-  const worker=workerRegistration?.waiting
-  if(applying||!worker||!useFarm.getState().writable) return false
-  applying=true
-  const saved=flushSave()
-  useFarm.setState({writable:false})
-  if(await saved&&await activate(worker)){
+  const expected=useOffline.getState().available
+  if(requested||!expected) return
+  if(!registration) startOffline()
+  if(!registration){updateState('failed','unsupported');return}
+  requested=true
+  let locked=false
+  let issue:Issue='metadata'
+  try{
+    updateState('checking')
+    const latest=await publishedBuild()
+    if(!latest||latest.id===runningBuild.id){
+      useOffline.setState({available:undefined})
+      updateState(latest?'latest':'unpublished')
+      requested=false
+      return
+    }
+    useOffline.setState({available:latest})
+    issue='worker'
+    updateState('downloading')
+    const reg=await registration
+    const worker=await waitForWorker(reg,latest)
+    if(!worker) throw Error('Published build not ready')
+    useOffline.setState({waiting:worker===reg.waiting?latest:undefined})
+    issue='save'
+    updateState('saving')
+    const active=await lockSavedSession()
+    if(!active) throw Error('Save not durable')
+    locked=true
+    issue='reload'
+    const receipt:Receipt={build:latest.id,save:active}
+    sessionStorage.setItem(receiptKey,JSON.stringify(receipt))
+    issue='worker'
+    updateState('applying')
+    await activate(worker)
+    issue='reload'
     location.reload()
-    return true
+  }catch{
+    try{sessionStorage.removeItem(receiptKey)}catch{ /* Session storage is unavailable. */ }
+    if(locked) releaseSave()
+    updateState(!navigator.onLine&&issue!=='save'?'offline':'failed',issue)
+    requested=false
+    return
   }
-  applying=false
-  useFarm.setState({writable:useSaves.getState().status!=='read-only'})
-  return false
+}
+
+export function readUpdateReceipt():Receipt|undefined{
+  try{
+    const stored=sessionStorage.getItem(receiptKey)
+    if(!stored) return
+    sessionStorage.removeItem(receiptKey)
+    const value=JSON.parse(stored) as Receipt
+    if(typeof value?.build==='string'&&typeof value?.save==='string'){
+      updateState('restoring')
+      return value
+    }
+  }catch{ /* Normal startup remains available. */ }
+}
+
+export function verifyUpdate(receipt:Receipt|undefined){
+  if(!receipt) return
+  const {index,status}=useSaves.getState()
+  if(runningBuild.id!==receipt.build) updateState('failed','reload')
+  else if(index?.active!==receipt.save||status!=='ready') updateState('failed','session')
+  else updateState('complete')
 }

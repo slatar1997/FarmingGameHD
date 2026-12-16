@@ -19,7 +19,7 @@ type Session = {
 export const useFarm = create<Session>((set,get)=>({
   game:reconcile(createGame(Date.now()),Date.now()),
   notice:0,
-  writable:true,
+  writable:false,
   command(action) {
     const session = get()
     if (!session.writable) {

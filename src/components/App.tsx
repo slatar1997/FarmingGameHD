@@ -13,7 +13,7 @@ import { useSaves } from '../storage/saves'
 import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
 import { useGameFullscreen } from './useGameFullscreen'
-import { Settings } from './Settings'
+import { Settings, SaveFooter, UpdateNotice } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
 import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed } from '../game/core/state'
@@ -138,7 +138,7 @@ export function App() {
     return ()=>{clearTimeout(timer);setClimateNotice(false)}
   },[climate])
   const [sceneNow,setSceneNow]=useState(now)
-  const [panel,setPanel]=useState<Panel>()
+  const [panel,setPanel]=useState<Panel|undefined>(()=>useSaves.getState().status==='corrupt'?'settings':undefined)
   const [selection,select]=useState<string>()
   const [contextSide,setContextSide]=useState<'left'|'right'>('right')
   const [landZone,setLandZone]=useState<number>()
@@ -532,6 +532,7 @@ export function App() {
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
       <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
+      {!panel&&<UpdateNotice lang={lang}/>}
       {climateNotice&&!panel&&<div className="climate-toast" role="status">{climateName(lang,climate)}</div>}
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
@@ -584,7 +585,7 @@ export function App() {
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:panel==='tree'?'ui-axe':undefined}
         compact={panel==='tree'||panel==='climate'||panel==='context'&&row?.kind==='plot'} side={panel==='tree'||panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
-        fallbackFocus={()=>menuButton.current}>
+        fallbackFocus={()=>menuButton.current} footer={panel==='settings'?<SaveFooter lang={lang}/>:undefined}>
         {panel==='climate' && <ClimateDetails event={climate} lang={lang}/>}
         {selectedTree&&<>
           <p className="empty">{tr(lang,'Clearing frees this tile for building.','โค่นแล้วใช้ช่องนี้ก่อสร้างได้')}</p>
@@ -592,7 +593,7 @@ export function App() {
             <SpriteIcon sprite="ui-axe"/>{tr(lang,'Chop tree','โค่นต้นไม้')} · {woodYield(selectedTree)} {tr(lang,'wood','ไม้')}
           </button>
         </>}
-        {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
+        {panel==='settings' && <Settings value={preferences} change={setPreferences} close={closePanel}/>}
         {panel==='shop' && <Market {...props}/>}
         {panel==='coast' && <CoastPanel {...props} tab={coastTab} setTab={setCoastTab}/>}
         {panel==='inventory' && <Inventory {...props}/>}

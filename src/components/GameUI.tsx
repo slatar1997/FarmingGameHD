@@ -15,8 +15,8 @@ export function GameIcon({name}:{name:keyof typeof gameIconPaths}){
   return <img className="game-icon" src={publicAsset('/assets/'+gameIconPaths[name]+'.png')} alt="" draggable={false}/>
 }
 
-export function Sheet({title,close,children,lang,compact=false,side,settings=false,icon,sprite,fallbackFocus}:{
-  title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';settings?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
+export function Sheet({title,close,children,lang,compact=false,side,settings=false,icon,sprite,fallbackFocus,footer}:{
+  footer?:ReactNode;title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';settings?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
 }){
   const titleId=useId()
   const closeButton=useRef<HTMLButtonElement>(null)
@@ -68,6 +68,7 @@ export function Sheet({title,close,children,lang,compact=false,side,settings=fal
       <button ref={closeButton} className="icon-button" onClick={dismiss} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
     </header>
     <div className="sheet-body">{children}</div>
+    {footer&&<footer className="sheet-footer">{footer}</footer>}
   </section>
 }
 
