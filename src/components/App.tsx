@@ -1,3 +1,6 @@
+import { animalYield, climateAt } from '../game/core/climate'
+import { naturalTrees, treeAt, treeById, treePresent, woodYield } from '../game/core/trees'
+import { ClimateDetails, climateName } from './ClimateUI'
 import type { FarmTarget } from '../game/renderer/swipePath'
 import type { MapMarker } from '../game/renderer/buildingSigns'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -23,9 +26,10 @@ import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
 import { Build, Context, Inventory, Land, Market, Missions, Orders, Progression, levelUnlocks } from './Panels'
 
-type Panel = 'menu'|'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'|'progression'|'coast'
+type Panel = 'menu'|'shop'|'inventory'|'build'|'orders'|'missions'|'context'|'settings'|'land'|'progression'|'coast'|'climate'|'tree'
 type Placement = { definition:string; object?:string; at?:Cell }
 const panelInfo = {
+  climate:['Weather and seasons','อากาศและฤดูกาล'], tree:['Natural tree','ต้นไม้ธรรมชาติ'],
   coast:['Coast & trade','ท่าเรือและค้าขาย'],
   shop:['Market','ตลาด'], inventory:['Warehouse','โกดัง'], build:['Build','ก่อสร้าง'],
   orders:['Orders','ออเดอร์'], missions:['Missions','ภารกิจ'], progression:['Progression','ความก้าวหน้า'],
@@ -39,25 +43,19 @@ const tutorial = [
 ] as const
 const tutorialActions=['plant','harvest','feed','sell','order']
 const decoration: MapSprite[] = [
-  { id:'scenic-pine',x:20,y:22,sprite:'pine' },{ id:'scenic-tree',x:28,y:28,sprite:'tree',sway:true },
   { id:'scenic-flowers',x:23,y:28,sprite:'flower',sway:true },
-  { id:'scenic-pine-west',x:20,y:29,sprite:'pine' },{ id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
-  { id:'scenic-pine-north',x:23,y:20,sprite:'pine' },
-  { id:'scenic-willow',x:21,y:28,sprite:'tree_willow' },{ id:'scenic-stones',x:28,y:21,sprite:'stone' },
-  { id:'scenic-shrub',x:26,y:29,sprite:'shrub' },{ id:'scenic-maple',x:29,y:29,sprite:'tree_maple' },
+  { id:'scenic-flower-east',x:29,y:26,sprite:'flower' },
+  { id:'scenic-stones',x:28,y:21,sprite:'stone' },
+  { id:'scenic-shrub',x:26,y:29,sprite:'shrub' },
   { id:'scenic-tulips',x:20,y:25,sprite:'tulip_bed' },{ id:'scenic-tree-east',x:29,y:22,sprite:'tree_birch' },
 ]
 const meadow:MapSprite[] = [
-  {id:'meadow-pine-west',x:19,y:23,sprite:'pine',scale:.78},
   {id:'meadow-stone-west',x:19,y:26,sprite:'stone',scale:.68},
   {id:'meadow-shrubs-southwest',x:20,y:30,sprite:'shrub',scale:.64},
-  {id:'meadow-willow-south',x:23,y:31,sprite:'tree_willow',scale:.77},
   {id:'meadow-stones-south',x:27,y:31,sprite:'stone',scale:.83},
-  {id:'meadow-pine-east',x:31,y:24,sprite:'pine',scale:.73},
   {id:'meadow-shrubs-east',x:30,y:27,sprite:'shrub',scale:.63},
   {id:'meadow-flowers-east',x:30,y:29,sprite:'flower',scale:.72},
   {id:'meadow-stones-north',x:22,y:19,sprite:'stone',scale:.75},
-  {id:'meadow-birch-north',x:27,y:19,sprite:'tree_birch',scale:.72},
 ]
 const roads:Cell[] = [
   ...Array.from({length:7},(_,i)=>({x:23+i,y:24})),
@@ -109,6 +107,8 @@ export function App() {
         action.type==='listGoods'?tr(lang,'Listed for sale','ลงขายแล้ว'):
         action.type==='claimShipment'||action.type==='claimListing'||action.type==='claimPetGift'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
         action.type==='harvest'||action.type==='collectFruit'?tr(lang,'Harvested','เก็บเกี่ยวแล้ว'):
+        action.type==='clearTree'?tr(lang,'Wood gathered','เก็บไม้แล้ว'):
+        action.type==='claimQuest'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
         action.type==='plant'?tr(lang,'Planted','ปลูกแล้ว'):
         action.type==='feed'||action.type==='feedPet'?tr(lang,'Fed','ให้อาหารแล้ว'):
         action.type==='collectAnimal'||action.type==='collectJob'?tr(lang,'Collected','เก็บผลผลิตแล้ว'):
@@ -125,6 +125,18 @@ export function App() {
     return ok
   },[command,lang,reduced])
   const [now,setNow]=useState(Date.now)
+  const [climate,setClimate]=useState(()=>climateAt(observeTime()))
+  const lastClimate=useRef(climate)
+  const climateClock=useRef(climate)
+  const [climateNotice,setClimateNotice]=useState(false)
+  useEffect(()=>{
+    const previous=lastClimate.current
+    lastClimate.current=climate
+    if(previous.weather===climate.weather&&previous.season===climate.season) return
+    setClimateNotice(true)
+    const timer=window.setTimeout(()=>setClimateNotice(false),3300)
+    return ()=>{clearTimeout(timer);setClimateNotice(false)}
+  },[climate])
   const [sceneNow,setSceneNow]=useState(now)
   const [panel,setPanel]=useState<Panel>()
   const [selection,select]=useState<string>()
@@ -172,12 +184,14 @@ export function App() {
   const tickTargets=useRef({nextSceneUpdate,watchPanel:false})
   const orderCountdown=panel==='orders' && game.orders.some(slot=>!slot.order)
   useEffect(()=>{
-    tickTargets.current={nextSceneUpdate,watchPanel:orderCountdown||panel==='context'||panel==='coast'}
+    tickTargets.current={nextSceneUpdate,watchPanel:orderCountdown||panel==='context'||panel==='coast'||panel==='missions'}
     if(tickTargets.current.watchPanel) setNow(observeTime())
   },[nextSceneUpdate,panel,orderCountdown])
   const selected=game.objects.find(row=>row.id===selection)
   const view=useMemo(()=> {
     const sprites:MapSprite[]=meadow.filter(prop=>!objectAt(game,prop))
+    for(const tree of naturalTrees)
+      if(treePresent(game,tree.id)&&!objectAt(game,tree)) sprites.push({...tree,size:1,sway:true,naturalTree:game.zones.includes(zoneOf(tree))})
     sprites.push(...decoration.filter(tree=>game.zones.includes(zoneOf(tree))&&!objectAt(game,tree)))
     const paths=roads.filter(cell=>game.zones.includes(zoneOf(cell))&&!objectAt(game,cell))
     const pathKeys=new Set([...paths,...game.objects.filter(object=>dirt.has(buildingIndex[object.definition].sprite))].map(cellKey))
@@ -213,7 +227,7 @@ export function App() {
         if(job.end>sceneTime) break
         addOutput(job.recipe,recipeIndex[job.recipe].amount)
       }
-      for(const animal of readyAnimals) addOutput(animalIndex[animal.species].product,1)
+      for(const animal of readyAnimals) addOutput(animalIndex[animal.species].product,animalYield(animal))
       if(orchardRipe) addOutput(orchardIndex[object.definition].id,2)
       const markers:MapMarker[]=[]
       if(output.size){
@@ -269,6 +283,11 @@ export function App() {
     const tick=()=>{
       if(document.hidden) return
       const observed=observeTime()
+      const current=climateClock.current
+      if(observed<current.start||observed>=current.end){
+        climateClock.current=climateAt(observed)
+        setClimate(climateClock.current)
+      }
       if(tickTargets.current.watchPanel) setNow(observed)
       if(observed>=tickTargets.current.nextSceneUpdate) setSceneNow(observed)
       useFarm.getState().refresh()
@@ -339,12 +358,15 @@ export function App() {
     inspect(cell)
   }
   function inspect(cell:Cell){
-    const object=objectAt(useFarm.getState().game,cell)
-    if(!object){closePanel();return}
-    const point=map.current?.screenPoint(object)
+    const latest=useFarm.getState().game
+    const object=objectAt(latest,cell)
+    const tree=object?undefined:treeAt(latest,cell)
+    const target=object??tree
+    if(!target){closePanel();return}
+    const point=map.current?.screenPoint(target)
     setContextSide(point && point.x>window.innerWidth*.61?'left':'right')
-    select(object.id)
-    setPanel('context')
+    select(target.id)
+    setPanel(tree?'tree':'context')
   }
   function harvestAction(cell:Cell):Action|undefined {
     const latest=useFarm.getState().game
@@ -410,10 +432,15 @@ export function App() {
       }
     }else if(kind==='shelter'){
       const ready=latest.herd.filter(animal=>animal.shelter===object.id && (animal.ready??Infinity)<=time)
-      const free=capacity(latest)-stockUsed(latest)
-      // When full, one validated attempt supplies the existing warehouse-full notice.
-      for(const animal of ready.slice(0,Math.max(1,free))){
-        if(!send({type:'collectAnimal',animal:animal.id})) break
+      let free=capacity(latest)-stockUsed(latest)
+      let collected=false
+      for(const animal of ready){
+        const amount=animalYield(animal)
+        if(free<amount && collected) continue
+        if(send({type:'collectAnimal',animal:animal.id})){
+          free-=amount
+          collected=true
+        }
       }
     }
   }
@@ -432,6 +459,7 @@ export function App() {
   },[])
   const openWarehouse=useCallback(()=>selectPanel('inventory'),[selectPanel])
   const openMarket=useCallback(()=>selectPanel('shop'),[selectPanel])
+  const openClimate=useCallback(()=>selectPanel('climate'),[selectPanel])
   const openSettings=useCallback(()=>selectPanel('settings'),[selectPanel])
   const openProgression=useCallback(()=>selectPanel('progression'),[selectPanel])
   const switchLanguage=useCallback(()=>setPreferences(current=>({...current,lang:current.lang==='en'?'th':'en'})),[])
@@ -454,16 +482,18 @@ export function App() {
   }
   const row=selected && buildingIndex[selected.definition]
   const placementCost=placement && !placement.object ? buildingIndex[placement.definition].cost : 0
+  const selectedTree=panel==='tree'&&selection?treeById(selection):undefined
+  const season=preferences.weather?climate.season:undefined
   const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
     sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined,[placement,placementError])
   const selectedX=selected?.x,selectedY=selected?.y
   const showSigns=!placement&&!portrait&&(!panel||panel==='context'||panel==='settings') &&
     (panel==='settings'?'preview':mode==='plant'?'actions':true)
   const pauseMotion=panel==='settings'
-  const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,
+  const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,season,
     selected:row && selection && selectedX!==undefined && selectedY!==undefined
       ? {id:selection,x:selectedX,y:selectedY,size:row.size,sprite:row.sprite}:undefined,
-  }),[game.zones,view,pauseMotion,showSigns,preview,row,selection,selectedX,selectedY])
+  }),[game.zones,view,pauseMotion,showSigns,preview,season,row,selection,selectedX,selectedY])
   const props={game,lang,now,send}
   const title=panel==='context' && row ? label(lang,row.name) : panel==='settings'?tr(lang,'Settings','การตั้งค่า'):panel==='land'?tr(lang,'Expand land','ขยายที่ดิน'):panel && panel!=='context' && panel!=='menu' ? label(lang,panelInfo[panel]) : ''
   const panelIcon=panel==='inventory'?'inventory':panel==='settings'?'settings':panel==='land'?'build':
@@ -500,8 +530,9 @@ export function App() {
           useTile:(intent,cell)=>{if(intent==='plant') plant(cell);else harvest(cell)},
           position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
-      <Environment dayNight={preferences.dayNight} weather={preferences.weather} low={preferences.quality==='low'}/>
-      <FarmHud lang={lang} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
+      <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
+      <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
+      {climateNotice&&!panel&&<div className="climate-toast" role="status">{climateName(lang,climate)}</div>}
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
          saveStatus==='corrupt'?tr(lang,'Save could not be opened. Export recovery data in Settings.','เปิดเซฟไม่ได้ ส่งออกข้อมูลกู้คืนได้ในการตั้งค่า'):
@@ -551,9 +582,16 @@ export function App() {
           <button key={id} onClick={()=>selectPanel(id)}><GameIcon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
-        icon={panelIcon} sprite={panel==='context'?row?.sprite:undefined}
-        compact={panel==='context'&&row?.kind==='plot'} side={panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
+        icon={panelIcon} sprite={panel==='context'?row?.sprite:panel==='tree'?'ui-axe':undefined}
+        compact={panel==='tree'||panel==='climate'||panel==='context'&&row?.kind==='plot'} side={panel==='tree'||panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
         fallbackFocus={()=>menuButton.current}>
+        {panel==='climate' && <ClimateDetails event={climate} lang={lang}/>}
+        {selectedTree&&<>
+          <p className="empty">{tr(lang,'Clearing frees this tile for building.','โค่นแล้วใช้ช่องนี้ก่อสร้างได้')}</p>
+          <button className="wide tree-action" onClick={()=>{if(send({type:'clearTree',tree:selectedTree.id})) closePanel()}}>
+            <SpriteIcon sprite="ui-axe"/>{tr(lang,'Chop tree','โค่นต้นไม้')} · {woodYield(selectedTree)} {tr(lang,'wood','ไม้')}
+          </button>
+        </>}
         {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
         {panel==='coast' && <CoastPanel {...props} tab={coastTab} setTab={setCoastTab}/>}

@@ -1,3 +1,4 @@
+import { cropYield } from '../src/game/core/climate'
 import { expect, it } from 'vitest'
 import { buildingIndex, recipeIndex } from '../src/data/catalogue'
 import { reward } from '../src/game/core/orders'
@@ -56,6 +57,7 @@ it('restarts from zero with no seed or feed, and cannot claim recovery while ano
   expect(act(game,{type:'recoverSeeds'},0).ok).toBe(false)
   game=apply(game,{type:'plant',plot:'plot-1',crop:'wheat'},0)
   game=apply(game,{type:'plant',plot:'plot-2',crop:'corn'},0)
+  const wheat=cropYield(game.objects.find(row=>row.id==='plot-1')!.plant!,'plot-1')
   game=apply(game,{type:'harvest',plot:'plot-1'},30000)
   game=apply(game,{type:'harvest',plot:'plot-2'},60000)
   game=apply(game,{type:'enqueue',machine:'starter-mill',recipe:'chicken_feed'},60000)
@@ -63,7 +65,7 @@ it('restarts from zero with no seed or feed, and cannot claim recovery while ano
   game=apply(game,{type:'feed',animal:'hen-1'},90000)
   game=apply(game,{type:'collectAnimal',animal:'hen-1'},210000)
   game=apply(game,{type:'sell',item:'egg',count:1},210000)
-  expect(game).toMatchObject({coins:12,stock:{wheat:2,corn:2,chicken_feed:2}})
+  expect(game).toMatchObject({coins:12,stock:{wheat,corn:2,chicken_feed:2}})
   expect(apply(game,{type:'buyFeed',count:1},210000).coins).toBe(2)
 })
 

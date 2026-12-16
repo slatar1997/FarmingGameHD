@@ -790,11 +790,54 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .stall-form :is(select,input) { width: 100%; min-width: 0; min-height: 44px; }
 .stall-form p { margin: 0; }
 .stall-pricing { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.farm-environment,.farm-night,.farm-rain { position: absolute; inset: 0; pointer-events: none; }
+.climate-badge { gap: 4px; }
+.climate-badge > span { display: grid; line-height: 1.25; }
+.climate-badge small { max-width: 11ch; overflow-wrap: anywhere; font-size: var(--text-xs); }
+.climate-badge strong,.climate-details b { font-variant-numeric: tabular-nums; }
+.climate-icon { width: 25px; height: 25px; }
+.climate-details h3 { display: inline-flex; align-items: center; gap: 5px; }
+.climate-details ul { padding-inline-start: 18px; margin-block: 4px 9px; list-style: disc; }
+.climate-toast { position: absolute; z-index: 2; top: calc(var(--top) + var(--hud-height) + 3px); left: 50%;
+  translate: -50% 0; pointer-events: none; padding: 3px 8px; border: var(--frame);
+  border-radius: 7px; background: var(--cream); font-size: var(--text-sm); text-align: center; }
+.tree-action { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.tree-action img { width: 26px; height: 26px; }
+.farm-environment,.farm-environment > span { position: absolute; inset: 0; pointer-events: none; }
 .farm-environment { overflow: hidden; }
 .farm-night { background: linear-gradient(145deg,#273c6a,#15233f); transition: opacity 12s linear; }
-.farm-rain { inset: -100px -55px; background: url('/assets/coast-rain.png') repeat; opacity: .8; animation: rainfall .8s linear infinite; }
-@keyframes rainfall { to { transform: translate(-48px, 96px); } }
-.game:is([data-reduced="true"],[data-quality="low"]) :is(.coast-boat,.coast-float,.farm-rain),.farm-environment[data-low="true"] .farm-rain { animation: none; }
+.climate-wash { transition: background-color 1.2s ease; background-color: transparent; }
+[data-weather="sunny"] .climate-wash { background-color: #ffc96813; }
+[data-weather="mild"] .climate-wash { background-color: #ffe6a118; }
+[data-weather="cloudy"] .climate-wash { background-color: #45647418; }
+[data-weather="rain"] .climate-wash,[data-weather="drizzle"] .climate-wash { background-color: #1d507522; }
+[data-weather="storm"] .climate-wash { background-color: #26345235; }
+[data-season="winter"] .climate-wash { background-image: linear-gradient(#c3eaff14,#c3eaff14); }
+.climate-cloud { opacity: .6; background: linear-gradient(128deg,transparent 20%,#263c5e32 47%,transparent 74%); }
+[data-weather="fog"] .climate-cloud { opacity: .8; background: linear-gradient(15deg,#d3e3df63,transparent 58%,#d0e3dc35); }
+.climate-rainbow {
+  background: radial-gradient(ellipse 41% 95% at 54% 108%, transparent 95%, #ba63ab55 95.5% 96%,
+    #6376d570 96% 97%, #62b68470 97% 98%, #f4d47770 98% 99%, #eb8c6370 99% 100%, transparent 100.5%);
+}
+.climate-particles i,.weather-splashes i { position: absolute; pointer-events: none; }
+.climate-particles i { top: -9%; left: var(--drift-x); width: var(--drift-size); height: 13px;
+  border-radius: 50%; background: #def4ffaa; animation: climate-rain var(--drift-duration) var(--drift-delay) linear infinite; }
+.climate-particles[data-kind="snow"] i {
+  height: var(--drift-size); background: #f5fbffc9; animation-name: climate-snow;
+}
+[data-weather="drizzle"] .climate-particles i { height: 6px; opacity: .7; }
+.weather-splashes i { width: 12px; height: 5px; border: 1px solid #c5edffc0; border-radius: 50%; animation: climate-splash 1.3s infinite; }
+.farm-environment[data-active="true"][data-weather="storm"][data-low="false"] .climate-cloud { animation: climate-storm 22s ease-in-out infinite; }
+@keyframes climate-rain { to { transform: translate(-12vw, 117dvh) rotate(12deg); } }
+@keyframes climate-snow {
+  45% { transform: translate(4vw, 51dvh); }
+  to { transform: translate(-5vw, 116dvh); }
+}
+@keyframes climate-splash {
+  0%,65%,100% { opacity: 0; }
+  70% { opacity: .65; transform: scale(.5); }
+  87% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes climate-storm { 0%,57%,66%,100% { opacity: .63; } 62% { opacity: .32; } }
+.game:is([data-reduced="true"],[data-quality="low"]) :is(.coast-boat,.coast-float) { animation: none; }
 .game:is([data-reduced="true"],[data-quality="low"]) .coast-boat[data-phase="sailing"] { visibility: hidden; }
-[data-reduced="true"] .farm-night { transition: none; }
+[data-reduced="true"] :is(.farm-night,.climate-wash) { transition: none; }

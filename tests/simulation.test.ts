@@ -1,3 +1,4 @@
+import { cropYield } from '../src/game/core/climate'
 import { expect, it } from 'vitest'
 import { act, type Action } from '../src/game/core/actions'
 import { createGame, type Game } from '../src/game/core/state'
@@ -12,11 +13,12 @@ it('plants and harvests once, enforcing unlocks, time and inventory capacity', (
   expect(act(initial,{type:'plant',plot:'plot-1',crop:'carrot'},0)).toMatchObject({ ok:false, error:'locked', game:initial })
   const planted = apply(initial,{type:'plant',plot:'plot-1',crop:'wheat'})
   expect(planted.stock.wheat).toBe(5)
-  expect(act(planted,{type:'harvest',plot:'plot-1'},29999).ok).toBe(false)
+  const crop=planted.objects.find(row=>row.id==='plot-1')!.plant!
+  expect(act(planted,{type:'harvest',plot:'plot-1'},crop.ready-1).ok).toBe(false)
   const full = {...planted, stock:{wheat:80}}
-  expect(act(full,{type:'harvest',plot:'plot-1'},30000)).toMatchObject({ ok:false,error:'full',game:full })
-  const harvested = apply(planted,{type:'harvest',plot:'plot-1'},30000)
-  expect(harvested.stock.wheat).toBe(7)
+  expect(act(full,{type:'harvest',plot:'plot-1'},crop.ready)).toMatchObject({ ok:false,error:'full',game:full })
+  const harvested = apply(planted,{type:'harvest',plot:'plot-1'},crop.ready)
+  expect(harvested.stock.wheat).toBe(5+cropYield(crop,'plot-1'))
   expect(act(harvested,{type:'harvest',plot:'plot-1'},30001).ok).toBe(false)
 })
 it('holds ready animal products without automatically restarting', () => {

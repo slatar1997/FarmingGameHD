@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { climateAt, climateEpoch } from '../src/game/core/climate'
 import { project } from '../src/game/core/grid'
 import { starterSave, structure } from './fixtures/farm'
 
@@ -24,7 +25,9 @@ test.use({hasTouch:true})
 
 test('shows bounded swipe effects, active machinery, collection and one delivery on five landscape sizes',async({page,context})=>{
   test.setTimeout(65000)
-  await page.clock.install()
+  let weather=climateAt(climateEpoch)
+  while(weather.weather!=='sunny') weather=climateAt(weather.end)
+  await page.clock.install({time:weather.start+1000})
   await page.goto('/')
   const client=await context.newCDPSession(page)
   const close=()=>button(page,'Close panel').click()
@@ -108,9 +111,11 @@ test('shows bounded swipe effects, active machinery, collection and one delivery
   await page.emulateMedia({reducedMotion:'reduce'})
   await expect(page.locator('.truck-departure')).toBeHidden()
   await expect(page.locator('.reward-flight')).toHaveCount(0)
-  const settled=await canvas.screenshot()
+  await expect(page.locator('.farm-environment')).toHaveAttribute('data-active','false')
+  const scene=()=>canvas.screenshot({style:'.climate-badge strong { visibility: hidden }'})
+  const settled=await scene()
   await page.clock.runFor(300)
-  expect((await canvas.screenshot()).equals(settled)).toBe(true)
+  expect((await scene()).equals(settled)).toBe(true)
 })
 
 declare global {
@@ -137,6 +142,11 @@ async function watchAudio(page:Page){
         param.setTargetAtTime=(value,time,constant)=>{
           window.observedAudio.gains[index]=value
           return set(value,time,constant)
+        }
+        const ramp=param.linearRampToValueAtTime.bind(param)
+        param.linearRampToValueAtTime=(value,time)=>{
+          window.observedAudio.gains[index]=value
+          return ramp(value,time)
         }
         return gain
       }

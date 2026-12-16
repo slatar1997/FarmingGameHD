@@ -1,3 +1,4 @@
+import type { Season } from '../core/climate'
 import { crossedTiles, sampleSwipe, targetIntent, type FarmTarget } from './swipePath'
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
@@ -16,8 +17,15 @@ const lockedGrass=[4,6,7,8]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; markers?:MapMarker[]; pickable?:boolean }
-export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'|'preview'; pauseMotion?: boolean }
+const groundTints:Record<Season,Tint>={
+  spring:[.94,1.04,.94,1],summer:[1.08,1.01,.85,1],autumn:[1.14,.95,.77,1],winter:[1.20,1.26,1.69,1],
+}
+const canopyTints:Record<Season,Tint>={
+  spring:[.98,1.06,.95,1],summer:[1.07,1.02,.90,1],autumn:[1.13,.89,.71,1],winter:[1.02,1.10,1.29,1],
+}
+const grounds:Record<Season,string>={spring:'#a6b985',summer:'#b7bc80',autumn:'#bcc18e',winter:'#cfdbc9'}
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; naturalTree?:boolean; markers?:MapMarker[]; pickable?:boolean }
+export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'|'preview'; pauseMotion?: boolean; season?:Season }
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type TileIntent = 'plant' | 'harvest'
 type Intent = TileIntent | 'feed' | 'collect'
@@ -210,7 +218,7 @@ export class FarmMap {
     if(document.hidden||this.reduceMotion) return
     const start=performance.now()
     if(this.pulses.size>=(this.low?8:16)) this.pulses.delete(this.pulses.keys().next().value!)
-    this.pulses.set(cellKey(cell),{cell,start,until:start+effectDuration,kind})
+    this.pulses.set(cellKey(cell),{cell,start,until:start+effectDuration,kind,fallen:kind==='chop'?animal:undefined})
     if(animal) this.feeds.set(animal,start)
     this.invalidate()
   }
@@ -266,10 +274,11 @@ export class FarmMap {
       (asset.x+asset.w-.5)/atlas.size,1-(asset.y+asset.h-.5)/atlas.size,tint)
   }
 
-  private buildTerrain(zones:number[]) {
+  private buildTerrain(zones:number[],season?:Season) {
     this.terrain.clear()
     this.terrainView=''
     let quads=0
+    const tint=season?groundTints[season]:undefined
     const unlocked=new Set(zones)
     for(let y=0;y<mapSize;y++) for(let x=0;x<mapSize;x++){
       this.terrainOffsets[y*mapSize+x]=quads++
@@ -277,13 +286,13 @@ export class FarmMap {
       const index=(variation^(variation>>>13))&3
       const open=unlocked.has(zoneOf({x,y}))
       const at=project({x,y})
-      this.atlasQuad(this.terrain,assets['grass-'+(open?index:lockedGrass[index])],at.x-48,-at.y+24,1,undefined,1.2)
+      this.atlasQuad(this.terrain,assets['grass-'+(open?index:lockedGrass[index])],at.x-48,-at.y+24,1,tint,1.2)
       if(!open) nearby.forEach(([dx,dy],bit)=>{
         const neighbor={x:x+dx,y:y+dy}
         if(!inMap(neighbor)||!unlocked.has(zoneOf(neighbor))) return
         const edge=assets['meadow-edge-'+bit]
         quads++
-        this.atlasQuad(this.terrain,edge,at.x-edge.anchor[0],-at.y+edge.anchor[1],1)
+        this.atlasQuad(this.terrain,edge,at.x-edge.anchor[0],-at.y+edge.anchor[1],1,tint)
       })
     }
     this.terrainOffsets[mapSize*mapSize]=quads
@@ -345,9 +354,10 @@ export class FarmMap {
     const changed=snapshot.objects!==this.sourceFrame?.objects
     this.sourceFrame=snapshot
     const zones=snapshot.zones.join(',')
-    if(zones!==this.zones){
+    if(zones!==this.zones||snapshot.season!==this.landscape.season){
       this.zones=zones
-      this.buildTerrain(snapshot.zones)
+      this.buildTerrain(snapshot.zones,snapshot.season)
+      if(this.renderer) (this.scene.background as THREE.Color).set(snapshot.season?grounds[snapshot.season]:'#aeb987')
     }
     const objects=changed?[...snapshot.objects].sort((a,b)=>
       (a.x+a.y+2*(a.size??1))-(b.x+b.y+2*(b.size??1))||Number(!!a.front)-Number(!!b.front)||a.id.localeCompare(b.id)):
@@ -389,7 +399,7 @@ export class FarmMap {
   }
 
   private drawObjects(time:number, frameTime:number) {
-    const {objects,selected,preview}=this.landscape
+    const {objects,selected,preview,season}=this.landscape
     this.floor.clear()
     this.objects.clear()
     this.markers.clear()
@@ -424,7 +434,8 @@ export class FarmMap {
       const planting=sprite.growing?this.pulses.get(cellKey(sprite)):undefined
       if(planting?.kind==='plant') stretching*=.73+Math.min(1,(frameTime-planting.start)/170)*.27
       if(transition) this.drawSprite(layer,posed,transition.sprite,[1,1,1,1-(frameTime-transition.start)/200])
-      const visible=this.drawSprite(layer,posed,name,undefined,pose?.sx??1,stretching)
+      const tint=season&&(sprite.label||sprite.sway&&!sprite.growing)?canopyTints[season]:undefined
+      const visible=this.drawSprite(layer,posed,name,tint,pose?.sx??1,stretching)
       if(!visible) continue
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')
       if(sprite.machine && this.drawMachine(sprite,time)) active=Math.max(active,1)
@@ -443,6 +454,11 @@ export class FarmMap {
       const progress=(frameTime-pulse.start)/effectDuration
       const color=pulse.kind==='harvest'||pulse.kind==='collect'?golden:available
       this.drawSprite(this.floor,{...pulse.cell,id:key,sprite:'grass-5'},'grass-5',[color[0],color[1],color[2],color[3]*(1-progress)])
+      if(pulse.fallen){
+        const offset={x:36*progress,y:5*progress}
+        const tint:Tint=[1,1,1,1-progress*.7]
+        this.drawSprite(this.objects,{...pulse.cell,id:key,sprite:pulse.fallen,offset},pulse.fallen,tint,1+progress*.15,1-progress*.84)
+      }
       const style=effectStyle[pulse.kind]
       for(let i=0;i<(this.low?1:2);i++){
         const offset={x:(i===0?-1:1)*(3+progress*15),y:-Math.sin(progress*Math.PI*.84)*style.height-i*4}
@@ -477,7 +493,7 @@ export class FarmMap {
     const active=this.drawObjects((this.pauseStarted??time)-this.pausedDuration,time)
     this.cullTerrain()
     this.renderer?.render(this.scene,this.camera)
-    this.fallback?.render(this.width,this.height,this.center,this.zoom)
+    this.fallback?.render(this.width,this.height,this.center,this.zoom,this.landscape.season?grounds[this.landscape.season]:undefined)
     this.signs.layout(this.width,this.height,this.center,this.zoom,this.landscape.signs!==false,this.landscape.selected?.id,this.landscape.signs==='preview')
     if(this.pulses.size||this.growth.size||this.feeds.size) this.invalidate()
     else if(active && this.pauseStarted===undefined) this.animationTimer=window.setTimeout(this.invalidate,active===.5?230:this.low?65:active===2?24:55)
@@ -644,7 +660,19 @@ export class FarmMap {
       this.advance(event.pointerId,point)
       if(this.gesture==='pending' && this.origin){
         if(this.startTarget) this.options.activate(this.startTarget)
-        else this.options.select(unproject(this.world(this.origin)))
+        else {
+          const world=this.world(this.origin)
+          const mode=this.options.mode()
+          const tree=mode==='browse'||mode==='context'?this.landscape.objects.find(sprite=>{
+            if(!sprite.naturalTree) return false
+            const at=project(sprite)
+            const frame=assets[sprite.sprite]
+            const scale=sprite.scale??1
+            return Math.abs(world.x-at.x)<=frame.w*scale*.27 &&
+              world.y<=at.y && world.y>=at.y-frame.anchor[1]*scale*.87
+          }):undefined
+          this.options.select(tree??unproject(world))
+        }
       }
     }
     if(this.startTarget) this.skipClick=true

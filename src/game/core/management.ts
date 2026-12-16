@@ -1,9 +1,12 @@
+import { naturalTrees, treeAt, treeById, treePresent, woodYield } from './trees'
+import { climateReady } from './climate'
 import { animalIndex, buildingIndex, coast, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice } from '../../data/catalogue'
 import { hasClaimableReward } from './challenges'
 import { adjacentZone, type Cell } from './grid'
-import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
+import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, objectAt, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
 
 export type ManagementAction =
+  | {type:'clearTree';tree:string}
   | { type:'buySeed'|'sell'; item:string; count:number }
   | { type:'buyFeed'; count:number }
   | { type:'place'; definition:string; at:Cell }
@@ -54,6 +57,17 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       mission(game,'sell')
       return
     }
+    case 'clearTree': {
+      const tree=treeById(action.tree)
+      if(!tree||!treeAt(game,tree)||objectAt(game,tree)) return 'unknown'
+      const amount=woodYield(tree)
+      if(stockUsed(game)+amount>capacity(game)) return 'full'
+      const cleared=game.clearedTrees??=[]
+      cleared.push(tree.id)
+      adjustStock(game,{wood:amount},1)
+      stat(game,'woodGathered',amount)
+      return
+    }
     case 'place': {
       const row = buildingIndex[action.definition]
       if (!row || !row.cost) return 'unknown'
@@ -62,7 +76,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       if (error) return error
       if (game.coins < row.cost) return 'no-coins'
       spend(game,row.cost)
-      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,ready:orchardIndex[row.id] ? now+orchardIndex[row.id].seconds*1000 : undefined })
+      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,...(orchardIndex[row.id]&&{ready:climateReady(now,orchardIndex[row.id].seconds*1000,'orchard'),climate:1 as const}) })
       if (row.id==='bakery') mission(game,'bakery')
       if (row.kind==='decoration') stat(game,'decorated')
       return
@@ -72,6 +86,9 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       if (!object) return 'unknown'
       const error = obstruction(game,action.at,buildingIndex[object.definition].size,object.id)
       if (error) return error
+      // A natural tree hidden beneath a legacy building must stay absent when it moves.
+      for(const tree of naturalTrees)
+        if(treePresent(game,tree.id)&&objectAt(game,tree)?.id===object.id) (game.clearedTrees??=[]).push(tree.id)
       Object.assign(object,action.at)
       return
     }

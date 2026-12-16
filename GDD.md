@@ -113,4 +113,35 @@ The shop opens at level 7 for 150 coins. Four listings hold up to ten units each
 
 Feeding adds two affection and retains its six-hour cooldown. Playing adds one affection per pet every 90 minutes. Pets visibly rest after care and every six affection grants a 24-coin, 6-XP gift. Existing pet species, food requirements and shelters stay in use.
 
-Daylight changes cosmetically around local dawn and dusk. Settings can turn off the day-night tint or enable periodic rain and an original local rain loop. Landscape UI remains above the tint. Reduced-motion and Low graphics use static effects. Neither time of day nor rain changes game yields, catch odds or prices. No network connection is required for the new activities after the app is cached. Coastal progress and pet care fields are optional in schema 1, so earlier saves open with their existing farm and can unlock the new features normally.
+Daylight changes cosmetically around local dawn and dusk. Day-night tint and weather effects can be turned off in Settings. Weather and seasonal gameplay still follow the same clock. The HUD shows the weather, its remaining time and the current season. Tap it for Thai or English effect descriptions and the time until the next season.
+
+### Seasons and weather
+
+Spring, Summer, Autumn and Winter each last 12 real-time hours. The 48-hour cycle anchors to 1 January 2026 at 00:00 UTC. Spring speeds crop growth by 10%, Summer speeds orchards by 10%, Autumn grants 15% more harvest XP and Winter speeds food processing by 10%. All crops and activities stay available year-round.
+
+| Weather | Duration | Effect |
+| --- | ---: | --- |
+| Sunny | 30 min | Baseline |
+| Mild sunshine | 25 min | Crop growth speed +10% |
+| Cloudy | 20 min | Production XP +10% |
+| Drizzle | 10 min | Crop growth speed +15% |
+| Rain | 8 min | 15% chance to double crop yield |
+| Thunderstorm | 3 min | Harvest XP +25% |
+| Rainbow | 5 min | Eligible farm activity XP ×2 |
+| Fog | 15 min | +25% relative weight for rare eligible fish |
+| Snow | 10 min | Animal production speed −5%, with a 15% chance of one extra product |
+| Heavy snow | 5 min | Animal production speed −10%, food processing speed +15% |
+
+The weather schedule uses season-specific weights and start and end timestamps. Winter excludes rain, drizzle and thunderstorms. Rainbows can follow rain or thunderstorms. Severe events require two intervening events and finish at least 30 minutes before the season boundary. Events fit within their season at their listed durations. Weather stays consistent across reloads and offline play.
+
+Production integrates the effects during eligible intervals with a +25% speed cap. Harvests and completed batches use the weather and season at their ready timestamp for yield and XP. Event-based actions use the time of the action, and fishing uses the cast time. XP is capped at ×2. Previously started production from older saves retains its saved timing and rewards. See [ECONOMY.md](ECONOMY.md) for balance assumptions.
+
+Both renderers reuse terrain, roofs and vegetation with seasonal coloring. Weather adds lightweight sunlight, cloud shadows, fog, rain and splashes, a subdued storm effect, snow and rainbows. Low quality caps particles and reduced motion uses static effects. Weather audio follows the existing mixer and cached PWA assets. [AUDIO_DESIGN.md](AUDIO_DESIGN.md)
+
+### Natural tree clearing
+
+Ten natural trees occupy their tiles on owned land across the farm and adjacent plots. Tap a natural tree and use the axe action to clear it and collect wood. Small trees yield 1–2, medium trees 3–4 and large trees 5–6. The action requires space for the complete yield and saves the clearing permanently. Released tiles can be built on. Orchards and purchased decorations keep their existing interactions. Decorative trees can be purchased and placed through Build. Wood sells through the Market and counts toward compatible farm quests.
+
+### General farm quests
+
+Missions includes three optional rotating farm quest slots alongside the existing missions, daily quests and achievements. Objectives follow accessible farming activities and may include planting, harvesting, feeding, collecting, production, sales, truck and boat deliveries, fishing or wood gathering. Optional climate goals use common weather or broad seasonal windows. The mission list shows objective progress and rewards and can claim completed rewards in one tap. A claim starts a 60-second replacement timer. Skipping starts a 120-second timer. Slots, progress and replacement timestamps persist offline.

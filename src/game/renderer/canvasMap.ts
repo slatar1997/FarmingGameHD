@@ -44,11 +44,11 @@ export class CanvasMap {
     this.canvas.height=Math.max(1,Math.round(height*ratio))
   }
 
-  render(width:number,height:number,center:Cell,zoom:number){
+  render(width:number,height:number,center:Cell,zoom:number,background='#aeb987'){
     const context=this.context
     const ratio=this.ratio
     context.setTransform(ratio,0,0,ratio,0,0)
-    context.fillStyle='#aeb987'
+    context.fillStyle=background
     context.fillRect(0,0,width,height)
     if(!this.source.complete||!this.source.naturalWidth) return
     const atlasSize=this.source.naturalWidth

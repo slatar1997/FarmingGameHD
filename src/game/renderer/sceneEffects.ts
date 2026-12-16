@@ -1,8 +1,8 @@
 import type { Cell } from '../core/grid'
 import type { Tint } from './canvasMap'
 
-export type FarmEffect = 'plant'|'harvest'|'feed'|'collect'|'place'|'expand'
-export type WorldEffect = {cell:Cell;start:number;until:number;kind:FarmEffect}
+export type FarmEffect = 'plant'|'harvest'|'feed'|'collect'|'place'|'expand'|'chop'
+export type WorldEffect = {cell:Cell;start:number;until:number;kind:FarmEffect; fallen?:string}
 export const effectDuration=330
 export const feedingDuration=820
 const dust:Tint=[1,.90,.73,.80]
@@ -11,6 +11,7 @@ const grain:Tint=[1,.95,.72,.92]
 const glow:Tint=[1,.91,.63,.90]
 export const effectStyle:Record<FarmEffect,{image:string;tint:Tint;height:number}> = {
   plant:{image:'fx-dust',tint:dust,height:7},
+  chop:{image:'fx-leaf',tint:leaf,height:24},
   harvest:{image:'fx-leaf',tint:leaf,height:14},
   feed:{image:'fx-feed',tint:grain,height:9},
   collect:{image:'fx-glint',tint:glow,height:14},

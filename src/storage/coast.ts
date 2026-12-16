@@ -20,7 +20,7 @@ export function validCoast(value:unknown,level:number,lastTime:number,nextId:num
       !whole(fishing.cooldown,0,lastTime+20_000)) return false
     const pending=fishing.catch
     if(pending!==undefined){
-      if(!record(pending)||typeof pending.fish!=='string') return false
+      if(!record(pending)||typeof pending.fish!=='string'||(pending.climate!==undefined&&pending.climate!==1)) return false
       const fish=fishIndex[pending.fish]
       if(!fish || fish.level>level || fish.rod>fishing.rod || !whole(pending.ready,0,lastTime+35_000)) return false
     }

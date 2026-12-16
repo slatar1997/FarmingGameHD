@@ -10,7 +10,7 @@ export const SpriteIcon=memo(function SpriteIcon({sprite,className=''}:{sprite:s
 })
 
 const gameIconPaths={orders:'ui-orders',menu:'ui-menu',build:'ui-build',missions:'ui-missions',coin:'ui-coin',
-  coast:'coast-boat',shop:'coast-stall',inventory:'warehouse',plant:'wheat-2'}
+  coast:'coast-boat',shop:'coast-stall',inventory:'warehouse',plant:'wheat-2',tree:'ui-axe'}
 export function GameIcon({name}:{name:keyof typeof gameIconPaths}){
   return <img className="game-icon" src={publicAsset('/assets/'+gameIconPaths[name]+'.png')} alt="" draggable={false}/>
 }

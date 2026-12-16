@@ -1,11 +1,14 @@
+import { naturalTrees, treePresent } from './trees'
+import type { QuestSlot } from './generalQuests'
 import { buildingIndex, levels, maxLevel, missionIndex, type Counter } from '../../data/catalogue'
 import { centerZone, footprint, inMap, zoneOf, type Cell } from './grid'
+import type { ClimateVersion } from './climate'
 import type { CoastState } from './coast'
 import { starterBuildings } from './starter'
 
 export type Stock = Record<string, number>
-export type Plant = { crop: string; planted: number; ready: number }
-export type Job = { recipe: string; start: number; end: number }
+export type Plant = { crop: string; planted: number; ready: number; climate?:ClimateVersion }
+export type Job = { recipe: string; start: number; end: number; climate?:ClimateVersion }
 export type FarmObject = Cell & {
   id: string
   definition: string
@@ -13,12 +16,13 @@ export type FarmObject = Cell & {
   jobs: Job[]
   queueTier: number
   ready?: number
+  climate?:ClimateVersion
 }
-export type Livestock = { id: string; species: string; shelter: string; ready?: number; petFed?: number; petPlayed?:number; bond?:number; giftBond?:number }
+export type Livestock = { id: string; species: string; shelter: string; ready?: number; climate?:ClimateVersion; petFed?: number; petPlayed?:number; bond?:number; giftBond?:number }
 export type Order = { lines: Stock; coins: number; xp: number; customer?: string }
 export type OrderSlot = { order?: Order; refillAt: number }
 export type Mission = 'plant' | 'harvest' | 'feed' | 'egg' | 'sell' | 'order' | 'bakery' | 'bread' | 'expand' | 'warehouse'
-export type Stat = Counter
+export type Stat = Counter|'woodGathered'|'fishCaught'|'sunnyPlant'|'warmHarvest'
 export type Game = {
   schemaVersion: 1
   coins: number
@@ -37,6 +41,8 @@ export type Game = {
   stats: Partial<Record<Stat, number>>
   achievements: string[]
   coast?:CoastState
+  clearedTrees?:string[]
+  quests?:QuestSlot[]
   daily?: { date: string; tasks:string[]; baseline: Partial<Record<Stat, number>>; claimed: string[] }
 }
 
@@ -106,7 +112,9 @@ export function obstruction(game: Game, at: Cell, size: number, moving?: string)
     const other = buildingIndex[object.definition].size
     return at.x < object.x+other && at.x+size > object.x && at.y < object.y+other && at.y+size > object.y
   })
-  return occupied ? 'occupied' : undefined
+  if(occupied) return 'occupied'
+  if(naturalTrees.some(tree=>treePresent(game,tree.id)&&area.some(cell=>cell.x===tree.x&&cell.y===tree.y)&&
+    (!moving||objectAt(game,tree)?.id!==moving))) return 'tree-block'
 }
 export function objectAt(game: Game, cell: Cell) {
   return game.objects.find(object => {

@@ -4,7 +4,7 @@ import { act, reconcile, type Action } from '../src/game/core/actions'
 import { catchesFor, listingInterval, shipmentReward } from '../src/game/core/coast'
 import { createGame, type Game } from '../src/game/core/state'
 import { checkSave, parseSave } from '../src/storage/validate'
-import { weatherAt } from '../src/components/Environment'
+import { nightAt } from '../src/components/Environment'
 
 function apply(game:Game,action:Action,now:number) {
   const result=act(game,action,now)
@@ -98,7 +98,7 @@ it('settles NPC sales by elapsed time without duplicating claims, repricing or d
   expect(reconcile(offline,first*1000).coast!.shop![0]).toMatchObject({remaining:0,sold:4,unclaimed:4})
 })
 
-it('carries pet care through saves, bounds play and repeat gifts, and keeps weather cosmetic',()=>{
+it('carries pet care through saves, bounds play and repeat gifts, and keeps the local night tint',()=>{
   let game=start()
   game.objects.push({id:'pets',definition:'pet_shelter',x:23,y:22,jobs:[],queueTier:0})
   game.herd.push({id:'dog',species:'dog',shelter:'pets'})
@@ -112,7 +112,6 @@ it('carries pet care through saves, bounds play and repeat gifts, and keeps weat
   const collected=apply(game,{type:'claimPetGift',animal:'dog'},21600000)
   expect(collected.coins-game.coins).toBe(coast.tuning.petGiftCoins)
   expect(act(collected,{type:'claimPetGift',animal:'dog'},21600000).ok).toBe(false)
-  expect(weatherAt(new Date(2026,2,1,1).getTime()).night).toBe(1)
-  expect(weatherAt(new Date(2026,2,1,12).getTime()).night).toBe(0)
-  expect([0,900000,1800000].map(time=>weatherAt(time).rain)).toEqual([false,true,false])
+  expect(nightAt(new Date(2026,2,1,1).getTime())).toBe(1)
+  expect(nightAt(new Date(2026,2,1,12).getTime())).toBe(0)
 })

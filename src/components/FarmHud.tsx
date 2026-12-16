@@ -1,3 +1,5 @@
+import { ClimateBadge } from './ClimateUI'
+import type { ClimateEvent } from '../game/core/climate'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { cropIndex, crops, maxLevel } from '../data/catalogue'
 import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
@@ -6,8 +8,8 @@ import { GameIcon, Meter, SpriteIcon } from './GameUI'
 import { Icon } from './icons'
 import { duration, label, tr, type Locale } from './labels'
 
-export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progression,switchLanguage}:{
-  lang:Locale;warehouse:()=>void;market:()=>void;settings:()=>void;progression:()=>void;switchLanguage:()=>void
+export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progression,switchLanguage,climate,weather}:{
+  lang:Locale;warehouse:()=>void;market:()=>void;settings:()=>void;progression:()=>void;switchLanguage:()=>void;climate:ClimateEvent;weather:()=>void
 }){
   const coins=useFarm(state=>state.game.coins)
   const level=useFarm(state=>state.game.level)
@@ -39,6 +41,7 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progr
       </button>
     </div>
     <div className="hud-tools">
+      <ClimateBadge event={climate} lang={lang} open={weather}/>
       <button className="hud-chip language" onClick={switchLanguage} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
       <button className="hud-chip" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
     </div>

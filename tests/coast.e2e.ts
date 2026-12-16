@@ -1,3 +1,4 @@
+import { climateAt, climateEpoch } from '../src/game/core/climate'
 import { expect, test, type Page } from '@playwright/test'
 import { project } from '../src/game/core/grid'
 import type { Game } from '../src/game/core/state'
@@ -77,7 +78,9 @@ test('casts and reels on a compact phone, then cooks fish and interacts with a p
 
 test('loads and ships cargo, settles NPC sales and plays cached ambience offline',async({page,context})=>{
   await page.setViewportSize({width:844,height:390})
-  await page.clock.install({time:new Date('2026-05-01T20:15:00Z')})
+  let weather=climateAt(climateEpoch)
+  while(weather.weather!=='rain') weather=climateAt(weather.end)
+  await page.clock.install({time:weather.start+1000})
   await page.goto('/')
   await button(page,'Settings').click()
   await expect(page.getByText('Ready to play offline',{exact:true})).toBeVisible()
@@ -114,7 +117,7 @@ test('loads and ships cargo, settles NPC sales and plays cached ambience offline
   await page.clock.fastForward(300000)
   await page.reload()
   await expect(page.locator('.farm-environment')).toHaveAttribute('data-rain','true')
-  await expect(page.locator('.farm-rain')).toHaveCSS('animation-name','none')
+  await expect(page.locator('.climate-particles')).toHaveCount(0)
   expect(await page.evaluate(async()=>{
     const urls=['assets/coast-boat.png','assets/coast-rain.png','audio/cove-rain.wav']
     const responses=await Promise.all(urls.map(url=>fetch(url)))

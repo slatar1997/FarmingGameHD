@@ -57,13 +57,27 @@ def hammer(draw):
     draw.line((29, 21, 80, 21), fill='#d8e8cb', width=4)
 
 
+def stacked_wood(draw):
+    for x, y, length in ((11, 45, 62), (35, 37, 52), (21, 24, 60)):
+        draw.rounded_rectangle((x, y, x+length, y+29), 11, fill='#986039', outline='#674127', width=3)
+        draw.line((x+12, y+6, x+length-9, y+6), fill='#cf9860', width=4)
+        draw.ellipse((x+length-23, y, x+length+2, y+29), fill='#efbd7c', outline='#7b5334', width=3)
+        draw.arc((x+length-17, y+6, x+length-4, y+23), 35, 320, fill='#b78450', width=2)
+
+
+def axe(draw):
+    draw.line((34, 95, 69, 29), fill='#6d4527', width=17)
+    draw.line((34, 93, 66, 31), fill='#ca9657', width=10)
+    draw.polygon(((54, 26), (75, 35), (91, 37), (97, 17), (87, 12), (67, 17)), fill='#9db7b3', outline='#4b625b', width=4)
+    draw.line((86, 16, 93, 20, 89, 32), fill='#e2f3df', width=3)
+
+
 def ui_art(assets):
     records = {}
-    for name, paint in (('orders', order_board), ('menu', chest), ('missions', badge),
-                        ('coin', coin), ('build', hammer)):
+    for icon, paint in (('ui-orders', order_board), ('ui-menu', chest), ('ui-missions', badge),
+                        ('ui-coin', coin), ('ui-build', hammer), ('wood', stacked_wood), ('ui-axe', axe)):
         image = Image.new('RGBA', (112, 112))
         paint(ImageDraw.Draw(image))
-        icon = 'ui-'+name
         path = assets / (icon+'.png')
         image.resize((80, 80), Image.Resampling.LANCZOS).save(path, optimize=True)
         records[icon] = {

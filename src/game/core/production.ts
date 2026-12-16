@@ -1,4 +1,5 @@
-import { animalIndex, cropIndex, orchardIndex, petIndex, recipeIndex } from '../../data/catalogue'
+import { animalIndex, baitIndex, cropIndex, orchardIndex, petIndex, recipeIndex } from '../../data/catalogue'
+import { animalYield, climateAt, climateReady, climateXP, cropYield } from './climate'
 import { addXP, adjustStock, capacity, hasStock, mission, stat, stockUsed, type Game } from './state'
 
 export type ProductionAction =
@@ -14,6 +15,12 @@ export function cycleXP(seconds:number,level:number,minimum:number) {
   return Math.max(minimum,Math.floor(seconds*(60+level)/2700))
 }
 
+export function recipeReady(recipe:{id:string;building:string;seconds:number},start:number){
+  const time=recipe.seconds*1000
+  const nonFood=['feed','loom','textile_workshop'].includes(recipe.building)||baitIndex[recipe.id]
+  return nonFood ? start+time : climateReady(start,time,'food')
+}
+
 export function production(game: Game, action: ProductionAction, now: number): string | undefined {
   switch (action.type) {
     case 'collectFruit': {
@@ -23,9 +30,12 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if(object.ready===undefined || object.ready>now) return 'not-ready'
       if(stockUsed(game)+2>capacity(game)) return 'full'
       adjustStock(game,{[orchard.id]:2},1)
-      object.ready=now+orchard.seconds*1000
+      addXP(game,climateXP(cycleXP(orchard.seconds,orchard.level,1),object,'harvest',object.id))
+      const season=climateAt(object.ready).season
+      if(season==='spring'||season==='summer') stat(game,'warmHarvest')
+      object.ready=climateReady(now,orchard.seconds*1000,'orchard')
+      object.climate=1
       stat(game,'harvested')
-      addXP(game,cycleXP(orchard.seconds,orchard.level,1))
       return
     }
     case 'feedPet': {
@@ -48,19 +58,24 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if (plot.plant) return 'occupied'
       if (!hasStock(game, { [crop.id]: 1 })) return 'no-stock'
       adjustStock(game, { [crop.id]: 1 }, -1)
-      plot.plant = { crop: crop.id, planted: now, ready: now+crop.seconds*1000 }
+      plot.plant = { crop: crop.id, planted: now, ready:climateReady(now,crop.seconds*1000,'crop'),climate:1 }
       stat(game,'planted')
+      const weather=climateAt(now).weather
+      if(weather==='sunny'||weather==='mild') stat(game,'sunnyPlant')
       mission(game,'plant')
       return
     }
     case 'harvest': {
       const plot = game.objects.find(item => item.id === action.plot)
       if (!plot?.plant || now < plot.plant.ready) return 'not-ready'
-      if (stockUsed(game)+2 > capacity(game)) return 'full'
+      const amount=cropYield(plot.plant,plot.id)
+      if (stockUsed(game)+amount > capacity(game)) return 'full'
       const crop=cropIndex[plot.plant.crop]
-      adjustStock(game, { [crop.id]: 2 }, 1)
+      adjustStock(game, { [crop.id]: amount }, 1)
+      addXP(game,climateXP(cycleXP(crop.seconds,crop.level,1),plot.plant,'harvest',plot.id))
+      const season=climateAt(plot.plant.ready).season
+      if(season==='spring'||season==='summer') stat(game,'warmHarvest')
       delete plot.plant
-      addXP(game,cycleXP(crop.seconds,crop.level,1))
       stat(game,'harvested')
       mission(game,'harvest')
       return
@@ -75,16 +90,19 @@ export function production(game: Game, action: ProductionAction, now: number): s
         if (animal.ready !== undefined) return 'occupied'
         if (!hasStock(game, { [species.feed]: 1 })) return 'no-stock'
         adjustStock(game, { [species.feed]: 1 }, -1)
-        animal.ready = now+species.seconds*1000
+        animal.ready = climateReady(now,species.seconds*1000,'animal')
+        animal.climate=1
         stat(game,'fed')
         mission(game,'feed')
         return
       }
       if (animal.ready === undefined || animal.ready > now) return 'not-ready'
-      if (stockUsed(game)+1 > capacity(game)) return 'full'
-      adjustStock(game, { [species.product]: 1 }, 1)
+      const amount=animalYield(animal)
+      if (stockUsed(game)+amount > capacity(game)) return 'full'
+      adjustStock(game, { [species.product]: amount }, 1)
+      addXP(game,climateXP(cycleXP(species.seconds,species.level,2),animal,'production',animal.id))
       delete animal.ready
-      addXP(game,cycleXP(species.seconds,species.level,2))
+      delete animal.climate
       stat(game,'collected')
       if (species.product === 'egg') mission(game,'egg')
       return
@@ -98,7 +116,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if (!hasStock(game,recipe.inputs)) return 'no-stock'
       const start = Math.max(now,building.jobs.at(-1)?.end ?? now)
       adjustStock(game,recipe.inputs,-1)
-      building.jobs.push({ recipe:recipe.id, start, end:start+recipe.seconds*1000 })
+      building.jobs.push({ recipe:recipe.id, start, end:recipeReady(recipe,start),climate:1 })
       return
     }
     case 'collectJob': {
@@ -109,7 +127,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       if (stockUsed(game)+recipe.amount > capacity(game)) return 'full'
       building.jobs.shift()
       adjustStock(game,{ [recipe.id]:recipe.amount },1)
-      addXP(game,cycleXP(recipe.seconds,recipe.level,2))
+      addXP(game,climateXP(cycleXP(recipe.seconds,recipe.level,2),{ready:job.end,climate:job.climate},'production',building.id))
       stat(game,'crafted')
       if (recipe.id === 'bread') mission(game,'bread')
       return

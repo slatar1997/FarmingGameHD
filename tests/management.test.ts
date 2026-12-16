@@ -29,7 +29,7 @@ it('checks build bounds and collisions and keeps queue state during a move', () 
   const queued=act(base,{type:'enqueue',machine:'starter-mill',recipe:'chicken_feed'},0).game
   const moved=act(queued,{type:'move',object:'starter-mill',at:{x:21,y:24}},1)
   expect(moved.ok).toBe(true)
-  expect(moved.game.objects.find(row=>row.id==='starter-mill')?.jobs).toEqual([{recipe:'chicken_feed',start:0,end:30000}])
+  expect(moved.game.objects.find(row=>row.id==='starter-mill')?.jobs).toEqual([{recipe:'chicken_feed',start:0,end:30000,climate:1}])
 })
 it('recovers seeds only if no pending output, sale, seeds or purchase can restart the farm', () => {
   const bare={...createGame(0),stock:{},coins:0}

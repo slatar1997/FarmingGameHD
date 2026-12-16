@@ -1,3 +1,7 @@
+import { treeById } from '../game/core/trees'
+import { questTemplates, type QuestKind } from '../game/core/generalQuests'
+import { climateReady } from '../game/core/climate'
+import { recipeReady } from '../game/core/production'
 import { achievementIndex, animalIndex, buildingIndex, coast, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, previousXPToNext, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
 import { capacity, stockUsed, warehouseTiers, type Game } from '../game/core/state'
@@ -20,9 +24,20 @@ export function checkSave(value:unknown):CheckedSave {
     || !int(value.rng,0,0xffffffff) || !int(value.nextId,1) || !int(value.warehouseTier,0,warehouseTiers.length-1)) return invalid
   if(!validCoast(value.coast,value.level,value.lastTime,value.nextId)) return invalid
   if(!dictionary(value.stock) || !Object.entries(value.stock).every(([key,n])=>Object.hasOwn(goodIndex,key)&&int(n,1,1000))) return invalid
-  const stats=['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded']
+  const stats=['planted','harvested','fed','collected','crafted','orders','sold','earned','spent','decorated','expanded','woodGathered','fishCaught','sunnyPlant','warmHarvest']
   const validStats=(record:unknown)=>dictionary(record)&&Object.entries(record).every(([key,n])=>stats.includes(key)&&int(n))
   if(!validStats(value.stats)) return invalid
+  if(value.clearedTrees!==undefined&&(!Array.isArray(value.clearedTrees)||!unique(value.clearedTrees)||
+    !value.clearedTrees.every(key=>id(key)&&treeById(key)))) return invalid
+  if(value.quests!==undefined){
+    if(!Array.isArray(value.quests)||value.quests.length!==3) return invalid
+    for(const slot of value.quests){
+      if(!dictionary(slot)||!int(slot.revision,1)||!int(slot.availableAt,0,value.lastTime+120_000)) return invalid
+      const goal=slot.goal
+      if(goal!==undefined&&(!dictionary(goal)||typeof goal.kind!=='string'||!Object.hasOwn(questTemplates,goal.kind)||
+        !int(goal.level,1,value.level)||!int(goal.baseline,0,(value.stats as Record<QuestKind,number>)[goal.kind as QuestKind]??0))) return invalid
+    }
+  }
   if(value.daily!==undefined){
     const daily=value.daily
     if(!dictionary(daily)||typeof daily.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(daily.date)
@@ -54,14 +69,17 @@ export function checkSave(value:unknown):CheckedSave {
     if(object.plant!==undefined){
       const plant=object.plant
       if(row.kind!=='plot'||!dictionary(plant)||!id(plant.crop)||!Object.hasOwn(cropIndex,plant.crop)||!int(plant.planted,0,value.lastTime)
-        ||!int(plant.ready)||plant.ready-plant.planted!==cropIndex[plant.crop].seconds*1000) return invalid
+        ||!int(plant.ready)||(plant.climate!==undefined&&plant.climate!==1)) return invalid
+      const base=cropIndex[plant.crop].seconds*1000
+      if(plant.ready!==(plant.climate===1?climateReady(plant.planted,base,'crop'):plant.planted+base)) return invalid
     }
-    if(orchardIndex[row.id] ? !int(object.ready) : object.ready!==undefined) return invalid
+    if(orchardIndex[row.id] ? !int(object.ready)||(object.climate!==undefined&&object.climate!==1) : object.ready!==undefined||object.climate!==undefined) return invalid
     let previous=0
     for(const job of object.jobs){
       if(!dictionary(job)||!id(job.recipe)||!Object.hasOwn(recipeIndex,job.recipe)||!int(job.start,previous)||!int(job.end,job.start+1)) return invalid
       const recipe=recipeIndex[job.recipe]
-      if(recipe.building!==row.id||job.end-job.start!==recipe.seconds*1000) return invalid
+      if(recipe.building!==row.id||(job.climate!==undefined&&job.climate!==1)) return invalid
+      if(job.end!==(job.climate===1?recipeReady(recipe,job.start):job.start+recipe.seconds*1000)) return invalid
       previous=job.end
     }
   }
@@ -72,6 +90,7 @@ export function checkSave(value:unknown):CheckedSave {
     if(!dictionary(animal)||!id(animal.id)||(herdIds.has(animal.id)||definitions.has(animal.id))||!id(animal.species)||(!Object.hasOwn(animalIndex,animal.species)&&!Object.hasOwn(petIndex,animal.species))
       ||!id(animal.shelter)||definitions.get(animal.shelter)!==(animalIndex[animal.species]?.shelter??'pet_shelter')
       ||(animal.ready!==undefined&&!int(animal.ready))||(animal.petFed!==undefined&&!int(animal.petFed,0,value.lastTime))) return invalid
+    if(animal.climate!==undefined&&(animal.climate!==1||animal.ready===undefined||!animalIndex[animal.species])) return invalid
     if(animal.petPlayed!==undefined || animal.bond!==undefined || animal.giftBond!==undefined){
       if(!petIndex[animal.species] || (animal.petPlayed!==undefined&&!int(animal.petPlayed,0,value.lastTime)) ||
         !int(animal.bond??0) || !int(animal.giftBond??0,0,(animal.bond??0) as number) ||

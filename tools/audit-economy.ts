@@ -2,6 +2,8 @@ import { pathToFileURL } from 'node:url'
 import { achievements, animals, buildingIndex, buildings, coast, crops, dailyTasks, goodIndex, goods, levels, maxLevel, missions, orchards, recipeIndex, recipes, seedPrice, starterFeedPrice, validateCatalogue } from '../src/data/catalogue'
 import { obtainable, orderLineLimit, refreshOrders, reward } from '../src/game/core/orders'
 import { cycleXP } from '../src/game/core/production'
+import { climateAt, climateEpoch, seasonLength, weatherEffects, workRate } from '../src/game/core/climate'
+import { naturalTrees, woodYield } from '../src/game/core/trees'
 import { createGame, expansionCosts, expansionLevels, queueCosts, queueLevels, warehouseCosts, warehouseLevels, warehouseTiers, type Stock } from '../src/game/core/state'
 
 const value = (stock: Stock) => Object.entries(stock).reduce((sum,[id,count]) => sum + goodIndex[id].price*count,0)
@@ -76,7 +78,7 @@ export function auditEconomy() {
     issues.push('Invalid starter feed purchase margin')
   const unlocked=new Map(levels.map(({level})=>[level,ownership(level)]))
   for(const row of goods) {
-    if(!obtainable(unlocked.get(row.level)!,row.id)) issues.push(`Unavailable or cyclic at unlock: ${row.id}`)
+    if(row.id!=='wood'&&!obtainable(unlocked.get(row.level)!,row.id)) issues.push(`Unavailable or cyclic at unlock: ${row.id}`)
   }
   const milestones=[1,10,20,35,50].map(level=>{
     const game=unlocked.get(level)!
@@ -92,7 +94,28 @@ export function auditEconomy() {
       landCostAtLevel:expansionCosts.filter((_,index)=>expansionLevels[index]<=level).at(-1)??0,
       warehouseCapacity:warehouseTiers[warehouseLevels.filter(unlock=>unlock<=level).length]}
   })
-  return {issues,crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,fish:fishRows,machines:machineRows,milestones,levels,
+  const sampleMs=seasonLength*4*16
+  const effects={cropWork:0,bonusCropWork:0,animalWork:0,bonusAnimalWork:0,foodWork:0}
+  for(let time=climateEpoch;time<climateEpoch+sampleMs;){
+    const event=climateAt(time)
+    const fraction=(event.end-time)/sampleMs
+    const bonus=weatherEffects(event.weather)
+    const crops=workRate(event,'crop')*fraction
+    const animals=workRate(event,'animal')*fraction
+    effects.cropWork+=crops
+    effects.bonusCropWork+=crops*(bonus.cropBonus??0)
+    effects.animalWork+=animals
+    effects.bonusAnimalWork+=animals*(bonus.animalBonus??0)
+    effects.foodWork+=workRate(event,'food')*fraction
+    time=event.end
+  }
+  const climate={cropNetMultiplier:effects.cropWork+2*effects.bonusCropWork,
+    animalRevenueMultiplier:effects.animalWork+effects.bonusAnimalWork,
+    foodThroughputMultiplier:effects.foodWork,
+    totalWood:naturalTrees.reduce((sum,tree)=>sum+woodYield(tree),0)}
+  if(climate.cropNetMultiplier>1.25 || climate.animalRevenueMultiplier>1.10 || climate.foodThroughputMultiplier>1.10)
+    issues.push('Climate pushes multi-season throughput above the economy budget')
+  return {issues,climate,crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,fish:fishRows,machines:machineRows,milestones,levels,
     upgrades:{expansionCosts,expansionLevels,queueCosts,queueLevels,warehouseCosts,warehouseLevels,warehouseTiers},
     rewardTables:{missions,dailies:dailyTasks,achievements}}
 }
@@ -103,6 +126,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   else {
     console.log(`Checked ${audit.crops.length} crops, ${audit.orchards.length} orchards, ${audit.animals.length} livestock, ${audit.machines.length} machines and ${audit.recipes.length} recipes and ${audit.fish.length} fish.`)
     console.table(audit.milestones)
+    console.log('Climate audit over 16 complete cycles',audit.climate)
     for(const issue of audit.issues) console.error(issue)
   }
   process.exitCode=audit.issues.length?1:0

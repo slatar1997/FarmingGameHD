@@ -1528,6 +1528,13 @@
   ],
   "goods": [
     {
+      "id": "wood",
+      "name": ["Wood", "ไม้"],
+      "price": 3,
+      "level": 1,
+      "sprite": "wood"
+    },
+    {
       "id": "egg",
       "name": [
         "Egg",

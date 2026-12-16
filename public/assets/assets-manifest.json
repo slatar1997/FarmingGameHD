@@ -8255,5 +8255,33 @@
     "license": "CC0-1.0",
     "source": "tools/farm_ui_art.py",
     "sha256": "07b5b090a6490d53a08c479642f94f3f641d4729f22957bf6c2d986a7393b883"
+  },
+  "wood": {
+    "path": "/assets/wood.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "0b89ac59d76a2cff13d7e5f6a78f4dcebf9e4a505b0ea21c18b56067a2a45cf7"
+  },
+  "ui-axe": {
+    "path": "/assets/ui-axe.png",
+    "width": 80,
+    "height": 80,
+    "anchor": [
+      40,
+      40
+    ],
+    "footprint": 1,
+    "author": "Farm Village project",
+    "license": "CC0-1.0",
+    "source": "tools/farm_ui_art.py",
+    "sha256": "f0423c761508abea96a8a6a5b02e8f2cc361399141c8865d16d50b86d6844ea0"
   }
 }

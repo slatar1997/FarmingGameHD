@@ -1,3 +1,5 @@
+import { animalYield, cropYield } from '../game/core/climate'
+import { questPrize, questProgress, questTemplates } from '../game/core/generalQuests'
 import { useMemo, useState } from 'react'
 import { achievementIndex, achievements, animals, animalIndex, baitIndex, buildings, buildingIndex, coast, fishIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex, seedPrice, starterFeedPrice } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
@@ -196,10 +198,10 @@ export function Orders({game,lang,send,now,openSource}:Props & {openSource:(sour
     </article>
   })}</div>
 }
-export function Missions({game,lang,send}:Props) {
+export function Missions({game,lang,send,now}:Props) {
   const [tab,setTab]=useState('missions')
   const daily=game.daily
-  const tabs=[['missions','Farm','ฟาร์ม'],['daily','Daily','รายวัน'],['awards','Awards','รางวัล'],['stats','Stats','สถิติ']]
+  const tabs=[['missions','Farm','ฟาร์ม'],['general','Quests','เควสต์'],['daily','Daily','รายวัน'],['awards','Awards','รางวัล'],['stats','Stats','สถิติ']]
   return <>
     <PanelTabs label={tr(lang,'Mission categories','หมวดภารกิจ')} items={tabs.map(([id,en,th])=>[id,tr(lang,en,th)])}
       active={tab} choose={setTab}/>
@@ -207,6 +209,20 @@ export function Missions({game,lang,send}:Props) {
       <li key={id} className={game.missions.some(done=>done===id)?'done':undefined}><Icon name="missions"/><span>{label(lang,name)}</span>
         <small>{game.missions.some(done=>done===id)?tr(lang,'Complete','เสร็จแล้ว'):coins+' '+tr(lang,'coins','เหรียญ')+' · '+xp+' XP'}</small></li>
     )}</ol>}
+    {tab==='general' && game.quests?.map((slot,index)=>{
+      const goal=slot.goal
+      if(!goal) return <Row key={index} name={tr(lang,'Next quest','เควสต์ถัดไป')}
+        detail={duration(lang,slot.availableAt-clock(game,now))}/>
+      const template=questTemplates[goal.kind]
+      const prize=questPrize(goal)
+      const progress=questProgress(game,goal)
+      return <Row key={index} name={label(lang,template.name)} sprite={template.sprite}
+        detail={<QuestProgress lang={lang} progress={progress} goal={prize}/>}>
+        {progress>=prize.threshold?
+          <button onClick={()=>send({type:'claimQuest',slot:index,revision:slot.revision})}>{tr(lang,'Claim','รับรางวัล')}</button>:
+          <button className="secondary" onClick={()=>send({type:'skipQuest',slot:index,revision:slot.revision})}>{tr(lang,'Skip','ข้าม')}</button>}
+      </Row>
+    })}
     {tab==='daily' && daily?.tasks.map(id=>{
       const goal=dailyIndex[id]
       const progress=(game.stats[goal.stat]??0)-(daily.baseline[goal.stat]??0)
@@ -287,15 +303,23 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
   const time=clock(game,now)
   const free=capacity(game)-stockUsed(game)
   const herd=game.herd.filter(animal=>animal.shelter===object.id)
+  const harvestAmount=object.plant?cropYield(object.plant,object.id):2
   const readyAnimals=herd.filter(animal=>animal.ready!==undefined && animal.ready<=time)
+  let room=free
+  const collectableAnimals=readyAnimals.filter(animal=>{
+    const amount=animalYield(animal)
+    if(amount>room) return false
+    room-=amount
+    return true
+  })
   const readyJobs=object.jobs.filter(job=>job.end<=time)
   if(row.kind==='warehouse') return <><Inventory game={game} lang={lang} send={send} now={now}/><button className="secondary wide" onClick={move}>{tr(lang,'Move this object','ย้ายสิ่งนี้')}</button></>
   return <>
     {row.kind==='plot' && (object.plant ?
       <Row name={label(lang,cropIndex[object.plant.crop].name)} sprite={object.plant.crop+'-2'}
-        detail={object.plant.ready<=time?(free<2?tr(lang,'Need 2 free storage spaces','ต้องมีที่ว่างในโกดัง 2 ช่อง'):tr(lang,'Ready to harvest','พร้อมเก็บเกี่ยว')):
+        detail={object.plant.ready<=time?(free<harvestAmount?tr(lang,'Need '+harvestAmount+' free storage spaces','ต้องมีที่ว่างในโกดัง '+harvestAmount+' ช่อง'):tr(lang,'Ready to harvest','พร้อมเก็บเกี่ยว')):
           tr(lang,'Growing · ','กำลังโต · ')+duration(lang,object.plant.ready-time)}>
-        <button disabled={object.plant.ready>time || free<2} onClick={()=>send({type:'harvest',plot:object.id})}>{tr(lang,'Harvest','เก็บเกี่ยว')}</button>
+        <button disabled={object.plant.ready>time || free<harvestAmount} onClick={()=>send({type:'harvest',plot:object.id})}>{tr(lang,'Harvest','เก็บเกี่ยว')}</button>
       </Row> : crops.filter(crop=>crop.level<=game.level).map(crop=>
         <Row key={crop.id} name={label(lang,crop.name)} sprite={crop.id+'-2'} detail={quantity(game,crop.id)+' '+tr(lang,'available','ในโกดัง')+' · '+duration(lang,crop.seconds*1000)}>
           <button disabled={!quantity(game,crop.id)} onClick={()=>send({type:'plant',plot:object.id,crop:crop.id})} aria-label={tr(lang,'Plant ','ปลูก ')+label(lang,crop.name)}>{tr(lang,'Plant','ปลูก')}</button>
@@ -356,26 +380,27 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
     {row.kind==='shelter' && <>
       <div className="section-caption"><h3>{tr(lang,'Animals','สัตว์ในคอก')}</h3><strong>{herd.length}/4</strong></div>
       {herd.length>1&&<p className="empty sweep-hint">{tr(lang,'Swipe across Feed or Collect buttons.','ลากผ่านปุ่มให้อาหารหรือปุ่มเก็บ')}</p>}
-      {readyAnimals.length>1 && <button className="wide" disabled={free===0}
-        onClick={()=>{for(const animal of readyAnimals.slice(0,free)) if(!send({type:'collectAnimal',animal:animal.id})) break}}>
-        {tr(lang,'Collect ready products','เก็บผลิตผลที่พร้อม')} · {Math.min(readyAnimals.length,free)}/{readyAnimals.length}
+      {readyAnimals.length>1 && <button className="wide" disabled={!collectableAnimals.length}
+        onClick={()=>{for(const animal of collectableAnimals) if(!send({type:'collectAnimal',animal:animal.id})) break}}>
+        {tr(lang,'Collect ready products','เก็บผลิตผลที่พร้อม')} · {collectableAnimals.length}/{readyAnimals.length}
       </button>}
       <section className="animal-actions">{herd.map((animal,index)=>{
         const species=animalIndex[animal.species]
         const ready=animal.ready!==undefined && animal.ready<=time
+        const enough=free>=animalYield(animal)
         const hungry=animal.ready===undefined
         const feedCount=quantity(game,species.feed)
         const feed=label(lang,goodIndex[species.feed].name)+' · '+feedCount+'/1'
-        const detail=<><Status tone={ready&&free>0?'ready':hungry||ready?'warning':'active'}>
-          {ready?(free>0?tr(lang,'Ready to collect','พร้อมเก็บ'):tr(lang,'Storage full','โกดังเต็ม')):
+        const detail=<><Status tone={ready&&enough?'ready':hungry||ready?'warning':'active'}>
+          {ready?(enough?tr(lang,'Ready to collect','พร้อมเก็บ'):tr(lang,'Storage full','โกดังเต็ม')):
             hungry?tr(lang,'Hungry','หิว'):tr(lang,'Producing','กำลังผลิต')}
         </Status>
-          {ready?<span>{label(lang,goodIndex[species.product].name)}</span>:
+          {ready?<span>{label(lang,goodIndex[species.product].name)+' ×'+animalYield(animal)}</span>:
             hungry?<span>{feed}</span>:<span>{duration(lang,animal.ready!-time)}</span>}
         </>
         const action=ready?'collectAnimal':'feed'
         return <Row key={animal.id} sprite={species.id+'-0'} name={label(lang,species.name)+' '+(index+1)} detail={detail}>
-          <button data-animal={animal.id} data-action={action} disabled={ready?free===0:animal.ready!==undefined||!quantity(game,species.feed)}
+          <button data-animal={animal.id} data-action={action} disabled={ready?!enough:animal.ready!==undefined||!quantity(game,species.feed)}
             onClick={()=>send({type:action,animal:animal.id})}>{ready?tr(lang,'Collect','เก็บ'):tr(lang,'Feed','ให้อาหาร')}</button>
         </Row>
       })}</section>
@@ -394,7 +419,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
       const fruit=goodIndex[orchard.id]
       const ready=(object.ready??Infinity)<=time
       return <Row name={label(lang,fruit.name)+' ×2'} sprite={fruit.sprite} detail={ready?tr(lang,'Ripe','สุกแล้ว'):duration(lang,(object.ready??time)-time)}>
-        <button disabled={!ready} onClick={()=>send({type:'collectFruit',object:object.id})}>{tr(lang,'Collect','เก็บ')}</button>
+        <button disabled={!ready||free<2} onClick={()=>send({type:'collectFruit',object:object.id})}>{tr(lang,'Collect','เก็บ')}</button>
       </Row>
     })()}
     {row.kind==='pet_shelter' && <>

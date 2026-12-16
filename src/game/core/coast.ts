@@ -1,8 +1,9 @@
+import { climateAt, climateXP, weatherEffects, type ClimateVersion } from './climate'
 import { baitIndex, coast, fishIndex, goodIndex, petIndex, type CoastFacility } from '../../data/catalogue'
 import { obtainable, orderLineLimit, random, reward } from './orders'
 import { addXP, adjustStock, capacity, earn, quantity, spend, stat, stockUsed, type Game, type Stock } from './state'
 
-type Catch = { fish:string; ready:number }
+type Catch = { fish:string; ready:number; climate?:ClimateVersion }
 type Fishing = { rod:number; cooldown:number; catch?:Catch }
 type Shipment = { lines:Stock; cargo:Stock; departs:number }
 type Boat = { arrives:number; shipment?:Shipment; returns?:Stock; receipt?:Stock }
@@ -129,9 +130,12 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       const choices=catchesFor(game.level,fishing.rod,bait.id)
       if(!choices.length) return 'locked'
       adjustStock(game,{[bait.id]:1},-1)
-      let roll=random(game)*choices.reduce((total,fish)=>total+fish.weight,0)
-      const fish=choices.find(candidate=>(roll-=candidate.weight)<0)!
-      fishing.catch={fish:fish.id,ready:now+bait.seconds*1000}
+      const rareBoost=weatherEffects(climateAt(now).weather).rareFish??0
+      const common=Math.max(...choices.map(fish=>fish.weight))
+      const weight=(fish:typeof choices[number])=>fish.weight*(fish.weight<common?1+rareBoost:1)
+      let roll=random(game)*choices.reduce((total,fish)=>total+weight(fish),0)
+      const fish=choices.find(candidate=>(roll-=weight(candidate))<0)!
+      fishing.catch={fish:fish.id,ready:now+bait.seconds*1000,climate:1}
       return
     }
     case 'landFish':{
@@ -140,9 +144,10 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       if(free<1) return 'full'
       const fish=fishIndex[landed.fish]
       adjustStock(game,{[fish.id]:1},1)
-      addXP(game,3+Math.floor(fish.price/12))
+      addXP(game,climateXP(3+Math.floor(fish.price/12),landed,'fishing',fish.id))
       fishing.cooldown=now+baitIndex[fish.bait].rest*1000
       delete fishing.catch
+      stat(game,'fishCaught')
       return
     }
     case 'loadBoat':{

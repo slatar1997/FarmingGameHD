@@ -1,3 +1,4 @@
+import { questPrize, questProgress } from './generalQuests'
 import { achievementIndex, dailyIndex, dailyTasks, recipeIndex } from '../../data/catalogue'
 import { addXP, earn, type Game } from './state'
 
@@ -28,7 +29,7 @@ const progress = (game:Game,stat: keyof Game['stats'],daily:boolean) =>
   (game.stats[stat]??0)-(daily?(game.daily?.baseline[stat]??0):0)
 
 export function hasClaimableReward(game:Game) {
-  return Object.values(achievementIndex).some(goal=>!game.achievements.includes(goal.id)&&progress(game,goal.stat,false)>=goal.threshold) ||
+  return Boolean(game.quests?.some(({goal})=>goal&&questProgress(game,goal)>=questPrize(goal).threshold)) || Object.values(achievementIndex).some(goal=>!game.achievements.includes(goal.id)&&progress(game,goal.stat,false)>=goal.threshold) ||
     Boolean(game.daily?.tasks.some(id=>{
       const goal=dailyIndex[id]
       return !game.daily?.claimed.includes(id)&&progress(game,goal.stat,true)>=goal.threshold

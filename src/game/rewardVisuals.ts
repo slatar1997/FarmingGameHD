@@ -1,3 +1,4 @@
+import { treeById } from './core/trees'
 import { animalIndex, buildingIndex, goodIndex, levels, orchardIndex } from '../data/catalogue'
 import type { Action } from './core/actions'
 import type { Cell } from './core/grid'
@@ -54,6 +55,14 @@ export function actionVisuals(action:Action,before:Game,after:Game):Result{
       if(kind==='collect') product=machine?.jobs[0]?.recipe
       break
     }
+    case 'clearTree': {
+      const tree=treeById(action.tree)
+      location=tree
+      animal=tree?.sprite
+      product='wood'
+      kind='chop'
+      break
+    }
     case 'place':
     case 'move':
       location=action.at
@@ -75,5 +84,5 @@ export function actionVisuals(action:Action,before:Game,after:Game):Result{
   if(product && count>0) flights.push({target:'warehouse',amount:count,origin:location,sprite:goodIndex[product]?.sprite})
   if(coins>0) flights.push({target:'coins',amount:coins,origin:location})
   if(xp>0) flights.push({target:'xp',amount:xp,origin:location})
-  return {flights,effect:location&&kind?{cell:location,kind,animal:kind==='feed'?animal:undefined}:undefined}
+  return {flights,effect:location&&kind?{cell:location,kind,animal:kind==='feed'||kind==='chop'?animal:undefined}:undefined}
 }
