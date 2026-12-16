@@ -8,7 +8,7 @@ import { parseSave } from '../storage/validate'
 import { Status } from './GameUI'
 import { label, tr, type Locale } from './labels'
 
-export function Settings({value,change,close}:{value:Preferences;change:(next:Preferences)=>void;close:()=>void}){
+export function Settings({value,change,close,enterGame}:{value:Preferences;change:(next:Preferences)=>void;close:()=>void;enterGame:()=>void}){
   const {lang}=value
   const [pending,setPending]=useState<Game>()
   const [message,setMessage]=useState('')
@@ -31,6 +31,7 @@ export function Settings({value,change,close}:{value:Preferences;change:(next:Pr
   }
   async function manage(operation:()=>Promise<boolean>,success:string){
     if(!canImport) return
+    if(operation!==restoreBackup) enterGame()
     setBusy(true)
     try{
       const ok=await operation()
@@ -72,7 +73,7 @@ export function Settings({value,change,close}:{value:Preferences;change:(next:Pr
       {saves==='backup'&&<p>{tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว')}</p>}
       {active&&saves!=='corrupt'&&<FarmDetails info={active} lang={lang}/>}
       <div className="actions">
-        <button disabled={!active||saves==='corrupt'||saving} onClick={close}>{tr(lang,'Continue Game','เล่นต่อ')}</button>
+        <button disabled={!active||saves==='corrupt'||saving} onClick={()=>{enterGame();close()}}>{tr(lang,'Continue Game','เล่นต่อ')}</button>
         <button className="secondary" aria-expanded={view==='load'} onClick={()=>showSaves(view==='load'?undefined:'load')}>{tr(lang,'Load Game','โหลดเกม')}</button>
         <button className="secondary" disabled={!canImport} onClick={()=>showSaves('new')}>{tr(lang,'New Game','เกมใหม่')}</button>
       </div>
@@ -174,6 +175,10 @@ export function Settings({value,change,close}:{value:Preferences;change:(next:Pr
       </label>)}
     </section>
     <section className="settings-group">
+      <label>{tr(lang,'Auto Fullscreen','เต็มจออัตโนมัติ')}<input type="checkbox" checked={value.autoFullscreen}
+        onChange={event=>change({...value,autoFullscreen:event.target.checked})}/></label>
+      <label>{tr(lang,'Auto Landscape','แนวนอนอัตโนมัติ')}<input type="checkbox" checked={value.autoLandscape}
+        onChange={event=>change({...value,autoLandscape:event.target.checked})}/></label>
       <h3>{tr(lang,'Game preferences','การตั้งค่าเกม')}</h3>
       <button className="secondary wide" onClick={()=>change({...value,tutorialStep:0})}>{tr(lang,'Replay tutorial','เล่นบทสอนใหม่')}</button>
     </section>

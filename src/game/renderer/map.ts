@@ -1,3 +1,4 @@
+import { viewportCoordinates } from './viewport'
 import type { Season } from '../core/climate'
 import { crossedTiles, sampleSwipe, targetIntent, type FarmTarget } from './swipePath'
 import { publicAsset } from '../../publicAsset'
@@ -29,7 +30,7 @@ export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSp
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type TileIntent = 'plant' | 'harvest'
 type Intent = TileIntent | 'feed' | 'collect'
-type Gesture = 'idle' | 'pending' | 'seed-pending' | 'seed-drag' | 'pan' | 'pinch' | 'ui' | 'held' | 'position' | Intent
+type Gesture = 'idle' | 'pending' | 'seed-pending' | 'seed-scroll' | 'seed-drag' | 'pan' | 'pinch' | 'ui' | 'held' | 'position' | Intent
 export type MapOptions = {
   select: (cell: Cell) => void
   inspect: (cell: Cell) => void
@@ -96,6 +97,7 @@ export class FarmMap {
   private pendingSweep?:Intent
   private grab?: Cell
   private seedSource?: {crop:string; button:HTMLButtonElement}
+  private seedScroll?:HTMLElement
   private seedDrag?: {crop:string; view:HTMLElement; counter:HTMLElement; count:number}
   private pulses=new Map<string,WorldEffect>()
   private feeds=new Map<string,number>()
@@ -239,8 +241,7 @@ export class FarmMap {
     const x=this.width/2+(at.x-this.center.x)*this.zoom
     const y=this.height/2+(at.y-this.center.y)*this.zoom
     if(x<0||x>this.width||y<0||y>this.height) return
-    const frame=this.canvas.getBoundingClientRect()
-    return {x:frame.left+x,y:frame.top+y}
+    return viewportCoordinates(this.canvas).client({x,y})
   }
 
   zoomBy(factor: number) { this.zoomAt(factor, { x: this.width / 2, y: this.height / 2 }) }
@@ -268,8 +269,7 @@ export class FarmMap {
   }
 
   private relative(event: MouseEvent): Cell {
-    const rect = this.canvas.getBoundingClientRect()
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+    return viewportCoordinates(this.canvas).local(event.clientX,event.clientY)
   }
 
   private atlasQuad(batch:DrawLayer,asset:AtlasFrame,left:number,top:number,scale:number,tint?:Tint,bleed=0,scaleY=scale) {
@@ -535,12 +535,15 @@ export class FarmMap {
     const point=this.relative(event)
     const seedButton=hit.closest<HTMLButtonElement>('button[data-plant-seed]')
     const crop=seedButton?.dataset.plantSeed
-    if(!this.pointers.size && this.options.mode()==='plant' && seedButton && crop && this.options.seedQuantity(crop)>0){
-      // Leave the first movement uncaptured so a horizontal pan can scroll the tray.
+    const seedSource=seedButton && crop && this.options.seedQuantity(crop)>0 ? {crop,button:seedButton} : undefined
+    // In the CSS fallback, arbitrate the turned tray's scroll in the same logical axes as planting.
+    const rotatedTray=hit.closest<HTMLElement>('[data-rotated="true"] .seed-list')??undefined
+    if(!this.pointers.size && this.options.mode()==='plant' && (seedSource || rotatedTray)){
       this.pointers.set(event.pointerId,point)
       this.origin=point
       this.visited.clear()
-      this.seedSource={crop,button:seedButton}
+      this.seedSource=seedSource
+      this.seedScroll=rotatedTray
       this.cameraGesture=true
       this.gesture='seed-pending'
       return
@@ -603,9 +606,9 @@ export class FarmMap {
   private move = (event: PointerEvent) => {
     if (!this.pointers.has(event.pointerId) || this.options.mode() === 'blocked') return
     const samples=event.getCoalescedEvents?.()??[]
-    const rect=this.canvas.getBoundingClientRect()
-    for(const sample of samples) this.advance(event.pointerId,{x:sample.clientX-rect.left,y:sample.clientY-rect.top})
-    this.advance(event.pointerId,{x:event.clientX-rect.left,y:event.clientY-rect.top})
+    const {local}=viewportCoordinates(this.canvas)
+    for(const sample of samples) this.advance(event.pointerId,local(sample.clientX,sample.clientY))
+    this.advance(event.pointerId,local(event.clientX,event.clientY))
   }
 
   private advance(pointer:number,point:Cell) {
@@ -622,13 +625,24 @@ export class FarmMap {
       return
     }
     if(this.pointers.size!==1 || this.gesture==='pinch' || this.gesture==='held' || this.gesture==='ui') return
+    if(this.gesture==='seed-scroll'){
+      if(this.seedScroll) this.seedScroll.scrollLeft+=previous.x-point.x
+      return
+    }
     if(this.gesture==='seed-pending'){
       const start=this.origin, source=this.seedSource
-      if(!start || !source) return
+      if(!start) return
       const dx=Math.abs(point.x-start.x), up=start.y-point.y
       if(Math.hypot(dx,up)<8) return
-      if(!this.seedFarmAt(point) && (up<8 || up<dx*.65)){
-        if(dx>=8 && Math.abs(up)<dx*.65) this.gesture='ui'
+      if(!source || (!this.seedFarmAt(point) && (up<8 || up<dx*.65))){
+        if(dx>=8 && Math.abs(up)<dx*.65){
+          this.gesture=this.seedScroll?'seed-scroll':'ui'
+          if(this.seedScroll){
+            this.skipClick=true
+            this.input.setPointerCapture(pointer)
+            this.seedScroll.scrollLeft+=start.x-point.x
+          }
+        }
         return
       }
       this.beginSeedDrag(pointer,source,start,point)
@@ -660,8 +674,8 @@ export class FarmMap {
   }
 
   private seedFarmAt(point:Cell){
-    const rect=this.canvas.getBoundingClientRect()
-    return this.host.contains(document.elementFromPoint(rect.left+point.x,rect.top+point.y))
+    const at=viewportCoordinates(this.canvas).client(point)
+    return this.host.contains(document.elementFromPoint(at.x,at.y))
   }
 
   private beginSeedDrag(pointer:number,source:{crop:string;button:HTMLButtonElement},start:Cell,point:Cell){
@@ -695,6 +709,7 @@ export class FarmMap {
 
   private stopSeedDrag(){
     this.seedSource=undefined
+    this.seedScroll=undefined
     if(!this.seedDrag) return
     this.seedDrag.view.remove()
     this.seedDrag=undefined
@@ -723,9 +738,10 @@ export class FarmMap {
       })
     }else if(this.surface){
       const surface=this.surface
-      const rect=this.canvas.getBoundingClientRect()
+      const {client}=viewportCoordinates(this.canvas)
       sampleSwipe(from,to,8,point=>{
-        const target=this.targetAt(document.elementFromPoint(rect.left+point.x,rect.top+point.y),surface)
+        const at=client(point)
+        const target=this.targetAt(document.elementFromPoint(at.x,at.y),surface)
         if(target) this.visitTarget(intent,target)
       })
     }

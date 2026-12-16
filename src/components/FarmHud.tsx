@@ -43,7 +43,7 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progr
     <div className="hud-tools">
       <ClimateBadge event={climate} lang={lang} open={weather}/>
       <button className="hud-chip language" onClick={switchLanguage} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
-      <button className="hud-chip" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
+      <button className="hud-chip" aria-haspopup="dialog" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
     </div>
   </header>
 })

@@ -229,7 +229,7 @@ export function setFarmWeather(next:ClimateEvent|undefined){
   setFarmAudio(mixer)
 }
 
-export function startFarmAudio(){
+export function startFarmAudio(blockPortrait:()=>boolean){
   const orientation=matchMedia('(orientation: portrait)')
   function restore(){
     const active=session
@@ -246,7 +246,7 @@ export function startFarmAudio(){
     }).catch(()=>{})
   }
   function unlock(event:Event){
-    if(!event.isTrusted || document.hidden || orientation.matches) return
+    if(!event.isTrusted || document.hidden || (orientation.matches&&blockPortrait())) return
     interrupted=false
     try{
       if(!session){
@@ -271,7 +271,7 @@ export function startFarmAudio(){
     }
   }
   function visibility(){
-    if(document.hidden||orientation.matches) suspend()
+    if(document.hidden||(orientation.matches&&blockPortrait())) suspend()
     else{interrupted=false;restore()}
   }
   function buttonCue(event:MouseEvent){

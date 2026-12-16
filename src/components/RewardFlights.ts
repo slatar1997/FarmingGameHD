@@ -1,3 +1,4 @@
+import { viewportCoordinates } from '../game/renderer/viewport'
 import { spritePath } from '../data/spritePaths'
 import type { Flight } from '../game/rewardVisuals'
 import type { Cell } from '../game/core/grid'
@@ -31,19 +32,19 @@ export class RewardFlights {
   private launch(){
     this.timer=undefined
     if(document.hidden){this.pending.clear();return}
-    const frame=this.host.getBoundingClientRect()
+    const {local,box}=viewportCoordinates(this.host)
     for(const {target,amount,sprite,start} of this.pending.values()){
       const destination=this.host.parentElement?.querySelector<HTMLElement>('[data-flight-target="'+target+'"]')
       if(!destination?.getClientRects().length || this.active.size>=6) continue
-      const bounds=destination.getBoundingClientRect()
-      const anchor={x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2}
-      const from=start??{x:frame.left+frame.width*.52,y:frame.top+frame.height*.40}
+      const bounds=box(destination.getBoundingClientRect())
+      const anchor={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2}
+      const from=start?local(start.x,start.y):{x:this.host.clientWidth*.52,y:this.host.clientHeight*.40}
       const dx=anchor.x-from.x,dy=anchor.y-from.y
       const node=document.createElement('span')
       node.className='reward-flight'
       node.dataset.reward=target
-      node.style.left=from.x-frame.left+'px'
-      node.style.top=from.y-frame.top+'px'
+      node.style.left=from.x+'px'
+      node.style.top=from.y+'px'
       const file=sprite&&spritePath(sprite)
       if(file){
         const image=document.createElement('img')

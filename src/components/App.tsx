@@ -12,7 +12,8 @@ import { loadPreferences, savePreferences } from '../storage/preferences'
 import { useSaves } from '../storage/saves'
 import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
-import { useGameFullscreen } from './useGameFullscreen'
+import { installedWindow, type useGameFullscreen } from './useGameFullscreen'
+import { viewportCoordinates } from '../game/renderer/viewport'
 import { Settings, SaveFooter, UpdateNotice } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
@@ -65,7 +66,7 @@ const roads:Cell[] = [
 ]
 const directions=[[1,0],[0,1],[-1,0],[0,-1]] as const
 const dirt=new Set(['path','path_clay'])
-export function App() {
+export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen>}) {
   const game = useFarm(state=>state.game)
   const error = useFarm(state=>state.error)
   const notice = useFarm(state=>state.notice)
@@ -75,7 +76,9 @@ export function App() {
   const [delivery,setDelivery]=useState(0)
   const [preferences,setPreferences]=useState(loadPreferences)
   const lang:Locale=preferences.lang
-  const fullscreen=useGameFullscreen()
+  const enterGame=()=>void fullscreen.enter(preferences.autoFullscreen,preferences.autoLandscape)
+  const autoLandscape=useRef(preferences.autoLandscape)
+  autoLandscape.current=preferences.autoLandscape
   const [levelUp,setLevelUp]=useState<{from:number;level:number;coins:number}>()
   const [systemReduced,setSystemReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
   const reduced=preferences.reduced||systemReduced
@@ -156,7 +159,10 @@ export function App() {
   } as CSSProperties
   const [actionFeedback,setActionFeedback]=useState<string>()
   const [placement,setPlacement]=useState<Placement>()
-  const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
+  const [vertical,setVertical]=useState(matchMedia('(orientation: portrait)').matches)
+  const rotated=vertical&&preferences.autoLandscape
+  const portrait=vertical&&!rotated
+  const viewport=useRef<HTMLDivElement>(null)
   const [feedback,showFeedback]=useState(false)
   const menuButton=useRef<HTMLButtonElement>(null)
   const placementCancel=useRef<HTMLButtonElement>(null)
@@ -286,7 +292,7 @@ export function App() {
   useEffect(()=>{
     const media=matchMedia('(orientation: portrait)')
     const orient=()=>{
-      setPortrait(media.matches)
+      setVertical(media.matches)
       map.current?.cancelGesture()
       if(media.matches){map.current?.clearEffects();flights.current?.clear();setDelivery(0)}
     }
@@ -321,7 +327,9 @@ export function App() {
       document.removeEventListener('visibilitychange',visibility)
     }
   },[])
-  useEffect(startFarmAudio,[])
+  useEffect(()=>startFarmAudio(()=>!autoLandscape.current),[])
+  useEffect(()=>{map.current?.cancelGesture();map.current?.refreshOverlays();flights.current?.clear()},[rotated,portrait])
+  useEffect(()=>{if(!preferences.autoLandscape) fullscreen.releaseLandscape()},[preferences.autoLandscape])
   useEffect(()=>{setFarmAudio(preferences)},[preferences])
   useEffect(()=>{
     const query=matchMedia('(prefers-reduced-motion: reduce)')
@@ -378,7 +386,8 @@ export function App() {
     const target=object??tree
     if(!target){closePanel();return}
     const point=map.current?.screenPoint(target)
-    setContextSide(point && point.x>window.innerWidth*.61?'left':'right')
+    const view=viewport.current
+    setContextSide(point && view && viewportCoordinates(view).local(point.x,point.y).x>view.clientWidth*.61?'left':'right')
     select(target.id)
     setPanel(tree?'tree':'context')
   }
@@ -521,8 +530,7 @@ export function App() {
   const fullscreenLabel=fullscreen.active?tr(lang,'Exit fullscreen','ออกจากเต็มจอ'):tr(lang,'Fullscreen','เต็มจอ')
   const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
-  const standalone=fullscreen.problem && (matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & {standalone?:boolean}).standalone===true)
+  const standalone=fullscreen.problem && installedWindow()
   const fullscreenHint=fullscreen.problem && (standalone
     ? tr(lang,'The game already fills the installed app window.','เกมแสดงเต็มหน้าต่างของแอปที่ติดตั้งแล้ว')
     : appleMobile
@@ -535,7 +543,13 @@ export function App() {
       if(event.target instanceof Element && !event.target.closest('input, textarea, select, [contenteditable]')) event.preventDefault()
     }}
     onDragStart={event=>{if(event.target instanceof HTMLImageElement) event.preventDefault()}}
-    ref={fullscreen.root} style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
+    onClickCapture={event=>{
+      // This build restores directly into the farm, so use its first deliberate mobile tap.
+      if(event.nativeEvent.isTrusted && !panel && matchMedia('(pointer: coarse)').matches &&
+        event.target instanceof Element && !event.target.closest('.manual-fullscreen,.rotate,[aria-haspopup="dialog"]')) enterGame()
+    }}
+    style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
+    <div className="game-viewport" ref={viewport} data-rotated={rotated} hidden={portrait}>
     <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
@@ -574,7 +588,7 @@ export function App() {
         <button onClick={()=>map.current?.zoomBy(1.2)} aria-label={tr(lang,'Zoom in','ซูมเข้า')}><Icon name="plus"/></button>
         <button onClick={()=>map.current?.zoomBy(1/1.2)} aria-label={tr(lang,'Zoom out','ซูมออก')}><Icon name="minus"/></button>
         <button onClick={()=>map.current?.recenter()} aria-label={tr(lang,'Center','จัดกึ่งกลาง')}><Icon name="center"/></button>
-        <button onClick={fullscreen.toggle} aria-label={fullscreenLabel} title={fullscreenLabel} aria-pressed={fullscreen.active}>
+        <button className="manual-fullscreen" onClick={()=>void fullscreen.toggle(preferences.autoLandscape)} aria-label={fullscreenLabel} title={fullscreenLabel} aria-pressed={fullscreen.active}>
           <Icon name={fullscreen.active?'exit-fullscreen':'fullscreen'}/>
         </button>
         {fullscreenHint&&<span className="fullscreen-hint" role="status">{fullscreenHint}</span>}
@@ -616,7 +630,7 @@ export function App() {
             <SpriteIcon sprite="ui-axe"/>{tr(lang,'Chop tree','โค่นต้นไม้')} · {woodYield(selectedTree)} {tr(lang,'wood','ไม้')}
           </button>
         </>}
-        {panel==='settings' && <Settings value={preferences} change={setPreferences} close={closePanel}/>}
+        {panel==='settings' && <Settings value={preferences} change={setPreferences} close={closePanel} enterGame={enterGame}/>}
         {panel==='shop' && <Market {...props}/>}
         {panel==='coast' && <CoastPanel {...props} tab={coastTab} setTab={setCoastTab}/>}
         {panel==='inventory' && <Inventory {...props}/>}
@@ -661,8 +675,9 @@ export function App() {
         </>}
       </div>
     </div>
-    <section className="rotate"><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p>
-      {fullscreen.active&&<button onClick={fullscreen.toggle}>{fullscreenLabel}</button>}
+    </div>
+    <section className="rotate" hidden={!portrait}><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p>
+      {fullscreen.active&&<button onClick={()=>void fullscreen.toggle(preferences.autoLandscape)}>{fullscreenLabel}</button>}
     </section>
   </main>
 }

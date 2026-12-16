@@ -86,7 +86,7 @@ test('captures equivalent bilingual seed, pet, placement, awards, level-up and p
     await capture('placement-844')
     await button('Cancel','ยกเลิก').click()
     await page.setViewportSize({width:390,height:844})
-    await expect(page.getByRole('heading',{name:text('Turn your device','หมุนอุปกรณ์')})).toBeVisible()
+    await expect(page.locator('.game-viewport')).toHaveAttribute('data-rotated','true')
     await capture('portrait')
     await page.setViewportSize({width:844,height:390})
     if(lang==='en') await button('Switch language','เปลี่ยนภาษา').click()

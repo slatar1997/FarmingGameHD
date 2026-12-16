@@ -1,3 +1,4 @@
+import { viewportCoordinates } from './viewport'
 import { spritePath } from '../../data/spritePaths'
 import { publicAsset } from '../../publicAsset'
 import { project, unproject, tileHeight, tileWidth, type Cell } from '../core/grid'
@@ -202,17 +203,17 @@ export class BuildingSigns {
     this.cameraKey=key
     this.overlay.hidden=!visible
     if(!visible) return
-    const host=this.host.getBoundingClientRect()
+    const {box}=viewportCoordinates(this.host)
     const hud=this.host.parentElement?.querySelector('.map-hud')?.getBoundingClientRect()
     const toolbar=this.host.parentElement?.querySelector('.farm-toolbar')?.getBoundingClientRect()
-    const safeLeft=hud?hud.left-host.left:5
-    const safeRight=hud?hud.right-host.left:width-5
-    const safeTop=hud?hud.top-host.top:5
-    const safeBottom=toolbar?toolbar.bottom-host.top:height-5
+    const safeLeft=hud?box(hud).left:5
+    const safeRight=hud?box(hud).right:width-5
+    const safeTop=hud?box(hud).top:5
+    const safeBottom=toolbar?box(toolbar).bottom:height-5
     const occupied:Bounds[]=Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.hud-resources,.hud-tools,.map-controls,.farm-dock,.seed-bag,.seed-picker,.sheet:not(.sheet-exit)')??[])
       .map(element=>element.getBoundingClientRect())
       .filter(box=>box.width>0 && box.height>0)
-      .map(box=>({left:box.left-host.left,top:box.top-host.top,right:box.right-host.left,bottom:box.bottom-host.top}))
+      .map(box)
     const targetRadiusX=tileWidth*zoom/4, targetRadiusY=tileHeight*zoom/4
     for(const {at,id} of this.targetCenters){
       const x=width/2+(at.x-center.x)*zoom, y=height/2+(at.y-center.y)*zoom

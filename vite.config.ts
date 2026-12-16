@@ -31,7 +31,7 @@ export default defineConfig(({mode,command})=>{
     registerType:'prompt',injectRegister:false,
     manifest:{
       name:'Farm Village',short_name:'Farm Village',description:'An offline isometric farming game.',
-      display:'standalone',orientation:'landscape',theme_color:'#29483d',background_color:'#29483d',
+      display:'standalone',display_override:['fullscreen','standalone'],orientation:'landscape',theme_color:'#29483d',background_color:'#29483d',
       icons:[{src:'farm-192.png',sizes:'192x192',type:'image/png'},{src:'farm-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}],
     },
     workbox:{globPatterns:['**/*.{js,css,html,png,webp,woff,woff2,json,txt,mp3,ogg,wav,webmanifest}'],
