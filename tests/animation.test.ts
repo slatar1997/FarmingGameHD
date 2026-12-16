@@ -49,7 +49,7 @@ it('derives flying rewards from the successful state change without modifying ei
   const after=JSON.stringify(result.game)
   const visual=actionVisuals(action,game,result.game)
   expect(visual.flights).toEqual(expect.arrayContaining([
-    expect.objectContaining({target:'warehouse',amount:2,sprite:'wheat-2'}),
+    expect.objectContaining({target:'warehouse',amount:2,sprite:'wheat'}),
     expect.objectContaining({target:'coins',amount:60}),
     expect.objectContaining({target:'xp',amount:11}),
   ]))

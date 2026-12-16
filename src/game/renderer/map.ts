@@ -24,19 +24,21 @@ const canopyTints:Record<Season,Tint>={
   spring:[.98,1.06,.95,1],summer:[1.07,1.02,.90,1],autumn:[1.13,.89,.71,1],winter:[1.02,1.10,1.29,1],
 }
 const grounds:Record<Season,string>={spring:'#a6b985',summer:'#b7bc80',autumn:'#bcc18e',winter:'#cfdbc9'}
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; naturalTree?:boolean; markers?:MapMarker[]; pickable?:boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; naturalTree?:boolean; seedable?:boolean; markers?:MapMarker[]; pickable?:boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'|'preview'; pauseMotion?: boolean; season?:Season }
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type TileIntent = 'plant' | 'harvest'
 type Intent = TileIntent | 'feed' | 'collect'
-type Gesture = 'idle' | 'pending' | 'pan' | 'pinch' | 'ui' | 'held' | 'position' | Intent
+type Gesture = 'idle' | 'pending' | 'seed-pending' | 'seed-drag' | 'pan' | 'pinch' | 'ui' | 'held' | 'position' | Intent
 export type MapOptions = {
   select: (cell: Cell) => void
   inspect: (cell: Cell) => void
   activate: (target:FarmTarget)=>void
   position: (cell: Cell) => void
   tileIntent: (cell:Cell)=>TileIntent|undefined
-  useTile: (intent:TileIntent,cell:Cell)=>void
+  useTile: (intent:TileIntent,cell:Cell,crop?:string)=>void
+  rememberSeed:(crop:string)=>void
+  seedQuantity:(crop:string)=>number
   hold: (cell: Cell) => void
   mode: () => TouchMode
   status: (error?: string) => void
@@ -93,6 +95,8 @@ export class FarmMap {
   private visited = new Set<string>()
   private pendingSweep?:Intent
   private grab?: Cell
+  private seedSource?: {crop:string; button:HTMLButtonElement}
+  private seedDrag?: {crop:string; view:HTMLElement; counter:HTMLElement; count:number}
   private pulses=new Map<string,WorldEffect>()
   private feeds=new Map<string,number>()
   private growth=new Map<string,{sprite:string;start:number}>()
@@ -437,6 +441,8 @@ export class FarmMap {
       const tint=season&&(sprite.label||sprite.sway&&!sprite.growing)?canopyTints[season]:undefined
       const visible=this.drawSprite(layer,posed,name,tint,pose?.sx??1,stretching)
       if(!visible) continue
+      if(sprite.seedable && this.seedDrag?.count)
+        this.drawSprite(this.floor,sprite,'grass-5',[available[0],available[1],available[2],.5])
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')
       if(sprite.machine && this.drawMachine(sprite,time)) active=Math.max(active,1)
       if(sways) active=Math.max(active,.5)
@@ -516,7 +522,7 @@ export class FarmMap {
 
   private filterClick=(event:MouseEvent)=>{
     if(!this.skipClick || !event.detail ||
-      !(event.target as Element)?.closest?.('button[data-farm-action],button[data-animal][data-action]')) return
+      !(event.target as Element)?.closest?.('button.seed-bag,.seed-list button,button[data-farm-action],button[data-animal][data-action]')) return
     this.skipClick=false
     event.stopPropagation()
     event.preventDefault()
@@ -526,10 +532,22 @@ export class FarmMap {
     if (event.button !== 0 || this.options.mode() === 'blocked') return
     if(!this.pointers.size) this.skipClick=false
     const hit=event.target as HTMLElement
+    const point=this.relative(event)
+    const seedButton=hit.closest<HTMLButtonElement>('button[data-plant-seed]')
+    const crop=seedButton?.dataset.plantSeed
+    if(!this.pointers.size && this.options.mode()==='plant' && seedButton && crop && this.options.seedQuantity(crop)>0){
+      // Leave the first movement uncaptured so a horizontal pan can scroll the tray.
+      this.pointers.set(event.pointerId,point)
+      this.origin=point
+      this.visited.clear()
+      this.seedSource={crop,button:seedButton}
+      this.cameraGesture=true
+      this.gesture='seed-pending'
+      return
+    }
     const sheet=hit.closest<HTMLElement>('.animal-actions')
     const surface=sheet??this.host
     const marker=this.targetAt(hit,surface)
-    const point=this.relative(event)
     const world=this.world(point)
     const cell=unproject(world)
     const center=project(cell)
@@ -550,8 +568,10 @@ export class FarmMap {
     this.clearHold()
     if (this.pointers.size > 1) {
       const pinch=this.cameraGesture && mapHit
+      const wasSeed=!!this.seedSource
+      this.stopSeedDrag()
       this.gesture=pinch?'pinch':'ui'
-      this.skipClick=!pinch
+      this.skipClick=wasSeed||!pinch
       if(pinch || this.cameraGesture) this.input.setPointerCapture(event.pointerId)
       return
     }
@@ -602,6 +622,23 @@ export class FarmMap {
       return
     }
     if(this.pointers.size!==1 || this.gesture==='pinch' || this.gesture==='held' || this.gesture==='ui') return
+    if(this.gesture==='seed-pending'){
+      const start=this.origin, source=this.seedSource
+      if(!start || !source) return
+      const dx=Math.abs(point.x-start.x), up=start.y-point.y
+      if(Math.hypot(dx,up)<8) return
+      if(!this.seedFarmAt(point) && (up<8 || up<dx*.65)){
+        if(dx>=8 && Math.abs(up)<dx*.65) this.gesture='ui'
+        return
+      }
+      this.beginSeedDrag(pointer,source,start,point)
+      return
+    }
+    if(this.gesture==='seed-drag'){
+      this.sweepBetween('plant',previous,point)
+      this.moveSeedBag(point)
+      return
+    }
     if(this.gesture==='pending'){
       if(!this.origin || Math.hypot(point.x-this.origin.x,point.y-this.origin.y)<8) return
       this.clearHold()
@@ -622,6 +659,48 @@ export class FarmMap {
     if(intent) this.sweepBetween(intent,previous,point)
   }
 
+  private seedFarmAt(point:Cell){
+    const rect=this.canvas.getBoundingClientRect()
+    return this.host.contains(document.elementFromPoint(rect.left+point.x,rect.top+point.y))
+  }
+
+  private beginSeedDrag(pointer:number,source:{crop:string;button:HTMLButtonElement},start:Cell,point:Cell){
+    const picture=source.button.querySelector('.seed-bag-picture')
+    if(!picture) return
+    const view=document.createElement('div')
+    view.className='seed-drag'
+    view.setAttribute('aria-hidden','true')
+    const counter=document.createElement('strong')
+    counter.className='seed-bag-count'
+    view.append(picture.cloneNode(true),counter)
+    this.input.append(view)
+    this.seedDrag={crop:source.crop,view,counter,count:this.options.seedQuantity(source.crop)}
+    this.gesture='seed-drag'
+    this.skipClick=true
+    this.input.setPointerCapture(pointer)
+    this.options.rememberSeed(source.crop)
+    this.sweepBetween('plant',start,point)
+    this.moveSeedBag(point)
+  }
+
+  private moveSeedBag(point:Cell){
+    const drag=this.seedDrag
+    if(!drag) return
+    drag.count=this.options.seedQuantity(drag.crop)
+    drag.view.style.transform=`translate(${point.x}px,${point.y}px)`
+    drag.view.dataset.empty=String(!drag.count)
+    drag.counter.textContent=String(drag.count)
+    this.invalidate()
+  }
+
+  private stopSeedDrag(){
+    this.seedSource=undefined
+    if(!this.seedDrag) return
+    this.seedDrag.view.remove()
+    this.seedDrag=undefined
+    this.invalidate()
+  }
+
   private actionGesture():Intent|undefined{
     const state=this.gesture
     if(state==='plant'||state==='harvest'||state==='feed'||state==='collect') return state
@@ -629,11 +708,18 @@ export class FarmMap {
 
   private sweepBetween(intent:Intent,from:Cell,to:Cell) {
     if(intent==='plant'||intent==='harvest'){
+      const crop=intent==='plant'?this.seedDrag?.crop:undefined
       crossedTiles(this.world(from),this.world(to),cell=>{
         const key=cellKey(cell)
         if(this.visited.has(key)) return
+        if(crop){
+          if(!this.options.seedQuantity(crop)) return
+          const at=project(cell)
+          if(!this.seedFarmAt({x:this.width/2+(at.x-this.center.x)*this.zoom,
+            y:this.height/2+(at.y-this.center.y)*this.zoom})) return
+        }
         this.visited.add(key)
-        this.options.useTile(intent,cell)
+        this.options.useTile(intent,cell,crop)
       })
     }else if(this.surface){
       const surface=this.surface
@@ -659,6 +745,7 @@ export class FarmMap {
   }
 
   private finish = (event:PointerEvent) => {
+    if(event.type==='lostpointercapture' && event.target!==this.input) return
     if(!this.pointers.has(event.pointerId)) return
     this.clearHold()
     if(event.type==='pointerup' && this.options.mode()!=='blocked'){
@@ -681,7 +768,7 @@ export class FarmMap {
         }
       }
     }
-    if(this.startTarget) this.skipClick=true
+    if(this.startTarget || this.seedDrag) this.skipClick=true
     this.pointers.delete(event.pointerId)
     if(!this.pointers.size) this.cancelGesture()
   }
@@ -695,6 +782,7 @@ export class FarmMap {
     for(const pointer of active){
       if(this.input.hasPointerCapture(pointer)) this.input.releasePointerCapture(pointer)
     }
+    this.stopSeedDrag()
     this.signs.releaseMarker()
     this.surface=undefined
     this.startTarget=undefined

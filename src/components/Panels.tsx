@@ -320,10 +320,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
         detail={object.plant.ready<=time?(free<harvestAmount?tr(lang,'Need '+harvestAmount+' free storage spaces','ต้องมีที่ว่างในโกดัง '+harvestAmount+' ช่อง'):tr(lang,'Ready to harvest','พร้อมเก็บเกี่ยว')):
           tr(lang,'Growing · ','กำลังโต · ')+duration(lang,object.plant.ready-time)}>
         <button disabled={object.plant.ready>time || free<harvestAmount} onClick={()=>send({type:'harvest',plot:object.id})}>{tr(lang,'Harvest','เก็บเกี่ยว')}</button>
-      </Row> : crops.filter(crop=>crop.level<=game.level).map(crop=>
-        <Row key={crop.id} name={label(lang,crop.name)} sprite={crop.id+'-2'} detail={quantity(game,crop.id)+' '+tr(lang,'available','ในโกดัง')+' · '+duration(lang,crop.seconds*1000)}>
-          <button disabled={!quantity(game,crop.id)} onClick={()=>send({type:'plant',plot:object.id,crop:crop.id})} aria-label={tr(lang,'Plant ','ปลูก ')+label(lang,crop.name)}>{tr(lang,'Plant','ปลูก')}</button>
-        </Row>))}
+      </Row> : null)}
     {row.kind==='machine' && <>
       <div className="queue-header">
         <h3>{tr(lang,'Production queue','คิวผลิต')}</h3>

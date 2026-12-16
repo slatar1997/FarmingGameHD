@@ -241,3 +241,101 @@ def drink(p,o,line,kind,base,light,cup):
         p([(31,22),(50,22),(50,28),(31,28)],"#ad956d")
         p([(27,47),(54,47),(54,58),(27,58)],"#f4e4be")
         fruit(p,o,line,kind,40,51,5,base,light)
+
+
+def crop_products(sprite,save):
+    """Draw the harvested item, independent of its world growth stages."""
+    for name,(habit,green,base,light) in CROPS.items():
+        image,p,o,line=sprite(56,56)
+        dark="#576447"
+        o((10,43,48,50),(49,66,44,45))
+        if habit=="grain":
+            for shift in (-7,0,7):
+                line([(28+shift*.5,44),(28+shift,14)],"#b1904d",2)
+                for y in range(16,31,4):
+                    o((23+shift,y-3,30+shift,y+2),base)
+                    o((27+shift,y-4,33+shift,y),light)
+            line([(21,37),(34,36)],"#ad704b",3)
+        elif habit in ("stalk","cane"):
+            for x in (21,34):
+                o((x-6,12,x+6,43),base)
+                if name=="corn":
+                    for y in range(16,37,5):
+                        o((x-4,y-1,x+1,y+2),light)
+                        o((x+1,y-1,x+4,y+2),light)
+                    p([(x-5,29),(x-11,23),(x-7,42),(x,46),(x+8,41),(x+10,27),(x+3,32)],green)
+                else:
+                    for y in (15,22,30,38):
+                        line([(x-5,y),(x+5,y)],light,2)
+        elif name=="carrot":
+            p([(16,23),(21,18),(35,23),(34,29),(15,46),(12,46)],base)
+            line([(17,26),(30,24),(18,39)],light,2)
+            for dx,dy in [(0,-10),(9,-9),(13,-2)]:
+                p([(26,24),(25+dx,19+dy),(30+dx,18+dy),(30,24)],green)
+        elif name in ("onion","garlic"):
+            p([(16,31),(23,23),(24,14),(28,18),(32,14),(33,24),(41,30)],base)
+            o((12,25,44,46),base)
+            for shift in (-7,0,7):
+                o((20+shift,29,35+shift,43),light if shift==0 else base)
+                line([(26+shift,32),(26+shift,40)],light if shift else base)
+            line([(21,46),(29,47),(34,45)],"#a68b63",2)
+        elif name in ("potato","peanut"):
+            for x,y in [(22,34),(36,34)]:
+                o((x-10,y-10,x+11,y+11),base)
+                o((x-8,y-7,x+2,y-1),light)
+                for dx,dy in ([(-4,5),(4,2),(2,-4)] if name=="potato" else [(-4,0),(0,0),(5,0)]):
+                    line([(x+dx-1,y+dy+1),(x+dx+2,y+dy)],"#927052")
+        elif name=="soybean":
+            p([(11,23),(19,28),(30,29),(45,22),(47,29),(43,39),(29,44),(18,41),(12,36)],green)
+            for x,y in [(20,34),(29,37),(39,33)]:
+                o((x-5,y-5,x+5,y+4),base)
+                o((x-3,y-3,x+1,y),light)
+        elif name in ("lettuce","cabbage","broccoli"):
+            if name=="broccoli":
+                p([(23,30),(32,30),(34,45),(24,45)],"#a8bb7a")
+            for x,y,r in [(19,29,10),(32,24,11),(39,32,10),(27,35,12)]:
+                o((x-r,y-r,x+r,y+r),base)
+                o((x-r+2,y-r+1,x+2,y+2),light)
+                if name!="broccoli": line([(x-2,y-4),(x+2,y+5)],green,2)
+        elif name in ("tea","coffee","cotton","sunflower"):
+            if name=="tea":
+                for x,y in [(19,36),(30,33),(40,30)]:
+                    p([(x-8,y+4),(x-4,y-6),(x+11,y-12),(x+8,y+3),(x,y+7)],base)
+                    line([(x-5,y+3),(x+7,y-7)],light,2)
+            else:
+                for x,y in [(20,35),(32,27),(39,38),(26,39)]:
+                    o((x-7,y-9,x+7,y+8),base if name!="sunflower" else "#72604b")
+                    line([(x-2,y-5),(x+2,y+4)],light,2)
+        elif name in ("cucumber","eggplant","pepper"):
+            if name=="pepper":
+                for x in (20,29,37):
+                    o((x-8,20,x+8,45),base)
+                    o((x-5,25,x-2,39),light)
+            else:
+                p([(13,35),(28,18),(36,16),(43,21),(43,32),(32,45),(18,45)],base)
+                line([(18,34),(28,24),(35,23)],light,3)
+            p([(30,21),(35,14),(43,13),(40,18),(45,23),(35,21),(31,26)],green)
+        elif name=="watermelon":
+            p([(8,25),(49,25),(44,37),(34,45),(21,44),(12,35)],green)
+            p([(12,25),(45,25),(39,35),(30,40),(20,37)],"#dd7572")
+            for x,y in [(19,30),(27,34),(34,30),(38,32)]:
+                line([(x,y),(x+2,y+2)],dark,2)
+        elif name=="pineapple":
+            o((16,19,41,47),base)
+            for y in (27,34,41):
+                line([(20,y-3),(37,y+1)],light,2)
+            p([(23,23),(14,12),(25,16),(29,6),(33,16),(42,10),(36,22)],green)
+        elif name=="strawberry":
+            p([(13,27),(19,21),(35,21),(44,28),(38,39),(29,47),(21,42)],base)
+            p([(18,23),(25,17),(29,21),(34,16),(40,22),(31,28)],green)
+            for x,y in [(21,30),(30,31),(35,30),(26,37),(30,41)]:
+                o((x-1,y-1,x+1,y+1),light)
+        else:
+            if name=="pumpkin":
+                for x in (19,28,37): o((x-11,23,x+11,46),base)
+                o((21,22,34,45),light)
+            else:
+                o((10,19,46,46),base)
+                o((15,23,27,31),light)
+            p([(18,21),(24,18),(26,12),(31,12),(31,18),(39,21),(32,23),(28,26),(24,23)],green)
+        save(name,image,[28,44],trim=True)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { animals, buildings, crops, goods, orchards, pets, validateCatalogue } from '../src/data/catalogue'
+import { animals, buildings, crops, goodIndex, goods, orchards, pets, validateCatalogue } from '../src/data/catalogue'
 import assets from '../public/assets/assets-manifest.json'
 import atlas from '../public/assets/scene-atlas.json'
 
@@ -38,6 +38,18 @@ describe('catalogue', () => {
       expect(frame.x+frame.w+2).toBeLessThanOrEqual(atlas.size)
       expect(frame.y+frame.h+2).toBeLessThanOrEqual(atlas.size)
     }
+  })
+  it('uses distinct inventory icons for all harvested crops and orchard fruit',()=>{
+    const declared:Record<string,{sha256:string;atlasOnly?:boolean}>=assets
+    const harvestIds=[...crops,...orchards].map(item=>item.id)
+    const images=new Set<string>()
+    for(const id of harvestIds){
+      const icon=goodIndex[id].sprite
+      expect(icon,id).toBe(id)
+      expect(declared[icon].atlasOnly,id).not.toBe(true)
+      images.add(declared[icon].sha256)
+    }
+    expect(images.size).toBe(harvestIds.length)
   })
   it('maps all visible buildings and goods to checked local sprite files', () => {
     const declared: Record<string, { path: string; sha256: string; atlasOnly?:boolean }> = assets

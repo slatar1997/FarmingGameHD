@@ -1,7 +1,7 @@
 import { ClimateBadge } from './ClimateUI'
 import type { ClimateEvent } from '../game/core/climate'
 import { memo, useLayoutEffect, useRef } from 'react'
-import { cropIndex, crops, maxLevel } from '../data/catalogue'
+import { cropIndex, crops, goodIndex, maxLevel } from '../data/catalogue'
 import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
 import { useFarm } from '../store/farm'
 import { GameIcon, Meter, SpriteIcon } from './GameUI'
@@ -48,20 +48,24 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progr
   </header>
 })
 
+function SeedPicture({seed}:{seed:string}){
+  return <span className="seed-bag-picture">
+    <SpriteIcon sprite="sack" className="seed-sack"/>
+    <SpriteIcon sprite={goodIndex[seed].sprite} className="seed-bag-crop"/>
+  </span>
+}
+
 export const SeedBag=memo(function SeedBag({lang,seed,expanded,toggle}:{
   lang:Locale;seed:string;expanded:boolean;toggle:()=>void
 }){
   const count=useFarm(state=>state.game.stock[seed]??0)
   const name=label(lang,cropIndex[seed].name)
-  return <button className="seed-bag" data-empty={count===0} aria-expanded={expanded}
+  return <button className="seed-bag" data-plant-seed={count>0?seed:undefined} data-empty={count===0} aria-expanded={expanded}
     aria-controls={expanded?'seed-picker':undefined}
     aria-label={tr(lang,'Seeds for ','ถุงเมล็ด ')+name}
     aria-description={tr(lang,count+' available','มี '+count+' เมล็ด')+(count===0?' · '+tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว'):'')}
     onClick={toggle}>
-    <span className="seed-bag-picture">
-      <SpriteIcon sprite="sack" className="seed-sack"/>
-      <SpriteIcon sprite={seed+'-2'} className="seed-bag-crop"/>
-    </span>
+    <SeedPicture seed={seed}/>
     <strong className="seed-bag-count">{count.toLocaleString(lang)}</strong>
   </button>
 })
@@ -76,7 +80,7 @@ export const SeedTray=memo(function SeedTray({lang,seed,level,stock,choose}:{
   const selected=seed&&stock[seed]
   return <div id="seed-picker" className="seed-picker" role="group" aria-label={tr(lang,'Seeds','เมล็ดพันธุ์')}>
     <p className="seed-hint" role="status"><Icon name="plant"/><span>
-      {!seed?tr(lang,'Choose a seed','เลือกเมล็ด'):selected?tr(lang,'Drag across empty plots','ลากผ่านแปลงว่าง'):tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว')}
+      {seed&&!selected?tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว'):tr(lang,'Drag a seed bag to plant','ลากถุงเมล็ดไปปลูก')}
     </span></p>
     <div className="seed-list">
       {crops.filter(crop=>crop.level<=level).map(crop=>{
@@ -84,8 +88,8 @@ export const SeedTray=memo(function SeedTray({lang,seed,level,stock,choose}:{
         const time=duration(lang,crop.seconds*1000)
         return <button key={crop.id} ref={seed===crop.id?selectedButton:undefined} aria-label={label(lang,crop.name)}
           aria-description={tr(lang,count+' available','มี '+count+' เมล็ด')+' · '+time}
-          aria-pressed={seed===crop.id} disabled={count===0} onClick={()=>choose(crop.id)}>
-          <SpriteIcon sprite={crop.id+'-2'}/>
+          aria-pressed={seed===crop.id} data-plant-seed={count>0?crop.id:undefined} disabled={count===0} onClick={()=>choose(crop.id)}>
+          <SeedPicture seed={crop.id}/>
           <span className="seed-copy"><strong>{label(lang,crop.name)}</strong><small>{time}</small></span>
           <span className="seed-count">{count}</span>
         </button>

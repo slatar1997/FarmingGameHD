@@ -166,7 +166,12 @@ export class BuildingSigns {
           const stack=document.createElement('span')
           stack.className='farm-marker-stack'
           stack.append(icon)
-          if(item.count!==undefined) stack.append('×'+item.count)
+          if(item.count!==undefined){
+            const count=document.createElement('span')
+            count.className='farm-marker-quantity'
+            count.textContent='×'+item.count
+            stack.append(count)
+          }
           entry.button.append(stack)
         }
         if(marker.text) entry.button.append(marker.text)

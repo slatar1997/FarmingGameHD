@@ -10,7 +10,7 @@ from farm_terrain_art import terrain
 from farm_botany_art import crop_art, orchard_art
 from farm_animal_art import animal_art
 from farm_decoration_art import decoration_art
-from farm_item_art import item_art
+from farm_item_art import crop_products, item_art
 from farm_coast_art import coast_art
 from farm_ui_art import ui_art
 
@@ -448,6 +448,7 @@ creatures = [row["id"] for row in catalogue["animals"]] + [row["id"] for row in 
 animal_art(sprite, save, creatures)
 
 item_art(sprite,save,catalogue["goods"])
+crop_products(sprite, save)
 coast_art(sprite, save, json.loads((ROOT / "src/data/coast.json").read_text()))
 
 image,p,o,line=sprite(34,36)

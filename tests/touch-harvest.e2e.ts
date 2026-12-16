@@ -79,7 +79,7 @@ test('chooses a seed once and swipes empty plots without opening sheets',async({
   await page.getByRole('button',{name:'Close panel'}).click()
 
   await page.getByRole('button',{name:'Plant',exact:true}).click()
-  await expect(page.getByText('Choose a seed',{exact:true})).toBeVisible()
+  await expect(page.getByText('Drag a seed bag to plant',{exact:true})).toBeVisible()
   await page.touchscreen.tap(first.x,first.y)
   await expect(page.locator('.sheet')).toHaveCount(0)
   await page.getByRole('button',{name:'Wheat',exact:true}).click()

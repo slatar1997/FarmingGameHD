@@ -21,7 +21,7 @@ export const coast = coastal
 export type CoastFacility = keyof typeof coast.facilities
 export const originalRecipes = raw.recipes as unknown as Recipe[]
 export const recipes = [...originalRecipes,...coast.recipes as unknown as Recipe[]]
-export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id + '-2' })), ...raw.goods,...coast.goods, ...[...coast.fish,...coast.bait].map(row=>({ ...row,sprite:row.id }))]
+export const goods: Good[] = [...crops.map(crop => ({ ...crop, sprite: crop.id })), ...raw.goods,...coast.goods, ...[...coast.fish,...coast.bait].map(row=>({ ...row,sprite:row.id }))]
 export const orchards: Orchard[] = raw.orchards
 export const pets: Pet[] = raw.pets
 export const customers: Customer[] = raw.customers

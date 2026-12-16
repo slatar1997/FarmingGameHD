@@ -245,12 +245,13 @@ export function App() {
       if(plant && plant.ready<=sceneTime){
         const good=goodIndex[plant.crop]
         const name=label(lang,good.name)
+        const count=cropYield(plant,object.id)
         markers.push({
           target:{type:'collect',id:object.id},
           crop:true,
           label:tr(lang,'Harvest ','เก็บเกี่ยว ')+name,
-          description:name+' ×'+cropYield(plant,object.id),
-          items:[{sprite:good.sprite}],
+          description:name+' ×'+count,
+          items:[{sprite:good.sprite,count}],
         })
       }
       if(row.kind==='shelter') for(const [index,animal] of herd.entries()){
@@ -264,7 +265,7 @@ export function App() {
           items:[{sprite:goodIndex[feed].sprite}],
         })
       }
-      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
+      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,seedable:row.kind==='plot'&&!plant,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
         pickable:row.kind!=='decoration',label:named?label(lang,row.name):undefined,status,markers:markers.length?markers:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(plant){
@@ -356,16 +357,18 @@ export function App() {
       return
     }
     if(placement){setPlacement({...placement,at:cell});return}
-    if(panel){inspect(cell);return}
     const zone=zoneOf(cell)
     if(!game.zones.includes(zone)){setMode('browse');setLandZone(zone);setPanel('land');return}
-    if(harvestAction(cell)){harvest(cell);return}
-    if(mode==='plant'){
-      const plot=objectAt(useFarm.getState().game,cell)
-      if(plot?.plant) inspect(cell)
-      else if(plot?.definition==='plot') plant(cell)
+    const plot=objectAt(useFarm.getState().game,cell)
+    if(plot?.definition==='plot'&&!plot.plant){
+      closePanel()
+      setMode('plant')
+      setSeedTrayOpen(true)
       return
     }
+    if(panel){inspect(cell);return}
+    if(harvestAction(cell)){harvest(cell);return}
+    if(mode==='plant'&&!plot?.plant) return
     inspect(cell)
   }
   function inspect(cell:Cell){
@@ -394,14 +397,14 @@ export function App() {
     select(undefined)
     send(action)
   }
-  function plantAction(cell:Cell):Action|undefined {
-    if(mode!=='plant' || !seed || panel) return
+  function plantAction(cell:Cell,crop?:string):Action|undefined {
+    if(mode!=='plant' || !crop || panel) return
     const latest=useFarm.getState().game
     const object=objectAt(latest,cell)
-    if(object?.definition==='plot' && !object.plant) return {type:'plant',plot:object.id,crop:seed}
+    if(object?.definition==='plot' && !object.plant) return {type:'plant',plot:object.id,crop}
   }
-  function plant(cell:Cell){
-    const action=plantAction(cell)
+  function plant(cell:Cell,crop?:string){
+    const action=plantAction(cell,crop)
     if(action?.type!=='plant') return
     if(quantity(useFarm.getState().game,action.crop)>0) send(action)
     else playCue('invalid')
@@ -476,10 +479,11 @@ export function App() {
   const openSettings=useCallback(()=>selectPanel('settings'),[selectPanel])
   const openProgression=useCallback(()=>selectPanel('progression'),[selectPanel])
   const switchLanguage=useCallback(()=>setPreferences(current=>({...current,lang:current.lang==='en'?'th':'en'})),[])
+  const rememberSeed=useCallback((id:string)=>setPreferences(current=>current.seed===id?current:{...current,seed:id}),[])
   const pickSeed=useCallback((id:string)=>{
     map.current?.cancelGesture()
-    setPreferences(current=>({...current,seed:id}))
-  },[])
+    rememberSeed(id)
+  },[rememberSeed])
   const toggleSeedTray=useCallback(()=>{
     map.current?.cancelGesture()
     setSeedTrayOpen(current=>!current)
@@ -539,8 +543,9 @@ export function App() {
           productionReady:()=>playCue('ready'),
           mode:()=>portrait?'blocked':placement?'place':panel?'context':mode,
           select:tap,inspect,activate:activateTarget,
-          tileIntent:cell=>harvestAction(cell)?'harvest':plantAction(cell)?'plant':undefined,
-          useTile:(intent,cell)=>{if(intent==='plant') plant(cell);else harvest(cell)},
+          tileIntent:cell=>harvestAction(cell)?'harvest':undefined,
+          useTile:(intent,cell,draggedSeed)=>{if(intent==='plant') plant(cell,draggedSeed);else harvest(cell)},
+          rememberSeed,seedQuantity:crop=>quantity(useFarm.getState().game,crop),
           position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
