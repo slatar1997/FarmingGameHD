@@ -2,19 +2,22 @@ import { naturalTrees, treePresent } from './trees'
 import type { QuestSlot } from './generalQuests'
 import { buildingIndex, levels, maxLevel, missionIndex, type Counter } from '../../data/catalogue'
 import { centerZone, footprint, inMap, zoneOf, type Cell } from './grid'
-import type { ClimateVersion } from './climate'
+import { climateXP, type ClimateVersion } from './climate'
 import type { CoastState } from './coast'
+import { materialTiers, objectLevel, type SharedUpgrade } from './upgrades'
 import { starterBuildings } from './starter'
 
 export type Stock = Record<string, number>
-export type Plant = { crop: string; planted: number; ready: number; climate?:ClimateVersion }
-export type Job = { recipe: string; start: number; end: number; climate?:ClimateVersion }
+export type Plant = { crop: string; planted: number; ready: number; climate?:ClimateVersion; upgrade?:number }
+export type Job = { recipe: string; start: number; end: number; climate?:ClimateVersion; upgrade?:number }
 export type FarmObject = Cell & {
   id: string
   definition: string
   plant?: Plant
   jobs: Job[]
   queueTier: number
+  level?:number
+  timberPlanted?:number
   ready?: number
   climate?:ClimateVersion
 }
@@ -30,6 +33,10 @@ export type Game = {
   xp: number
   stock: Stock
   warehouseTier: number
+  materialTier?:number
+  saplings?:Stock
+  upgrades?:Partial<Record<SharedUpgrade,number>>
+  xpRemainder?:number
   objects: FarmObject[]
   herd: Livestock[]
   zones: number[]
@@ -65,7 +72,19 @@ export function createGame(now: number, rng = 375193): Game {
   }
 }
 export const quantity = (game: Game, id: string) => game.stock[id] ?? 0
-export const stockUsed = (game: Game) => Object.values(game.stock).reduce((total, n) => total+n, 0)
+export const materialItem=(id:string)=>id==='wood'
+export const stockUsed = (game: Game) => Object.entries(game.stock).reduce((total,[id,n]) => total+(materialItem(id)?0:n),0)
+export const materialUsed=(game:Game)=>quantity(game,'wood')
+export const materialCapacity=(game:Game)=>materialTiers[game.materialTier??0]
+export const freeFor=(game:Game,id:string)=>Math.max(0,materialItem(id)?materialCapacity(game)-materialUsed(game):capacity(game)-stockUsed(game))
+export const optionalWood=(game:Game,amount:number)=>freeFor(game,'wood')>=amount?amount:0
+export function awardWood(game:Game,amount:number){
+  const granted=optionalWood(game,amount)
+  if(granted) adjustStock(game,{wood:granted},1)
+}
+export const missionWood=(id:string)=>id==='expand'?2:id==='warehouse'?1:0
+export const achievementWood=(id:string)=>id==='expanded_1'?5:0
+export const dailyWood=(id:string)=>id==='crafted'?2:0
 export const capacity = (game: Game) => warehouseTiers[game.warehouseTier]
 export const xpToNext = (level: number) => levels[level-1].nextXP
 export const clock = (game: Game, now: number) => Math.max(game.lastTime, now)
@@ -88,11 +107,19 @@ export function spend(game: Game, amount: number) {
   game.coins -= amount
   stat(game, 'spent', amount)
 }
-export function addXP(game: Game, amount: number) {
-  game.xp += amount
+export function awardActivityXP(game:Game,...args:Parameters<typeof climateXP>){
+  addXP(game,climateXP(...args),args[0]*2)
+}
+export function addXP(game: Game, amount: number, limit=Infinity) {
+  const house=game.objects.find(object=>object.definition==='farmhouse')
+  const steps=house?objectLevel(house)-1:0
+  const accumulated=(game.xpRemainder??0)+Math.min(amount*steps,(limit-amount)*40)
+  game.xp+=amount+Math.floor(accumulated/40)
+  if(accumulated) game.xpRemainder=accumulated%40
   while (game.level < maxLevel && game.xp >= xpToNext(game.level)) {
     game.xp -= xpToNext(game.level++)
     earn(game,levels[game.level-1].reward)
+    if(game.level%5===0) awardWood(game,2)
   }
   if (game.level === maxLevel) game.xp = 0
 }
@@ -101,6 +128,7 @@ export function mission(game: Game, id: Mission) {
   game.missions.push(id)
   const reward=missionIndex[id]
   earn(game,reward.coins)
+  awardWood(game,missionWood(id))
   addXP(game,reward.xp)
 }
 export function obstruction(game: Game, at: Cell, size: number, moving?: string) {

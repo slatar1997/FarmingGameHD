@@ -17,6 +17,12 @@ A single five-minute timer starts after hydration and write ownership are confir
 
 Each committed autosave updates the primary and adds a verified backup in one IndexedDB transaction. Only superseded autosave copies are rotated, with three verified copies kept per slot. Manual backups, pre-update checkpoints and quarantined records remain separate from autosave rotation. **Find saved farms** lists autosave copies alongside other recovery candidates. Settings shows the last successful save time from the durable slot metadata, and a non-blocking notice reports autosave success or failure.
 
+## Building progression and Material Storage
+
+Existing snapshots remain schema version 1. Missing building levels, shared levels, material tier and XP carry fields default to their starting values. The existing wood item stays in the same inventory record and counts only toward Material Storage. Over-capacity legacy wood remains sellable and spendable. Additional wood purchases, collections and optional bonuses use the material limit.
+
+The active slot persists individual and shared building levels, unplanted sapling counts, timber planting and ready timestamps and fractional farmhouse XP. New crop and machine jobs record the timing upgrade used at startup when applicable. Existing jobs, orchard readiness, dock shipments and backup records retain their timestamps and historical bonuses. The ordinary save queue, update checkpoint, recovery validation and slot identity cover the added fields.
+
 ## Published build updates
 
 The previous Save & updates shortcut only scrolled to controls near the bottom of Settings. The update action appeared only after an existing worker update event, and it reloaded on an activation state without checking which controller or app build had taken over. Every bundle displayed the same package version.

@@ -1,7 +1,8 @@
-import { animalIndex, baitIndex, buildingIndex, recipes, starterFeedPrice } from '../../data/catalogue'
+import { animalIndex, baitIndex, buildingIndex, recipes, starterFeedPrice, timberIndex } from '../../data/catalogue'
+import { timberTrees } from '../../data/timber'
 import { climateAt } from './climate'
 import { zoneOf } from './grid'
-import { addXP, earn, hasStock, type Game, type Stat } from './state'
+import { addXP, awardWood, earn, hasStock, type Game, type Stat } from './state'
 import { naturalTrees, treePresent, woodYield } from './trees'
 
 export const questTemplates={
@@ -28,7 +29,7 @@ const skipDelay=120_000
 export function questPrize(goal:GeneralQuest){
   const template=questTemplates[goal.kind]
   const tier=Math.floor((goal.level-1)/10)
-  return {threshold:template.target+tier,coins:template.coins+tier*3,xp:template.xp+tier}
+  return {threshold:template.target+tier,coins:template.coins+tier*3,xp:template.xp+tier,wood:goal.kind==='woodGathered'?2:0}
 }
 export const questProgress=(game:Game,goal:GeneralQuest)=>(game.stats[goal.kind]??0)-goal.baseline
 export const nextQuestUpdate=(game:Game)=>game.quests?.reduce((time,slot)=>Math.min(time,slot.goal?Infinity:slot.availableAt),Infinity)??0
@@ -51,7 +52,12 @@ function available(game:Game,now:number):QuestKind[]{
   const availableWood=naturalTrees.filter(tree=>treePresent(game,tree.id)&&game.zones.includes(zoneOf(tree))&&
     !game.objects.some(object=>tree.x>=object.x&&tree.y>=object.y&&
       tree.x<object.x+buildingIndex[object.definition].size&&tree.y<object.y+buildingIndex[object.definition].size)).reduce((sum,tree)=>sum+woodYield(tree),0)
-  if(availableWood>=questPrize({kind:'woodGathered',level:game.level,baseline:0}).threshold) kinds.push('woodGathered')
+  const threshold=questPrize({kind:'woodGathered',level:game.level,baseline:0}).threshold
+  const plantedWood=game.objects.reduce((sum,object)=>sum+(timberIndex[object.definition]?.yield??0),0)
+  const saplingWood=timberTrees.reduce((sum,tree)=>sum+(game.saplings?.[tree.id]??0)*tree.yield,0)
+  const needed=threshold-availableWood-plantedWood-saplingWood
+  if(needed<=0||timberTrees.some(tree=>tree.level<=game.level&&Math.ceil(needed/tree.yield)*tree.cost<=game.coins))
+    kinds.push('woodGathered')
   if(plots&&game.level>=4){
     const event=climateAt(now)
     if(event.weather==='sunny'||event.weather==='mild') kinds.push('sunnyPlant')
@@ -83,6 +89,7 @@ export function generalQuestAction(game:Game,action:GeneralQuestAction,now:numbe
   if(action.type==='claimQuest'){
     if(questProgress(game,goal)<prize.threshold) return 'not-ready'
     earn(game,prize.coins)
+    awardWood(game,prize.wood)
     addXP(game,prize.xp)
   }
   game.quests![action.slot]={revision:slot.revision+1,availableAt:now+(action.type==='claimQuest'?replacementDelay:skipDelay)}

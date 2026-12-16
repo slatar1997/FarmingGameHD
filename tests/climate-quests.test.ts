@@ -151,8 +151,8 @@ it('gathers finite wood atomically, frees the tile and protects orchard and deco
   const place={type:'place',definition:'plot',at:{x:tree.x,y:tree.y}} as const
   const chop={type:'clearTree',tree:tree.id} as const
   expect(act(game,place,time)).toMatchObject({ok:false,error:'tree-block'})
-  const full={...game,stock:{wheat:80}}
-  expect(act(full,chop,time)).toMatchObject({ok:false,error:'full',game:full})
+  const full={...game,stock:{wheat:80,wood:100}}
+  expect(act(full,chop,time)).toMatchObject({ok:false,error:'materials-full',game:full})
   const cleared=apply(game,chop,time)
   expect(cleared.stock.wood).toBe(woodYield(tree))
   const loaded=JSON.parse(JSON.stringify(cleared)) as Game

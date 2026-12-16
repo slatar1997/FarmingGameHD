@@ -18,3 +18,25 @@ The first eight adjacent expansions retain the GDD schedule. The next sixteen un
 | 1,000 | 45 | 27,000 |
 
 Previously purchased capacity remains available. Daily quests and achievements are optional.
+
+
+## Building levels and Material Storage
+
+| Category | Per upgrade | Level 5 |
+| --- | --- | --- |
+| Machine, farmland and orchard | −5 percentage points of base duration | −20% |
+| Animal and pet shelter | +1 animal space | 8 |
+| Farmhouse | +2.5 percentage points of XP | +10% within the activity XP ceiling |
+| Roadside shop | +1 listing | 8 |
+| Dock | +5 percentage points of delivery reward | +20% |
+| Fishing area | −5 percentage points of cast duration | −20% |
+
+Upgrade targets Lv.2–5 cost 0.5×, 1×, 1.75× and 2.5× the reference price, rounded up, plus 2, 4, 6 and 8 wood. Unlock levels are the original unlock plus 2, 5, 9 and 14, capped at player level 50. The starter coop and feed mill use the catalogue replacement prices. The farmhouse uses a 350-coin reference, shared farmland 200 and shared orchards 500. The shared orchard ladder starts at the first orchard unlock. Upgrades are immediate. Existing machine queue and warehouse upgrades keep their own ladders.
+
+| Material level | Capacity | Player level | Coins |
+| ---: | ---: | ---: | ---: |
+| 1 | 100 | 1 | 0 |
+| 2 | 200 | 5 | 500 |
+| 3 | 350 | 12 | 1,500 |
+| 4 | 600 | 20 | 4,000 |
+| 5 | 1,000 | 30 | 10,000 |

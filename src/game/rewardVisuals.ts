@@ -55,6 +55,14 @@ export function actionVisuals(action:Action,before:Game,after:Game):Result{
       if(kind==='collect') product=machine?.jobs[0]?.recipe
       break
     }
+    case 'harvestTimber': {
+      const tree=before.objects.find(object=>object.id===action.object)
+      location=tree
+      animal=tree&&buildingIndex[tree.definition].sprite
+      product='wood'
+      kind='chop'
+      break
+    }
     case 'clearTree': {
       const tree=treeById(action.tree)
       location=tree

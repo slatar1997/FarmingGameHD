@@ -25,7 +25,7 @@ const canopyTints:Record<Season,Tint>={
   spring:[.98,1.06,.95,1],summer:[1.07,1.02,.90,1],autumn:[1.13,.89,.71,1],winter:[1.02,1.10,1.29,1],
 }
 const grounds:Record<Season,string>={spring:'#a6b985',summer:'#b7bc80',autumn:'#bcc18e',winter:'#cfdbc9'}
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; naturalTree?:boolean; seedable?:boolean; markers?:MapMarker[]; pickable?:boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; naturalTree?:boolean; upgradeStage?:number; seedable?:boolean; markers?:MapMarker[]; pickable?:boolean }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'|'preview'; pauseMotion?: boolean; season?:Season }
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type TileIntent = 'plant' | 'harvest'
@@ -440,8 +440,16 @@ export class FarmMap {
       if(planting?.kind==='plant') stretching*=.73+Math.min(1,(frameTime-planting.start)/170)*.27
       if(transition) this.drawSprite(layer,posed,transition.sprite,[1,1,1,1-(frameTime-transition.start)/200])
       const tint=season&&(sprite.label||sprite.sway&&!sprite.growing)?canopyTints[season]:undefined
-      const visible=this.drawSprite(layer,posed,name,tint,pose?.sx??1,stretching)
+      const upgrade=sprite.upgradeStage??0
+      if(upgrade>0) this.drawSprite(this.floor,sprite,'grass-5',upgrade===2?[1,.78,.30,.85]:[.79,1,.67,.72])
+      const upgradeTint:Tint|undefined=upgrade===2?[1,.9,.68,1]:upgrade===1?[.94,1,.89,1]:undefined
+      const visible=this.drawSprite(layer,posed,name,tint&&upgradeTint?
+        [tint[0]*upgradeTint[0],tint[1]*upgradeTint[1],tint[2]*upgradeTint[2],1]:tint??upgradeTint,pose?.sx??1,stretching)
       if(!visible) continue
+      if(upgrade>0&&sprite.sprite!=='soil'){
+        this.drawSprite(this.objects,{...sprite,offset:{x:-22,y:3},scale:.56},'flower',upgradeTint)
+        if(upgrade===2) this.drawSprite(this.objects,{...sprite,offset:{x:22,y:3},scale:.56},'flower',upgradeTint)
+      }
       if(sprite.seedable && this.seedDrag?.count)
         this.drawSprite(this.floor,sprite,'grass-5',[available[0],available[1],available[2],.5])
       if(sprite.ready) this.drawSprite(this.markers,{...posed,offset:{x:(posed.offset?.x??0)+(sprite.readyOffset?.x??15),y:(posed.offset?.y??0)+(sprite.readyOffset?.y??-37)}},'ready')

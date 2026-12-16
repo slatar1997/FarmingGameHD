@@ -10,7 +10,7 @@ function cargo(value:unknown,level:number,min:number,max:number):value is Stock 
     Object.entries(value).every(([id,n])=>goodIndex[id]?.level<=level&&!baitIndex[id]&&whole(n,1,4))
 }
 
-export function validCoast(value:unknown,level:number,lastTime:number,nextId:number) {
+export function validCoast(value:unknown,level:number,lastTime:number,nextId:number,shopLevel=1) {
   if(value===undefined) return true
   if(!record(value)) return false
   const {fishing,boat,shop}=value
@@ -27,11 +27,12 @@ export function validCoast(value:unknown,level:number,lastTime:number,nextId:num
   }
   if(boat!==undefined){
     if(level<coast.facilities.boat.level || !record(boat) || !whole(boat.arrives,0,lastTime+coast.tuning.sail)) return false
+    if(boat.receiptUpgrade!==undefined&&(!boat.receipt||!whole(boat.receiptUpgrade,1,5))) return false
     if(boat.returns!==undefined&&!cargo(boat.returns,level,1,3) || boat.receipt!==undefined&&!cargo(boat.receipt,level,3,3) ||
       boat.returns!==undefined&&boat.receipt!==undefined) return false
     const ship=boat.shipment
     if(ship!==undefined){
-      if(!record(ship) || !cargo(ship.lines,level,3,3) || !cargo(ship.cargo,level,0,3) ||
+      if(!record(ship) || (ship.upgrade!==undefined&&!whole(ship.upgrade,1,5)) || !cargo(ship.lines,level,3,3) || !cargo(ship.cargo,level,0,3) ||
         !whole(ship.departs,boat.arrives+coast.tuning.moor,boat.arrives+coast.tuning.moor)) return false
       const lines=ship.lines
       if(!Object.entries(ship.cargo).every(([id,n])=>n<=lines[id])) return false
@@ -40,7 +41,7 @@ export function validCoast(value:unknown,level:number,lastTime:number,nextId:num
     }
   }
   if(shop!==undefined){
-    if(level<coast.facilities.shop.level || !Array.isArray(shop) || shop.length>coast.tuning.listingSlots) return false
+    if(level<coast.facilities.shop.level || !Array.isArray(shop) || shop.length>coast.tuning.listingSlots+shopLevel-1) return false
     const ids=new Set<string>()
     for(const row of shop){
       if(!record(row) || typeof row.id!=='string' || !/^stall-[1-9]\d*$/.test(row.id) ||

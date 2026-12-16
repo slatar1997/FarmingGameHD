@@ -1,3 +1,4 @@
+import { timberTrees } from './timber'
 import raw from './catalogue.json'
 import coastal from './coast.json'
 import progression from './progression.json'
@@ -16,7 +17,8 @@ export type Good = { id: string; name: Name; price: number; level: number; sprit
 export type Recipe = { id: string; building: string; amount: number; inputs: Record<string, number>; seconds: number; level: number }
 export const crops: Crop[] = raw.crops
 export const animals: Animal[] = raw.animals
-export const buildings: Building[] = raw.buildings
+export const buildings: Building[] = [...raw.buildings,...timberTrees.map(tree=>({...tree,kind:'timber',size:1}))]
+export const timberIndex=Object.assign(Object.create(null),Object.fromEntries(timberTrees.map(tree=>[tree.id,tree]))) as Record<string,typeof timberTrees[number]>
 export const coast = coastal
 export type CoastFacility = keyof typeof coast.facilities
 export const originalRecipes = raw.recipes as unknown as Recipe[]

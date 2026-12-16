@@ -1,12 +1,18 @@
 import { naturalTrees, treeAt, treeById, treePresent, woodYield } from './trees'
+import { materialCosts, materialLevels, sharedLevel, shelterCapacity, speedDuration, upgradeQuote, woodPrice, type SharedUpgrade } from './upgrades'
 import { climateReady } from './climate'
-import { animalIndex, buildingIndex, coast, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice } from '../../data/catalogue'
+import { animalIndex, buildingIndex, coast, cropIndex, crops, goodIndex, orchardIndex, petIndex, seedPrice, starterFeedPrice, timberIndex } from '../../data/catalogue'
 import { hasClaimableReward } from './challenges'
 import { adjacentZone, type Cell } from './grid'
-import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, hasStock, mission, objectAt, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
+import { addXP, adjustStock, capacity, earn, expansionCosts, expansionLevels, freeFor, hasStock, mission, objectAt, obstruction, quantity, queueCosts, queueLevels, spend, stat, stockUsed, warehouseCosts, warehouseLevels, type Game } from './state'
 
 export type ManagementAction =
   | {type:'clearTree';tree:string}
+  | {type:'buyWood';count:number}
+  | {type:'buySapling';tree:string;count:number}
+  | {type:'harvestTimber';object:string}
+  | {type:'upgradeBuilding';target:string;level:number}
+  | {type:'upgradeMaterials';tier:number}
   | { type:'buySeed'|'sell'; item:string; count:number }
   | { type:'buyFeed'; count:number }
   | { type:'place'; definition:string; at:Cell }
@@ -33,6 +39,60 @@ export function canRecover(game: Game) {
 
 export function management(game:Game, action:ManagementAction, now:number):string | undefined {
   switch (action.type) {
+    case 'upgradeBuilding':{
+      const quote=upgradeQuote(game,action.target)
+      if(!quote) return 'unknown'
+      if(quote.max) return 'max'
+      if(action.level!==quote.target||game.level<quote.required) return 'locked'
+      if(game.coins<quote.coins) return 'no-coins'
+      if(quantity(game,'wood')<quote.wood) return 'no-stock'
+      spend(game,quote.coins)
+      adjustStock(game,{wood:quote.wood},-1)
+      const object=game.objects.find(row=>row.id===action.target)
+      if(object) object.level=quote.target
+      else (game.upgrades??={})[action.target as SharedUpgrade]=quote.target
+      return
+    }
+    case 'upgradeMaterials':{
+      const tier=game.materialTier??0
+      const price=materialCosts[tier]
+      if(price===undefined) return 'max'
+      if(action.tier!==tier+1||game.level<materialLevels[tier]) return 'locked'
+      if(game.coins<price) return 'no-coins'
+      spend(game,price)
+      game.materialTier=tier+1
+      return
+    }
+    case 'buyWood':
+      if(!positive(action.count)) return 'bad-quantity'
+      if(freeFor(game,'wood')<action.count) return 'materials-full'
+      if(game.coins<woodPrice*action.count) return 'no-coins'
+      spend(game,woodPrice*action.count)
+      adjustStock(game,{wood:action.count},1)
+      return
+    case 'buySapling':{
+      const tree=timberIndex[action.tree]
+      if(!tree||game.level<tree.level) return 'locked'
+      const current=game.saplings?.[tree.id]??0
+      if(!positive(action.count)||current+action.count>1000) return 'bad-quantity'
+      if(game.coins<tree.cost*action.count) return 'no-coins'
+      spend(game,tree.cost*action.count)
+      const saplings=game.saplings??={}
+      saplings[tree.id]=current+action.count
+      return
+    }
+    case 'harvestTimber':{
+      const index=game.objects.findIndex(row=>row.id===action.object)
+      const object=game.objects[index]
+      const tree=object&&timberIndex[object.definition]
+      if(!tree||object.timberPlanted===undefined) return 'unknown'
+      if((object.ready??Infinity)>now) return 'not-ready'
+      if(freeFor(game,'wood')<tree.yield) return 'materials-full'
+      game.objects.splice(index,1)
+      adjustStock(game,{wood:tree.yield},1)
+      stat(game,'woodGathered',tree.yield)
+      return
+    }
     case 'buySeed':
     case 'buyFeed': {
       if (!positive(action.count)) return 'bad-quantity'
@@ -61,7 +121,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       const tree=treeById(action.tree)
       if(!tree||!treeAt(game,tree)||objectAt(game,tree)) return 'unknown'
       const amount=woodYield(tree)
-      if(stockUsed(game)+amount>capacity(game)) return 'full'
+      if(freeFor(game,'wood')<amount) return 'materials-full'
       const cleared=game.clearedTrees??=[]
       cleared.push(tree.id)
       adjustStock(game,{wood:amount},1)
@@ -74,16 +134,25 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       if (row.level > game.level) return 'locked'
       const error = obstruction(game,action.at,row.size)
       if (error) return error
+      const timber=timberIndex[row.id]
+      if(timber){
+        const saplings=game.saplings
+        if(!saplings||!saplings[row.id]) return 'no-stock'
+        if(--saplings[row.id]===0) delete saplings[row.id]
+        game.objects.push({...action.at,id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,
+          timberPlanted:now,ready:now+timber.minutes*60_000})
+        return
+      }
       if (game.coins < row.cost) return 'no-coins'
       spend(game,row.cost)
-      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,...(orchardIndex[row.id]&&{ready:climateReady(now,orchardIndex[row.id].seconds*1000,'orchard'),climate:1 as const}) })
+      game.objects.push({ ...action.at, id:'object-'+game.nextId++,definition:row.id,jobs:[],queueTier:0,...(orchardIndex[row.id]&&{ready:climateReady(now,speedDuration(orchardIndex[row.id].seconds*1000,sharedLevel(game,'orchard')),'orchard'),climate:1 as const}) })
       if (row.id==='bakery') mission(game,'bakery')
       if (row.kind==='decoration') stat(game,'decorated')
       return
     }
     case 'move': {
       const object = game.objects.find(row=>row.id===action.object)
-      if (!object) return 'unknown'
+      if (!object||timberIndex[object.definition]) return 'unknown'
       const error = obstruction(game,action.at,buildingIndex[object.definition].size,object.id)
       if (error) return error
       // A natural tree hidden beneath a legacy building must stay absent when it moves.
@@ -97,7 +166,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       const shelter=game.objects.find(row=>row.id===action.shelter)
       if(!pet||shelter?.definition!=='pet_shelter') return 'unknown'
       if(pet.level>game.level) return 'locked'
-      if(game.herd.filter(row=>row.shelter===shelter.id).length>=4) return 'full'
+      if(game.herd.filter(row=>row.shelter===shelter.id).length>=shelterCapacity(shelter)) return 'full'
       if(game.coins<pet.cost) return 'no-coins'
       spend(game,pet.cost)
       game.herd.push({id:'animal-'+game.nextId++,species:pet.id,shelter:shelter.id})
@@ -108,7 +177,7 @@ export function management(game:Game, action:ManagementAction, now:number):strin
       const shelter = game.objects.find(row=>row.id===action.shelter)
       if (!animal || !shelter || shelter.definition !== animal.shelter) return 'unknown'
       if (animal.level>game.level) return 'locked'
-      if (game.herd.filter(row=>row.shelter===shelter.id).length>=4) return 'full'
+      if (game.herd.filter(row=>row.shelter===shelter.id).length>=shelterCapacity(shelter)) return 'full'
       if (game.coins < animal.cost) return 'no-coins'
       spend(game,animal.cost)
       game.herd.push({ id:'animal-'+game.nextId++,species:animal.id,shelter:shelter.id })

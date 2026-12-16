@@ -1,3 +1,4 @@
+import { objectLevel, sharedLevel, stage } from '../game/core/upgrades'
 import { ObjectiveNotice, useObjectiveNotices, type ObjectiveTarget } from './ObjectiveNotices'
 import { useOffline } from '../storage/pwa'
 import { animalYield, climateAt, cropYield } from '../game/core/climate'
@@ -6,7 +7,7 @@ import { ClimateDetails, climateName } from './ClimateUI'
 import type { FarmTarget } from '../game/renderer/swipePath'
 import type { MapMarker } from '../game/renderer/buildingSigns'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, orchardIndex, petIndex, recipeIndex, type CoastFacility } from '../data/catalogue'
+import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, orchardIndex, petIndex, recipeIndex, timberIndex, type CoastFacility } from '../data/catalogue'
 import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
@@ -112,7 +113,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         action.type==='listGoods'?tr(lang,'Listed for sale','ลงขายแล้ว'):
         action.type==='claimShipment'||action.type==='claimListing'||action.type==='claimPetGift'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
         action.type==='harvest'||action.type==='collectFruit'?tr(lang,'Harvested','เก็บเกี่ยวแล้ว'):
-        action.type==='clearTree'?tr(lang,'Wood gathered','เก็บไม้แล้ว'):
+        action.type==='clearTree'||action.type==='harvestTimber'?tr(lang,'Wood gathered','เก็บไม้แล้ว'):
         action.type==='claimQuest'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
         action.type==='plant'?tr(lang,'Planted','ปลูกแล้ว'):
         action.type==='feed'||action.type==='feedPet'?tr(lang,'Fed','ให้อาหารแล้ว'):
@@ -122,9 +123,10 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         action.type==='expand'?tr(lang,'Land unlocked','ปลดล็อกที่ดินแล้ว'):
         action.type==='sell'?tr(lang,'Sold','ขายแล้ว'):
         action.type==='claimDaily'||action.type==='claimAchievement'?tr(lang,'Reward claimed','รับรางวัลแล้ว'):
-        action.type==='buySeed'||action.type==='buyAnimal'||action.type==='buyPet'||action.type==='buyFeed'?tr(lang,'Purchased','ซื้อแล้ว'):undefined)
+        action.type==='upgradeBuilding'||action.type==='upgradeMaterials'?tr(lang,'Upgraded','อัปเกรดแล้ว'):
+        action.type==='buyWood'||action.type==='buySapling'||action.type==='buySeed'||action.type==='buyAnimal'||action.type==='buyPet'||action.type==='buyFeed'?tr(lang,'Purchased','ซื้อแล้ว'):undefined)
       const species=action.type==='feed'||action.type==='feedPet'?before.herd.find(animal=>animal.id===action.animal)?.species:undefined
-      playCue(level>previous?'level':action.type,species)
+      playCue(level>previous?'level':action.type==='harvestTimber'?'clearTree':action.type,species)
       setPreferences(current=>tutorialActions[current.tutorialStep]===action.type?{...current,tutorialStep:current.tutorialStep+1}:current)
     }else playCue('invalid')
     return ok
@@ -183,6 +185,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     }
     for(const object of game.objects){
       schedule(object.ready)
+      if(object.timberPlanted!==undefined&&object.ready!==undefined) schedule((object.timberPlanted+object.ready)/2)
       for(const job of object.jobs){schedule(job.start);schedule(job.end)}
       if(object.plant){
         schedule(object.plant.planted+(object.plant.ready-object.plant.planted)*.33)
@@ -223,7 +226,11 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     }
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
-      const named=!['plot','decoration','orchard'].includes(row.kind)
+      const timber=timberIndex[row.id]
+      const timberReady=timber&&(object.ready??Infinity)<=sceneTime
+      const timberScale=timber?(timberReady?1:sceneTime>=((object.ready??0)+(object.timberPlanted??0))/2 ? .74 : .45):undefined
+      const upgradeStage=stage(row.kind==='plot'||row.kind==='orchard'?sharedLevel(game,row.kind):objectLevel(object))
+      const named=!['plot','decoration','orchard','timber'].includes(row.kind)
       const herd=shelters.get(object.id)??[]
       const producing=row.kind==='machine' && object.jobs.some(job=>job.start<=sceneTime&&sceneTime<job.end)
       const machineReady=row.kind==='machine' && (object.jobs[0]?.end??Infinity)<=sceneTime
@@ -243,6 +250,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         addOutput(job.recipe,recipeIndex[job.recipe].amount)
       }
       for(const animal of readyAnimals) addOutput(animalIndex[animal.species].product,animalYield(animal))
+      if(timberReady) addOutput('wood',timber.yield)
       if(orchardRipe) addOutput(orchardIndex[object.definition].id,2)
       const markers:MapMarker[]=[]
       if(output.size){
@@ -280,7 +288,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
           items:[{sprite:goodIndex[feed].sprite}],
         })
       }
-      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,seedable:row.kind==='plot'&&!plant,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
+      sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,scale:timberScale,upgradeStage,seedable:row.kind==='plot'&&!plant,machine:row.kind==='machine',producing,ground:path,sway:!!timber||row.kind==='orchard'||row.sprite==='flower',
         pickable:row.kind!=='decoration',label:named?label(lang,row.name):undefined,status,markers:markers.length?markers:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(plant){
@@ -406,6 +414,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     if(!object) return
     const observed=clock(latest,observeTime())
     if(object.plant && object.plant.ready<=observed) return {type:'harvest',plot:object.id}
+    if(timberIndex[object.definition] && (object.ready??Infinity)<=observed) return {type:'harvestTimber',object:object.id}
     if(buildingIndex[object.definition].kind==='orchard' && (object.ready??Infinity)<=observed) return {type:'collectFruit',object:object.id}
   }
   function harvest(cell:Cell){
@@ -451,6 +460,8 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     const kind=buildingIndex[object.definition].kind
     if(object.plant){
       if(object.plant.ready<=time) send({type:'harvest',plot:object.id})
+    }else if(kind==='timber'){
+      if((object.ready??Infinity)<=time) send({type:'harvestTimber',object:object.id})
     }else if(kind==='orchard'){
       if((object.ready??Infinity)<=time) send({type:'collectFruit',object:object.id})
     }else if(kind==='machine'){
@@ -521,7 +532,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     if(placementCancel.current?.matches(':focus-visible')) menuButton.current?.focus({preventScroll:true})
   }
   const row=selected && buildingIndex[selected.definition]
-  const placementCost=placement && !placement.object ? buildingIndex[placement.definition].cost : 0
+  const placementCost=placement && !placement.object && !timberIndex[placement.definition] ? buildingIndex[placement.definition].cost : 0
   const selectedTree=panel==='tree'&&selection?treeById(selection):undefined
   const season=preferences.weather?climate.season:undefined
   const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
@@ -580,7 +591,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
           tileIntent:cell=>harvestAction(cell)?'harvest':undefined,
           useTile:(intent,cell,draggedSeed)=>{if(intent==='plant') plant(cell,draggedSeed);else harvest(cell)},
           rememberSeed,seedQuantity:crop=>quantity(useFarm.getState().game,crop),
-          position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
+          position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object&&!timberIndex[object.definition]) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
       <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
@@ -645,7 +656,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:panel==='tree'?'ui-axe':undefined}
-        compact={panel==='tree'||panel==='climate'||panel==='context'&&row?.kind==='plot'} side={panel==='tree'||panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
+        compact={panel==='tree'||panel==='climate'||panel==='context'&&(row?.kind==='plot'||row?.kind==='timber')} side={panel==='tree'||panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} settings={panel==='settings'} close={closePanel}
         fallbackFocus={()=>menuButton.current} footer={panel==='settings'?<SaveFooter lang={lang}/>:undefined}>
         {panel==='climate' && <ClimateDetails event={climate} lang={lang}/>}
         {selectedTree&&<>
@@ -655,7 +666,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
           </button>
         </>}
         {panel==='settings' && <Settings value={preferences} change={setPreferences} close={closePanel} enterGame={enterGame}/>}
-        {panel==='shop' && <Market {...props}/>}
+        {panel==='shop' && <Market {...props} plant={beginBuild}/>}
         {panel==='coast' && <CoastPanel {...props} tab={coastTab} setTab={setCoastTab}/>}
         {panel==='inventory' && <Inventory {...props}/>}
         {panel==='build' && <Build {...props} choose={beginBuild} land={()=>{setLandZone(undefined);setPanel('land')}}/>}

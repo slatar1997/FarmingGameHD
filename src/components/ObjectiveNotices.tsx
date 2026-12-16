@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { achievementIndex, customerIndex, dailyIndex, goodIndex, missionIndex } from '../data/catalogue'
 import { challengeProgress, localDay } from '../game/core/challenges'
 import { questPrize, questProgress, questTemplates } from '../game/core/generalQuests'
-import { hasStock, quantity, type Game } from '../game/core/state'
+import { achievementWood, dailyWood, hasStock, optionalWood, quantity, type Game } from '../game/core/state'
 import type { Action } from '../game/core/actions'
 import { playCue } from '../game/audio'
 import { observeTime, useFarm } from '../store/farm'
@@ -14,7 +14,7 @@ import { Sheet, SpriteIcon } from './GameUI'
 
 export type ObjectiveTarget={tab:'missions'|'daily'|'awards'|'general'|'orders';id:string}
 type Objective={
-  key:string; target:ObjectiveTarget; title:string; progress:number; threshold:number; coins:number;xp:number
+  key:string; target:ObjectiveTarget; title:string; progress:number; threshold:number; coins:number;xp:number;wood?:number
   ready:boolean; sprite?:string; action?:Action; items?:{id:string;have:number;need:number}[]
 }
 
@@ -26,18 +26,18 @@ function objectives(game:Game,lang:Locale,now:number):Objective[]{
   if(daily?.date===localDay(now)) for(const id of daily.tasks){
     const goal=dailyIndex[id],progress=challengeProgress(game,goal.stat,true)
     if(progress>=goal.threshold&&!daily.claimed.includes(id))
-      result.push({...goal,key:'daily:'+daily.date+':'+id,target:{tab:'daily',id},title:label(lang,goal.name),progress,ready:true,action:{type:'claimDaily',id}})
+      result.push({...goal,wood:optionalWood(game,dailyWood(id)),key:'daily:'+daily.date+':'+id,target:{tab:'daily',id},title:label(lang,goal.name),progress,ready:true,action:{type:'claimDaily',id}})
   }
   for(const goal of Object.values(achievementIndex)){
     const progress=challengeProgress(game,goal.stat,false)
     if(progress>=goal.threshold&&!game.achievements.includes(goal.id))
-      result.push({...goal,key:'award:'+goal.id,target:{tab:'awards',id:goal.id},title:label(lang,goal.name),progress,ready:true,action:{type:'claimAchievement',id:goal.id}})
+      result.push({...goal,wood:optionalWood(game,achievementWood(goal.id)),key:'award:'+goal.id,target:{tab:'awards',id:goal.id},title:label(lang,goal.name),progress,ready:true,action:{type:'claimAchievement',id:goal.id}})
   }
   for(const [slot,entry] of (game.quests??[]).entries()){
     if(!entry.goal) continue
     const goal=entry.goal,prize=questPrize(goal),template=questTemplates[goal.kind]
     const progress=questProgress(game,goal)
-    result.push({...prize,key:'quest:'+slot+':'+entry.revision,target:{tab:'general',id:String(slot)},title:label(lang,template.name),
+    result.push({...prize,wood:optionalWood(game,prize.wood),key:'quest:'+slot+':'+entry.revision,target:{tab:'general',id:String(slot)},title:label(lang,template.name),
       progress,ready:progress>=prize.threshold,sprite:template.sprite,action:{type:'claimQuest',slot,revision:entry.revision}})
   }
   for(const [slot,entry] of game.orders.entries()){
@@ -143,7 +143,7 @@ export function ObjectiveNotice({entry,lang,dismiss,open,fallbackFocus,queued}:{
       closeNotice()
     }finally{running.current=false;setBusy(false)}
   }
-  const rewards=<span className="objective-reward"><SpriteIcon sprite="ui-coin"/> +{entry.coins} {tr(lang,'coins','เหรียญ')} · +{entry.xp} XP</span>
+  const rewards=<span className="objective-reward"><SpriteIcon sprite="ui-coin"/> +{entry.coins} {tr(lang,'coins','เหรียญ')} · +{entry.xp} XP{(entry.wood??0)>0&&<> · <SpriteIcon sprite={goodIndex.wood.sprite}/> +{entry.wood} {label(lang,goodIndex.wood.name)}</>}</span>
   const progress=<span>{entry.progress}/{entry.threshold}</span>
   const feedback=error&&<small role="status">{tr(lang,'Could not submit. Check progress and try again.','ส่งหรือรับรางวัลไม่ได้ ตรวจความคืบหน้าแล้วลองใหม่')}</small>
   if(quest) return <div ref={node=>{surface.current=node}} className="update-overlay">

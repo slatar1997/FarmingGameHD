@@ -10,6 +10,7 @@ export const errors: Record<string,Name> = {
   'queue-full':['All production slots are occupied.','คิวผลิตเต็ม'],
   'locked':['Keep farming to unlock this.','ต้องเพิ่มระดับเพื่อปลดล็อก'],
   'locked-land':['Choose unlocked land or an adjacent zone.','เลือกที่ดินที่ปลดล็อกหรืออยู่ติดกัน'],
+  'materials-full':['Make room in Material Storage.','เพิ่มที่ว่างในคลังวัสดุก่อน'],
   'tree-block':['Clear the natural tree before building here.','โค่นต้นไม้ธรรมชาติก่อนก่อสร้างตรงนี้'],
   'occupied':['This space is occupied.','พื้นที่นี้มีของอยู่แล้ว'],
   'bounds':['Outside the farm boundary.','อยู่นอกขอบเขตฟาร์ม'],

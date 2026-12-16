@@ -1,12 +1,13 @@
-import { climateAt, climateXP, weatherEffects, type ClimateVersion } from './climate'
+import { sharedLevel, shopCapacity, speedDuration } from './upgrades'
+import { climateAt, weatherEffects, type ClimateVersion } from './climate'
 import { baitIndex, coast, fishIndex, goodIndex, petIndex, type CoastFacility } from '../../data/catalogue'
 import { obtainable, orderLineLimit, random, reward } from './orders'
-import { addXP, adjustStock, capacity, earn, quantity, spend, stat, stockUsed, type Game, type Stock } from './state'
+import { addXP, awardActivityXP, adjustStock, capacity, earn, freeFor, quantity, spend, stat, stockUsed, type Game, type Stock } from './state'
 
 type Catch = { fish:string; ready:number; climate?:ClimateVersion }
 type Fishing = { rod:number; cooldown:number; catch?:Catch }
-type Shipment = { lines:Stock; cargo:Stock; departs:number }
-type Boat = { arrives:number; shipment?:Shipment; returns?:Stock; receipt?:Stock }
+type Shipment = { lines:Stock; cargo:Stock; departs:number; upgrade?:number }
+type Boat = { arrives:number; shipment?:Shipment; returns?:Stock; receipt?:Stock; receiptUpgrade?:number }
 type Listing = { id:string; item:string; price:number; remaining:number; sold:number; unclaimed:number; nextSale:number }
 export type CoastState = { fishing?:Fishing; boat?:Boat; shop?:Listing[] }
 export type CoastAction =
@@ -36,9 +37,10 @@ export function listingInterval(item:string,price:number) {
   const base=goodIndex[item].price
   return (55+Math.round(160*(price-base)/base)+Math.min(160,base))*1000
 }
-export const shipmentReward=(lines:Stock)=>{
+export const shipmentReward=(lines:Stock,level=1)=>{
   const due=reward(lines)
-  return {coins:due.coins+Math.ceil(due.coins/10),xp:due.xp+Math.ceil(due.xp/4)}
+  const rate=(95+5*level)/100
+  return {coins:Math.floor((due.coins+Math.ceil(due.coins/10))*rate),xp:Math.floor((due.xp+Math.ceil(due.xp/4))*rate)}
 }
 export const shipmentLoaded=(shipment:Shipment)=>Object.entries(shipment.lines).every(([id,n])=>shipment.cargo[id]===n)
 export function catchesFor(level:number,rod:number,bait:string) {
@@ -52,7 +54,7 @@ export function nextCoastUpdate(game:Game) {
 }
 function depart(boat:Boat,time:number) {
   const shipment=boat.shipment!
-  if(shipmentLoaded(shipment)) boat.receipt=shipment.lines
+  if(shipmentLoaded(shipment)){boat.receipt=shipment.lines;boat.receiptUpgrade=shipment.upgrade}
   else if(Object.keys(shipment.cargo).length) boat.returns=shipment.cargo
   delete boat.shipment
   boat.arrives=time+tuning.sail
@@ -70,7 +72,7 @@ export function refreshCoast(game:Game,now:number) {
         lines[id]=1+Math.floor(random(game)*Math.min(4,orderLineLimit(id)))
       }
       boat.arrives=now
-      boat.shipment={lines,cargo:{},departs:now+tuning.moor}
+      boat.shipment={lines,cargo:{},departs:now+tuning.moor,upgrade:sharedLevel(game,'boat')}
     }
   }
   for(const row of game.coast?.shop??[]){
@@ -135,7 +137,7 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       const weight=(fish:typeof choices[number])=>fish.weight*(fish.weight<common?1+rareBoost:1)
       let roll=random(game)*choices.reduce((total,fish)=>total+weight(fish),0)
       const fish=choices.find(candidate=>(roll-=weight(candidate))<0)!
-      fishing.catch={fish:fish.id,ready:now+bait.seconds*1000,climate:1}
+      fishing.catch={fish:fish.id,ready:now+speedDuration(bait.seconds*1000,sharedLevel(game,'fish')),climate:1}
       return
     }
     case 'landFish':{
@@ -144,7 +146,7 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       if(free<1) return 'full'
       const fish=fishIndex[landed.fish]
       adjustStock(game,{[fish.id]:1},1)
-      addXP(game,climateXP(3+Math.floor(fish.price/12),landed,'fishing',fish.id))
+      awardActivityXP(game,3+Math.floor(fish.price/12),landed,'fishing',fish.id)
       fishing.cooldown=now+baitIndex[fish.bait].rest*1000
       delete fishing.catch
       stat(game,'fishCaught')
@@ -166,8 +168,9 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       return
     case 'claimShipment':{
       if(!boat?.receipt) return 'not-ready'
-      const due=shipmentReward(boat.receipt)
+      const due=shipmentReward(boat.receipt,boat.receiptUpgrade)
       delete boat.receipt
+      delete boat.receiptUpgrade
       earn(game,due.coins)
       addXP(game,due.xp)
       stat(game,'orders')
@@ -190,7 +193,7 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
     }
     case 'listGoods':{
       if(!shop) return 'locked'
-      if(shop.length>=tuning.listingSlots) return 'queue-full'
+      if(shop.length>=shopCapacity(game)) return 'queue-full'
       if(!goodIndex[action.item] || baitIndex[action.item] || goodIndex[action.item].level>game.level) return 'locked'
       const {min,max}=listingPrice(action.item)
       if(!validCount(action.count,tuning.listingLimit) || !Number.isSafeInteger(action.price) ||
@@ -208,7 +211,7 @@ export function coastalAction(game:Game,action:CoastAction,now:number):string|un
       const row=shop[index]
       if(action.type==='cancelListing'){
         if(!row.remaining) return 'not-ready'
-        if(free<row.remaining) return 'full'
+        if(freeFor(game,row.item)<row.remaining) return 'full'
         adjustStock(game,{[row.item]:row.remaining},1)
         row.remaining=0
       }else{

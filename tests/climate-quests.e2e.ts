@@ -99,6 +99,7 @@ test('clears a natural tree, builds on its tile and keeps the clearing through a
   await expect(page.locator('.notice')).toContainText('Wood gathered')
   await expect(page.getByRole('heading',{name:'Natural tree'})).toHaveCount(0)
   await button(page,'Warehouse').click()
+  await button(page,'Material Storage').tap()
   await expect(page.locator('.stock-card').filter({hasText:'Wood'})).toContainText('3 ×')
   await close(page)
   await button(page,'Menu').click()

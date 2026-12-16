@@ -1,3 +1,6 @@
+import { timberTrees } from '../src/data/timber'
+import { listingPrice } from '../src/game/core/coast'
+import { materialCosts, materialLevels, materialTiers, upgradeQuote, woodPrice } from '../src/game/core/upgrades'
 import { pathToFileURL } from 'node:url'
 import { achievements, animals, buildingIndex, buildings, coast, crops, dailyTasks, goodIndex, goods, levels, maxLevel, missions, orchards, recipeIndex, recipes, seedPrice, starterFeedPrice, validateCatalogue } from '../src/data/catalogue'
 import { obtainable, orderLineLimit, refreshOrders, reward } from '../src/game/core/orders'
@@ -115,7 +118,31 @@ export function auditEconomy() {
     totalWood:naturalTrees.reduce((sum,tree)=>sum+woodYield(tree),0)}
   if(climate.cropNetMultiplier>1.25 || climate.animalRevenueMultiplier>1.10 || climate.foodThroughputMultiplier>1.10)
     issues.push('Climate pushes multi-season throughput above the economy budget')
-  return {issues,climate,crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,fish:fishRows,machines:machineRows,milestones,levels,
+  const timber=timberTrees.map(tree=>({id:tree.id,level:tree.level,minutes:tree.minutes,wood:tree.yield,
+    coinsPerWood:tree.cost/tree.yield,marketNet:tree.yield*goodIndex.wood.price-tree.cost,
+    roadsideNet:tree.yield*listingPrice('wood').max-tree.cost}))
+  for(const row of timber) if(row.coinsPerWood>=woodPrice||row.marketNet>=0||row.roadsideNet>=0)
+    issues.push('Timber supply or resale margin out of range: '+row.id)
+  if(listingPrice('wood').max>=woodPrice) issues.push('Direct wood resale arbitrage')
+  const upgradeFarm=ownership(maxLevel)
+  upgradeFarm.coast!.boat={arrives:0}
+  upgradeFarm.coast!.shop=[]
+  const targets=['farmhouse','feed','coop','plot','orchard','fish','boat','shop']
+  const buildingUpgrades=targets.map(target=>{
+    const quotes=Array.from({length:4},(_,index)=>{
+      const level=index+1
+      const object=upgradeFarm.objects.find(row=>row.id===target&&['farmhouse','feed','coop'].includes(target))
+      if(object) object.level=level
+      else upgradeFarm.upgrades={...upgradeFarm.upgrades,[target]:level}
+      return upgradeQuote(upgradeFarm,target)!
+    })
+    if(quotes.some((quote,index)=>!quote||!quote.coins||!quote.wood||quote.required>maxLevel||
+      (index>0&&quote.coins<=quotes[index-1].coins))) issues.push('Invalid building upgrade ladder: '+target)
+    return {target,firstLevel:quotes[0].required,firstCoins:quotes[0].coins,
+      firstWithMarketWood:quotes[0].coins+quotes[0].wood*woodPrice,
+      totalCoins:quotes.reduce((n,q)=>n+q.coins,0),totalWood:quotes.reduce((n,q)=>n+q.wood,0)}
+  })
+  return {issues,climate,timber,buildingUpgrades,materials:{materialTiers,materialCosts,materialLevels,woodPrice},crops:cropRows,orchards:orchardRows,animals:animalRows,recipes:recipeRows,fish:fishRows,machines:machineRows,milestones,levels,
     upgrades:{expansionCosts,expansionLevels,queueCosts,queueLevels,warehouseCosts,warehouseLevels,warehouseTiers},
     rewardTables:{missions,dailies:dailyTasks,achievements}}
 }
@@ -127,6 +154,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     console.log(`Checked ${audit.crops.length} crops, ${audit.orchards.length} orchards, ${audit.animals.length} livestock, ${audit.machines.length} machines and ${audit.recipes.length} recipes and ${audit.fish.length} fish.`)
     console.table(audit.milestones)
     console.log('Climate audit over 16 complete cycles',audit.climate)
+    console.table(audit.timber)
+    console.table(audit.buildingUpgrades)
     for(const issue of audit.issues) console.error(issue)
   }
   process.exitCode=audit.issues.length?1:0

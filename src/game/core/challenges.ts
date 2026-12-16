@@ -1,6 +1,6 @@
 import { questPrize, questProgress } from './generalQuests'
 import { achievementIndex, dailyIndex, dailyTasks, recipeIndex } from '../../data/catalogue'
-import { addXP, earn, type Game } from './state'
+import { addXP, achievementWood, awardWood, dailyWood, earn, type Game } from './state'
 
 export function localDay(time:number) {
   const date=new Date(time)
@@ -45,5 +45,6 @@ export function challenge(game:Game,action:ChallengeAction):string | undefined {
   if(challengeProgress(game,goal.stat,daily)<goal.threshold) return 'not-ready'
   claimed.push(goal.id)
   earn(game,goal.coins)
+  awardWood(game,daily?dailyWood(goal.id):achievementWood(goal.id))
   addXP(game,goal.xp)
 }

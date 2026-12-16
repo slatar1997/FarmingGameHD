@@ -1,4 +1,4 @@
-import { cropYield } from '../src/game/core/climate'
+import { climateXP, cropYield } from '../src/game/core/climate'
 import { expect, it } from 'vitest'
 import { buildingIndex, recipeIndex } from '../src/data/catalogue'
 import { reward } from '../src/game/core/orders'
@@ -37,11 +37,12 @@ it('executes a profitable timed route at levels 1, 10, 20, 35 and 50',()=>{
     const machine=initial.objects.find(object=>object.definition===recipe.building)!.id
     const queued=apply(initial,{type:'enqueue',machine,recipe:id},now)
     expect(queued.stock).toEqual({})
-    const ready=now+recipe.seconds*1000
+    const job=queued.objects.find(object=>object.id===machine)!.jobs[0]
+    const ready=job.end
     expect(act(queued,{type:'collectJob',machine},ready-1).ok).toBe(false)
     const collected=apply(queued,{type:'collectJob',machine},ready)
     expect(collected.stock[id]).toBe(recipe.amount)
-    expect(collected.xp).toBe(level===50?0:audit.xp)
+    expect(collected.xp).toBe(level===50?0:climateXP(audit.xp,{ready,climate:job.climate},'production',machine))
     const sale=apply(collected,{type:'sell',item:id,count:recipe.amount},ready)
     expect(sale.coins-initial.coins).toBe(audit.revenue)
     expect(audit.revenue-audit.inputCost).toBeGreaterThan(0)

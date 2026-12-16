@@ -1,8 +1,10 @@
+import { BuildingUpgrade } from './BuildingUpgrade'
+import { sharedLevel, shopCapacity, speedDuration, stage } from '../game/core/upgrades'
 import { useState } from 'react'
 import { baitIndex, coast, goodIndex, type CoastFacility } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
 import { catchesFor, listingPrice, shipmentLoaded, shipmentReward } from '../game/core/coast'
-import { capacity, clock, quantity, stockUsed, type Game } from '../game/core/state'
+import { capacity, clock, freeFor, quantity, stockUsed, type Game } from '../game/core/state'
 import { publicAsset } from '../publicAsset'
 import { PanelTabs, Row, Status } from './GameUI'
 import { CoinAction, Trade } from './Trade'
@@ -18,9 +20,10 @@ export function CoastPanel({game,lang,now,send,tab,setTab}:Props & {tab:CoastFac
   const active=tab==='fish'?fishing:tab==='boat'?boat:shop
   const facility=coast.facilities[tab]
   const time=clock(game,now)
-  return <div className="coast-content">
+  return <div className="coast-content" data-upgrade-stage={stage(sharedLevel(game,tab))}>
     <PanelTabs label={tr(lang,'Coastal activities','กิจกรรมริมฝั่ง')} items={slots.map(id=>[id,label(lang,coast.facilities[id].name)])}
       active={tab} choose={id=>setTab(id as CoastFacility)}/>
+    {active&&<BuildingUpgrade game={game} lang={lang} send={send} target={tab} name={label(lang,facility.name)} sprite={tab==='fish'?'coast-cove':tab==='boat'?'coast-boat':'coast-stall'}/>}
     {tab==='boat'&&<CoastScene boat={boat&&(boat.shipment?'berthed':'sailing')}/>}
     {tab==='fish'&&!active&&<CoastScene/>}
     {!active?<Row name={label(lang,facility.name)} sprite={tab==='shop'?'coast-stall':tab==='boat'?'coast-boat':'coast-cove'}
@@ -58,7 +61,8 @@ function Fishing({game,lang,now,send}:Props) {
           tr(lang,'Bite in ','ปลาจะกินเบ็ดใน ')+duration(lang,fishing.catch.ready-now):
         waiting?tr(lang,'Cast again in ','ตกปลาอีกครั้งใน ')+duration(lang,fishing.cooldown-now):
         !hasCatch?tr(lang,'Upgrade the rod for this bait','อัปเกรดคันเบ็ดเพื่อใช้เหยื่อนี้'):
-        label(lang,bait.name)+' · '+quantity(game,bait.id)+' '+tr(lang,'in stock','ในโกดัง')}
+        label(lang,bait.name)+' · '+quantity(game,bait.id)+' '+tr(lang,'in stock','ในโกดัง')+
+          ' · '+duration(lang,speedDuration(bait.seconds*1000,sharedLevel(game,'fish')))}
       </Status></>}>
       {fishing.catch?<button disabled={!ready||full} onClick={()=>send({type:'landFish'})}>{tr(lang,'Reel in','เย่อปลา')}</button>:
         <button disabled={waiting||!hasCatch||!quantity(game,bait.id)} onClick={()=>send({type:'castLine',bait:bait.id})}>{tr(lang,'Cast line','เหวี่ยงเบ็ด')}</button>}
@@ -85,7 +89,7 @@ function Fishing({game,lang,now,send}:Props) {
 function Boat({game,lang,now,send}:Props) {
   const boat=game.coast!.boat!
   const shipment=boat.shipment
-  const reward=boat.receipt&&shipmentReward(boat.receipt)
+  const reward=boat.receipt&&shipmentReward(boat.receipt,boat.receiptUpgrade)
   const blocked=!!(boat.receipt||boat.returns)
   const ready=shipment&&shipmentLoaded(shipment)
   const next=shipment?(ready?tr(lang,'Ready to sail','พร้อมออกเรือ'):tr(lang,'Departs in ','เรือออกใน ')+duration(lang,shipment.departs-now)):
@@ -98,7 +102,7 @@ function Boat({game,lang,now,send}:Props) {
       <button disabled={stockUsed(game)>=capacity(game)} onClick={()=>send({type:'unloadBoat'})}>{tr(lang,'Return to warehouse','คืนเข้าโกดัง')}</button>
     </Row>}
     <Row name={next} sprite="coast-boat" detail={shipment?
-      coins(lang,shipmentReward(shipment.lines).coins)+' · '+shipmentReward(shipment.lines).xp+' XP':undefined}>
+      coins(lang,shipmentReward(shipment.lines,shipment.upgrade).coins)+' · '+shipmentReward(shipment.lines,shipment.upgrade).xp+' XP':undefined}>
       {shipment&&<button disabled={!ready||blocked} onClick={()=>send({type:'sendBoat'})}>{tr(lang,'Send boat','ส่งเรือ')}</button>}
     </Row>
     {shipment&&Object.entries(shipment.lines).map(([id,count])=>{
@@ -132,8 +136,8 @@ function RoadsideShop({game,lang,now,send}:Props) {
   const price=bounds?Math.min(bounds.max,Math.max(bounds.min,ask??bounds.min)):0
   return <>
     <Row name={tr(lang,'Roadside shop','ร้านริมทาง')} sprite="coast-stall"
-      detail={shop.length+'/'+coast.tuning.listingSlots+' '+tr(lang,'listings','รายการขาย')}/>
-    {bounds&&shop.length<coast.tuning.listingSlots&&<form className="stall-form" onSubmit={event=>{
+      detail={shop.length+'/'+shopCapacity(game)+' '+tr(lang,'listings','รายการขาย')}/>
+    {bounds&&shop.length<shopCapacity(game)&&<form className="stall-form" onSubmit={event=>{
       event.preventDefault()
       if(send({type:'listGoods',item:chosen,count,price})){setRequested(1);setAsk(undefined)}
     }}>
@@ -158,7 +162,7 @@ function RoadsideShop({game,lang,now,send}:Props) {
         {row.unclaimed>0&&<button onClick={()=>send({type:'claimListing',listing:row.id})}>
           {tr(lang,'Collect ','รับ ')}{coins(lang,row.unclaimed*row.price)}
         </button>}
-        {row.remaining>0&&<button className="secondary" disabled={capacity(game)-stockUsed(game)<row.remaining}
+        {row.remaining>0&&<button className="secondary" disabled={freeFor(game,row.item)<row.remaining}
           onClick={()=>send({type:'cancelListing',listing:row.id})}>{tr(lang,'Cancel listing','ยกเลิกการขาย')}</button>}
       </div>
     </Row>)}
