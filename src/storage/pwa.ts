@@ -97,6 +97,13 @@ function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
     let checked:ServiceWorker|null|undefined
     const interval=window.setInterval(()=>void inspect(),200)
     const timeout=window.setTimeout(()=>finish(undefined,true),45_000)
+    const refreshInterval=window.setInterval(refresh,3000)
+    let refreshing=false
+    function refresh(){
+      if(settled||refreshing||reg.installing) return
+      refreshing=true
+      void reg.update().catch(()=>finish(undefined,true)).finally(()=>{refreshing=false})
+    }
     let installing:ServiceWorker|null=null
     function installingChanged(){
       if(installing?.state==='redundant') finish(undefined,true)
@@ -113,6 +120,7 @@ function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
       if(settled) return
       settled=true
       clearInterval(interval)
+      clearInterval(refreshInterval)
       clearTimeout(timeout)
       reg.removeEventListener('updatefound',found)
       installing?.removeEventListener('statechange',installingChanged)
@@ -123,14 +131,14 @@ function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
       if(settled||running) return
       const worker=reg.waiting??navigator.serviceWorker.controller
       if(!worker||worker===checked) return
-      checked=worker
       running=true
       const current=await identify(worker)
       running=false
+      if(current) checked=worker
       if(current?.id===build.id&&(worker===reg.waiting||worker===navigator.serviceWorker.controller)) finish(worker)
     }
     void inspect()
-    void reg.update().catch(()=>finish(undefined,true))
+    refresh()
   })
 }
 

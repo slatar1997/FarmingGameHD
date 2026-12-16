@@ -3,7 +3,7 @@ import type { Game } from '../game/core/state'
 import type { Preferences } from '../storage/preferences'
 import { defaultUiSize, uiSizeOptions } from '../storage/uiSizing'
 import { applyUpdate, checkForUpdates, runningBuild, useOffline } from '../storage/pwa'
-import { exportSave, flushSave, loadSave, newSave, replaceSave, restoreBackup, useSaves, type SaveInfo } from '../storage/saves'
+import { exportSave, flushSave, loadSave, newSave, playInThisTab, replaceSave, restoreBackup, useSaves, type SaveInfo } from '../storage/saves'
 import { parseSave } from '../storage/validate'
 import { Status } from './GameUI'
 import { label, tr, type Locale } from './labels'
@@ -227,6 +227,7 @@ function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
   const state=useOffline()
   const result=useRef<HTMLDivElement>(null)
   const canManage=useSaves(save=>save.canManage&&save.status!=='corrupt')
+  const readOnly=useSaves(save=>save.status==='read-only')
   useEffect(()=>{
     if(state.status!=='idle') result.current?.scrollIntoView({block:'nearest'})
   },[state.status])
@@ -236,6 +237,7 @@ function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
       <button className="secondary" disabled={disabled||updateBusy(state.status)} onClick={()=>void checkForUpdates()}>
         {state.status==='failed'||state.status==='offline'?tr(lang,'Retry update check','ตรวจสอบอีกครั้ง'):tr(lang,'Check for Updates','ตรวจสอบอัปเดต')}
       </button>
+      {state.available&&readOnly&&<button onClick={()=>void playInThisTab()}>{tr(lang,'Play in this tab','เล่นในแท็บนี้')}</button>}
       {state.available&&<button disabled={disabled||!canManage||updateBusy(state.status)} onClick={()=>void applyUpdate()}>
         {tr(lang,'Update Game','อัปเดตเกม')}
       </button>}

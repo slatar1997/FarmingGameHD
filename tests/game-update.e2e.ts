@@ -22,6 +22,8 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   let deployed=a
   let metadataPublished=true
   let failDownload=false
+  let staleWorker=false
+  let staleWorkerServed=false
   let deniedDownloads=0
   let downloadGate:Promise<void>|undefined
   let finishDownload:(()=>void)|undefined
@@ -33,7 +35,10 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     if(!url.pathname.startsWith(pages)){response.writeHead(404).end();return}
     const name=url.pathname.slice(pages.length)||'index.html'
     if(name==='version.json'&&!metadataPublished){response.writeHead(404).end();return}
-    const root=name==='version.json'&&!url.searchParams.has('check')?a:deployed
+    const legacyWorker=name==='worker-build-'+buildA.id+'.js'
+    const staleScript=name==='sw.js'&&staleWorker&&!staleWorkerServed
+    if(staleScript) staleWorkerServed=true
+    const root=staleScript||legacyWorker||name==='version.json'&&!url.searchParams.has('check')?a:deployed
     const path=resolve(root,name)
     if(!path.startsWith(root+sep)){response.writeHead(404).end();return}
     if(root===b&&name===entry){
@@ -117,10 +122,12 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await expect(page.getByText('Published '+buildB.version+' · '+buildB.id)).toBeVisible()
     await page.getByText('New version available.').scrollIntoViewIfNeeded()
     await page.screenshot({path:testInfo.outputPath('available-update.png'),animations:'disabled'})
+    staleWorker=process.env.FARM_STALE_WORKER==='1'
     failDownload=true
     await choose('Update Game').click()
     await expect(page.getByText('Update failed. The download or cache setup did not finish.')).toBeVisible({timeout:50_000})
     expect(deniedDownloads).toBeGreaterThan(0)
+    expect(staleWorkerServed).toBe(staleWorker)
     await expect(page.locator('[data-build-id]')).toHaveText(buildA.id)
     await coin(523)
 
