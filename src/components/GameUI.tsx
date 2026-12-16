@@ -80,8 +80,8 @@ export function Sheet({title,close,children,lang,compact=false,side,settings=fal
   </section>
 }
 
-export function Row({name,sprite,detail,children,className=''}:{
-  name:string;sprite?:string;detail?:ReactNode;children?:ReactNode;className?:string
+export function Row({id,name,sprite,detail,children,className=''}:{
+  id?:string;name:string;sprite?:string;detail?:ReactNode;children?:ReactNode;className?:string
 }){
   return <article className={`item-row ${className}`.trim()}>
     {sprite&&<SpriteIcon sprite={sprite}/>}

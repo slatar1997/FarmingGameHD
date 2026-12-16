@@ -1,3 +1,5 @@
+import { ObjectiveNotice, useObjectiveNotices, type ObjectiveTarget } from './ObjectiveNotices'
+import { useOffline } from '../storage/pwa'
 import { animalYield, climateAt, cropYield } from '../game/core/climate'
 import { naturalTrees, treeAt, treeById, treePresent, woodYield } from '../game/core/trees'
 import { ClimateDetails, climateName } from './ClimateUI'
@@ -164,6 +166,11 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
   const portrait=vertical&&!rotated
   const [gestureActive,setGestureActive]=useState(false)
   const {offer,later}=useUpdateOffer(!gestureActive&&!portrait&&!panel&&!placement)
+  const saveId=useSaves(state=>state.index?.active??'')
+  const updatePriority=useOffline(state=>['saving','downloading','applying','restoring','failed','offline','complete'].includes(state.status))
+  const objectives=useObjectiveNotices(game,preferences,saveId,!gestureActive&&!portrait&&!panel&&!placement&&!offer&&!updatePriority&&saveStatus==='ready',now)
+  const questOpen=objectives.entry?.target.tab==='general'||objectives.entry?.target.tab==='orders'
+  const [objectiveTarget,setObjectiveTarget]=useState<ObjectiveTarget>()
   const viewport=useRef<HTMLDivElement>(null)
   const [feedback,showFeedback]=useState(false)
   const menuButton=useRef<HTMLButtonElement>(null)
@@ -477,7 +484,12 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     const action:Action=placement.object?{type:'move',object:placement.object,at:placement.at}:{type:'place',definition:placement.definition,at:placement.at}
     if(send(action)) setPlacement(undefined)
   }
+  function openObjective(target:ObjectiveTarget){
+    selectPanel(target.tab==='orders'?'orders':'missions')
+    setObjectiveTarget(target)
+  }
   const selectPanel=useCallback((next:Panel)=>{
+    setObjectiveTarget(undefined)
     map.current?.cancelGesture()
     setPlacement(undefined)
     setMode('browse')
@@ -547,12 +559,12 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     onDragStart={event=>{if(event.target instanceof HTMLImageElement) event.preventDefault()}}
     onClickCapture={event=>{
       // This build restores directly into the farm, so use its first deliberate mobile tap.
-      if(event.nativeEvent.isTrusted && !panel && !offer && matchMedia('(pointer: coarse)').matches &&
+      if(event.nativeEvent.isTrusted && !panel && !offer && !objectives.entry && matchMedia('(pointer: coarse)').matches &&
         event.target instanceof Element && !event.target.closest('.manual-fullscreen,.rotate,[aria-haspopup="dialog"]')) enterGame()
     }}
     style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
     <div className="game-viewport" ref={viewport} data-rotated={rotated} hidden={portrait}>
-    <div className="landscape" inert={portrait||!!offer} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
+    <div className="landscape" inert={portrait||!!offer||questOpen} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
         if(placement) cancelPlacement()
@@ -563,7 +575,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         options={{
           productionReady:()=>playCue('ready'),
           gestureChanged:setGestureActive,
-          mode:()=>portrait||offer?'blocked':placement?'place':panel?'context':mode,
+          mode:()=>portrait||offer||questOpen?'blocked':placement?'place':panel?'context':mode,
           select:tap,inspect,activate:activateTarget,
           tileIntent:cell=>harvestAction(cell)?'harvest':undefined,
           useTile:(intent,cell,draggedSeed)=>{if(intent==='plant') plant(cell,draggedSeed);else harvest(cell)},
@@ -610,9 +622,14 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
           }}>
             <GameIcon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span>
           </button>
-          <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><GameIcon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
-          <button ref={menuButton} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
+          <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}
+            aria-description={objectives.orderCount?tr(lang,'Ready orders: ','ออเดอร์พร้อมส่ง: ')+objectives.orderCount:undefined}>
+            <GameIcon name="orders"/><span>{label(lang,panelInfo.orders)}</span>
+            {objectives.orderCount>0&&<b className="objective-count" aria-hidden="true">{objectives.orderCount}</b>}
+          </button>
+          <button ref={menuButton} aria-description={objectives.missionCount?tr(lang,'Pending rewards: ','รางวัลที่รอรับ: ')+objectives.missionCount:undefined} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
             <GameIcon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
+            {objectives.missionCount>0&&<b className="objective-count" aria-hidden="true">{objectives.missionCount}</b>}
           </button>
         </nav>
         {mode==='plant'&&!panel&&seed&&<SeedBag lang={lang} seed={seed} expanded={seedTrayOpen} toggle={toggleSeedTray}/>}
@@ -622,7 +639,9 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}
       }}>
         {(['build','missions','coast'] as const).map(id=>
-          <button key={id} onClick={()=>selectPanel(id)}><GameIcon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
+          <button key={id} onClick={()=>selectPanel(id)}><GameIcon name={id}/><span>{label(lang,panelInfo[id])}</span>
+            {id==='missions'&&objectives.missionCount>0&&<b className="objective-count" aria-hidden="true">{objectives.missionCount}</b>}
+          </button>)}
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:panel==='tree'?'ui-axe':undefined}
@@ -641,14 +660,14 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         {panel==='inventory' && <Inventory {...props}/>}
         {panel==='build' && <Build {...props} choose={beginBuild} land={()=>{setLandZone(undefined);setPanel('land')}}/>}
         {panel==='land' && <Land {...props} highlight={landZone}/>}
-        {panel==='orders' && <Orders {...props} openSource={source=>{
+        {panel==='orders' && <Orders {...props} target={objectiveTarget?.id} openSource={source=>{
           if(source==='market'){selectPanel('shop');return}
           if(source==='coast'){setCoastTab('fish');selectPanel('coast');return}
           const owned=game.objects.find(object=>object.definition===source)
           if(owned){setContextSide('right');select(owned.id);setPanel('context');map.current?.focus(owned)}
           else selectPanel('build')
         }}/>}
-        {panel==='missions' && <Missions {...props}/>}
+        {panel==='missions' && <Missions {...props} target={objectiveTarget}/>}
         {panel==='progression' && <Progression game={game} lang={lang}/>}
         {panel==='context' && selected && <Context {...props} object={selected} move={()=>beginBuild(selected.definition,selected.id)}/>}
       </Sheet>}
@@ -680,6 +699,8 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         </>}
       </div>
     </div>
+    {objectives.entry&&<ObjectiveNotice key={objectives.entry.key} entry={objectives.entry} lang={lang}
+      dismiss={objectives.dismiss} open={openObjective} queued={objectives.queued} fallbackFocus={()=>menuButton.current}/>}
     {offer&&!portrait&&<UpdatePopup lang={lang} offer={offer} later={later} fallbackFocus={()=>menuButton.current}/>}
     </div>
     <section className="rotate" hidden={!portrait}><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p>

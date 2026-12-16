@@ -25,14 +25,14 @@ export function refreshDaily(game:Game,now:number) {
   game.daily={date,tasks,baseline:{...game.stats},claimed:[]}
 }
 export type ChallengeAction={type:'claimDaily'|'claimAchievement';id:string}
-const progress = (game:Game,stat: keyof Game['stats'],daily:boolean) =>
+export const challengeProgress = (game:Game,stat: keyof Game['stats'],daily:boolean) =>
   (game.stats[stat]??0)-(daily?(game.daily?.baseline[stat]??0):0)
 
 export function hasClaimableReward(game:Game) {
-  return Boolean(game.quests?.some(({goal})=>goal&&questProgress(game,goal)>=questPrize(goal).threshold)) || Object.values(achievementIndex).some(goal=>!game.achievements.includes(goal.id)&&progress(game,goal.stat,false)>=goal.threshold) ||
+  return Boolean(game.quests?.some(({goal})=>goal&&questProgress(game,goal)>=questPrize(goal).threshold)) || Object.values(achievementIndex).some(goal=>!game.achievements.includes(goal.id)&&challengeProgress(game,goal.stat,false)>=goal.threshold) ||
     Boolean(game.daily?.tasks.some(id=>{
       const goal=dailyIndex[id]
-      return !game.daily?.claimed.includes(id)&&progress(game,goal.stat,true)>=goal.threshold
+      return !game.daily?.claimed.includes(id)&&challengeProgress(game,goal.stat,true)>=goal.threshold
     }))
 }
 
@@ -42,7 +42,7 @@ export function challenge(game:Game,action:ChallengeAction):string | undefined {
   const claimed=daily?game.daily?.claimed:game.achievements
   if(!goal||!claimed||daily&&!game.daily?.tasks.includes(action.id)) return 'unknown'
   if(claimed.includes(action.id)) return 'claimed'
-  if(progress(game,goal.stat,daily)<goal.threshold) return 'not-ready'
+  if(challengeProgress(game,goal.stat,daily)<goal.threshold) return 'not-ready'
   claimed.push(goal.id)
   earn(game,goal.coins)
   addXP(game,goal.xp)

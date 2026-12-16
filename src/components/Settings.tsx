@@ -182,6 +182,15 @@ export function Settings({value,change,close,enterGame}:{value:Preferences;chang
         onChange={event=>change({...value,autoFullscreen:event.target.checked})}/></label>
       <label>{tr(lang,'Auto Landscape','แนวนอนอัตโนมัติ')}<input type="checkbox" checked={value.autoLandscape}
         onChange={event=>change({...value,autoLandscape:event.target.checked})}/></label>
+      <h3>{tr(lang,'Objective notifications','การแจ้งเตือนภารกิจ')}</h3>
+      {([
+        ['missionNotices','Mission Completion Notifications','แจ้งเตือนเมื่อทำภารกิจเสร็จ'],
+        ['questNotices','Quest Ready Popups','หน้าต่างแจ้งเตือนเควสต์พร้อมส่ง'],
+        ['achievementNotices','Achievement Notifications','แจ้งเตือนความสำเร็จ'],
+        ['notificationSounds','Notification Sounds','เสียงแจ้งเตือน'],
+      ] as const).map(([key,en,th])=><label key={key}>{tr(lang,en,th)}
+        <input type="checkbox" checked={value[key]} onChange={event=>change({...value,[key]:event.target.checked})}/>
+      </label>)}
       <h3>{tr(lang,'Game preferences','การตั้งค่าเกม')}</h3>
       <button className="secondary wide" onClick={()=>change({...value,tutorialStep:0})}>{tr(lang,'Replay tutorial','เล่นบทสอนใหม่')}</button>
     </section>

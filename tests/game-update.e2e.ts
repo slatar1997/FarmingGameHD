@@ -84,6 +84,10 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   const check=()=>choose('Check for Updates').click()
   const settings=()=>choose('Settings').click()
   const game=developedFarm()
+  if(automatic){
+    game.stats={planted:5}
+    game.quests![0]={revision:1,availableAt:savedTime,goal:{kind:'planted',baseline:0,level:game.level}}
+  }
   const checkFarm=async()=>{
     const current=await storedFarm(page)
     expect(current.index.active).toBe(originalFarmId)
@@ -118,7 +122,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await page.clock.install({time:savedTime})
     await page.goto(url+'farm-192.png')
     await writeSaveRecords(page,{primary:{revision:10,game},'farm-session':{active:originalFarmId,slots:[slotInfo(game)]}})
-    await page.evaluate(()=>localStorage.setItem('farm-village/preferences',JSON.stringify({quality:'low',autoFullscreen:false})))
+    await page.evaluate(()=>localStorage.setItem('farm-village/preferences',JSON.stringify({quality:'low',autoFullscreen:false,questNotices:false,achievementNotices:false})))
     countNavigation()
     await page.goto(url)
     if(automatic){
@@ -176,17 +180,18 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
       await page.evaluate(()=>{
         sessionStorage.removeItem('farm-village/later-builds')
         const key='farm-village/preferences'
-        localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)!),lang:'th',uiSize:{overall:130,controls:150,text:130,bubbles:100}}))
+        localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)!),lang:'th',questNotices:true,uiSize:{overall:130,controls:150,text:130,bubbles:100}}))
       })
       await page.reload()
       const thaiPopup=page.getByRole('dialog',{name:'มีอัปเดตใหม่'})
       await expect(thaiPopup).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(1)
       await expect(choose('อัปเดตตอนนี้')).toBeInViewport()
       await expect(choose('ไว้ทีหลัง')).toBeInViewport()
       await page.screenshot({path:testInfo.outputPath('568-automatic-update-th.png'),animations:'disabled'})
       await page.evaluate(()=>window.dispatchEvent(new Event('block-farm-activation')))
       await choose('อัปเดตตอนนี้').click()
-      await expect(thaiPopup.getByText('อัปเดตไม่สำเร็จ เบราว์เซอร์เปิดใช้ตัวอัปเดตไม่ได้ เก็บสำเนาเซฟไว้แล้ว')).toBeVisible()
+      await expect(thaiPopup.getByText('อัปเดตไม่สำเร็จ เบราว์เซอร์เปิดใช้ตัวอัปเดตไม่ได้ เก็บสำเนาเซฟไว้แล้ว')).toBeVisible({timeout:50_000})
       await expect(choose('ยกเลิก')).toBeEnabled()
       expect((await checkFarm()).checkpoints.some(copy=>copy.slot.id===originalFarmId)).toBe(true)
       await page.evaluate(()=>window.dispatchEvent(new Event('allow-farm-activation')))

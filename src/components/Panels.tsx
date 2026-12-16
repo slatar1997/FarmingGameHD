@@ -1,6 +1,8 @@
+import type { ObjectiveTarget } from './ObjectiveNotices'
+import { challengeProgress } from '../game/core/challenges'
 import { animalYield, cropYield } from '../game/core/climate'
 import { questPrize, questProgress, questTemplates } from '../game/core/generalQuests'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { achievementIndex, achievements, animals, animalIndex, baitIndex, buildings, buildingIndex, coast, fishIndex, crops, cropIndex, customerIndex, dailyIndex, goodIndex, goods, levels, maxLevel, missions, orchardIndex, orchards, petIndex, pets, recipes, recipeIndex, seedPrice, starterFeedPrice } from '../data/catalogue'
 import { type Action } from '../game/core/actions'
 import { adjacentZone } from '../game/core/grid'
@@ -157,14 +159,15 @@ const orderSources=new Map([
   ...orchards.map(orchard=>[orchard.id,orchard.building] as const),
   ...recipes.map(recipe=>[recipe.id,recipe.building] as const),
 ])
-export function Orders({game,lang,send,now,openSource}:Props & {openSource:(source:string)=>void}) {
+export function Orders({game,lang,send,now,openSource,target}:Props & {openSource:(source:string)=>void;target?:string}) {
+  useObjectiveDetail(target)
   const [delivered,setDelivered]=useState<Record<number,number>>({})
   const time=clock(game,now)
   return <div className="order-grid">{game.orders.map((slot,index)=>{
     const order=slot.order
     const complete=!order && delivered[index]===slot.refillAt
     const ready=!!order && hasStock(game,order.lines)
-    return <article className="order-card" key={index} data-state={ready?'ready':complete?'delivered':order?'missing':'waiting'}>
+    return <article className="order-card" id={'objective-'+index} key={index} data-state={ready?'ready':complete?'delivered':order?'missing':'waiting'}>
       <strong>{order?.customer && customerIndex[order.customer]
         ? label(lang,customerIndex[order.customer].name)
         : tr(lang,'Order ','ออเดอร์ ')+(index+1)}</strong>
@@ -198,15 +201,21 @@ export function Orders({game,lang,send,now,openSource}:Props & {openSource:(sour
     </article>
   })}</div>
 }
-export function Missions({game,lang,send,now}:Props) {
-  const [tab,setTab]=useState('missions')
+function useObjectiveDetail(id?:string){
+  useEffect(()=>{
+    if(id!==undefined) document.getElementById('objective-'+id)?.scrollIntoView({block:'nearest'})
+  },[id])
+}
+export function Missions({game,lang,send,now,target}:Props & {target?:ObjectiveTarget}) {
+  const [tab,setTab]=useState<string>(target?.tab??'missions')
+  useObjectiveDetail(target?.id)
   const daily=game.daily
   const tabs=[['missions','Farm','ฟาร์ม'],['general','Quests','เควสต์'],['daily','Daily','รายวัน'],['awards','Awards','รางวัล'],['stats','Stats','สถิติ']]
   return <>
     <PanelTabs label={tr(lang,'Mission categories','หมวดภารกิจ')} items={tabs.map(([id,en,th])=>[id,tr(lang,en,th)])}
       active={tab} choose={setTab}/>
     {tab==='missions' && <ol className="mission-list">{missions.map(({id,name,coins,xp})=>
-      <li key={id} className={game.missions.some(done=>done===id)?'done':undefined}><Icon name="missions"/><span>{label(lang,name)}</span>
+      <li id={'objective-'+id} key={id} className={game.missions.some(done=>done===id)?'done':undefined}><Icon name="missions"/><span>{label(lang,name)}</span>
         <small>{game.missions.some(done=>done===id)?tr(lang,'Complete','เสร็จแล้ว'):coins+' '+tr(lang,'coins','เหรียญ')+' · '+xp+' XP'}</small></li>
     )}</ol>}
     {tab==='general' && game.quests?.map((slot,index)=>{
@@ -216,7 +225,7 @@ export function Missions({game,lang,send,now}:Props) {
       const template=questTemplates[goal.kind]
       const prize=questPrize(goal)
       const progress=questProgress(game,goal)
-      return <Row key={index} name={label(lang,template.name)} sprite={template.sprite}
+      return <Row key={index} id={'objective-'+index} name={label(lang,template.name)} sprite={template.sprite}
         detail={<QuestProgress lang={lang} progress={progress} goal={prize}/>}>
         {progress>=prize.threshold?
           <button onClick={()=>send({type:'claimQuest',slot:index,revision:slot.revision})}>{tr(lang,'Claim','รับรางวัล')}</button>:
@@ -225,8 +234,8 @@ export function Missions({game,lang,send,now}:Props) {
     })}
     {tab==='daily' && daily?.tasks.map(id=>{
       const goal=dailyIndex[id]
-      const progress=(game.stats[goal.stat]??0)-(daily.baseline[goal.stat]??0)
-      return <Row key={id} name={label(lang,goal.name)} detail={<QuestProgress lang={lang} progress={progress} goal={goal}/>}>
+      const progress=challengeProgress(game,goal.stat,true)
+      return <Row key={id} id={'objective-'+id} name={label(lang,goal.name)} detail={<QuestProgress lang={lang} progress={progress} goal={goal}/>}>
         <button disabled={progress<goal.threshold||daily.claimed.includes(id)} onClick={()=>send({type:'claimDaily',id})}>
           {daily.claimed.includes(id)?tr(lang,'Claimed','รับแล้ว'):tr(lang,'Claim','รับรางวัล')}
         </button>
@@ -234,8 +243,8 @@ export function Missions({game,lang,send,now}:Props) {
     })}
     {tab==='awards' && achievements.map(item=>{
       const goal=achievementIndex[item.id]
-      const progress=game.stats[goal.stat]??0
-      return <Row key={goal.id} name={label(lang,goal.name)} detail={<QuestProgress lang={lang} progress={progress} goal={goal}/>}>
+      const progress=challengeProgress(game,goal.stat,false)
+      return <Row key={goal.id} id={'objective-'+goal.id} name={label(lang,goal.name)} detail={<QuestProgress lang={lang} progress={progress} goal={goal}/>}>
         <button disabled={progress<goal.threshold||game.achievements.includes(goal.id)} onClick={()=>send({type:'claimAchievement',id:goal.id})}>
           {game.achievements.includes(goal.id)?tr(lang,'Claimed','รับแล้ว'):tr(lang,'Claim','รับรางวัล')}
         </button>
@@ -243,7 +252,7 @@ export function Missions({game,lang,send,now}:Props) {
     })}
     {tab==='stats' && <>
       <p className="empty">{tr(lang,'Level','ระดับ')} {game.level}/{maxLevel}</p>
-      {achievements.filter(goal=>goal.id.endsWith('_1')).map(goal=><Row key={goal.id} name={label(lang,goal.name)} detail={(game.stats[goal.stat]??0).toLocaleString(lang)}/>)}
+      {achievements.filter(goal=>goal.id.endsWith('_1')).map(goal=><Row key={goal.id} id={'objective-'+goal.id} name={label(lang,goal.name)} detail={(game.stats[goal.stat]??0).toLocaleString(lang)}/>)}
       <Row name={tr(lang,'Coins spent','เหรียญที่ใช้')} detail={(game.stats.spent??0).toLocaleString(lang)}/>
     </>}
   </>

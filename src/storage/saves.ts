@@ -1,3 +1,4 @@
+import { act, type Action } from '../game/core/actions'
 import { observeTime, useFarm } from '../store/farm'
 import { checkSave } from './validate'
 import { createGame, readySince, type Game } from '../game/core/state'
@@ -446,6 +447,18 @@ function begin(){
 export function releaseSave(){
   useSaves.setState(state=>({busy:false,status:state.status==='updating'?'ready':state.status}))
   useFarm.setState({writable:writer&&playable})
+}
+
+/** Publish a quick claim only after its authoritative action result is durable. */
+export async function commitObjective(action:Action):Promise<string|undefined>{
+  if(!useFarm.getState().writable||!begin()) return 'read-only'
+  try {
+    const result=act(useFarm.getState().game,action,observeTime())
+    if(!result.ok) return result.error
+    if(!await enqueue(result.game)) return 'save-failed'
+    useFarm.getState().load(result.game)
+  }catch{return 'save-failed'}
+  finally{releaseSave()}
 }
 
 export async function lockSavedSession(){

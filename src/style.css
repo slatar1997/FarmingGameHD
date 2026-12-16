@@ -932,3 +932,22 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .update-versions div { padding: 5px 8px; border-radius: 6px; background: var(--paper); }
 .update-versions dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .update-versions small { display: block; font-size: var(--text-xs); font-weight: 400; }
+.objective-toast {
+  position: absolute; z-index: 5; top: 24%; left: 50%; translate: -50% 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  width: max-content; max-width: min(94%, 490px); padding: 5px;
+  background: var(--cream); color: var(--ink); border: var(--frame); border-radius: 8px;
+  box-shadow: var(--raised); pointer-events: none; animation: feedback .2s ease-out;
+}
+.objective-toast button { pointer-events: auto; }
+.objective-detail { display: grid; flex: 1; min-width: 0; justify-items: start; text-align: start; overflow-wrap: anywhere; }
+.objective-detail > span { white-space: normal; }
+.objective-reward { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); }
+.objective-reward .item-sprite,.objective-items .item-sprite { width: 22px; height: 22px; }
+.objective-items { display: grid; gap: 4px; margin-block: 5px; padding: 0; list-style: none; }
+.objective-items li { display: flex; align-items: center; gap: 6px; }
+.objective-items [data-short="true"] { color: #844421; }
+.farm-dock button,.farm-more button { position: relative; }
+.objective-count { position: absolute; inset: -5px -4px auto auto; min-width: 18px; padding: 0 4px; line-height: 18px; border-radius: 9px; background: #a15132; color: #fff6dd; font-size: 11px; }
+.game[data-reduced="true"] .objective-toast { animation: none; }
+@media (prefers-reduced-motion: reduce) { .objective-toast { animation: none; } }

@@ -1,8 +1,8 @@
 import { cropIndex } from '../data/catalogue'
 import type { Locale } from '../components/labels'
 import { defaultUiSize,loadUiSize,type UiSize } from './uiSizing'
-export type Preferences={ lang:Locale; autoFullscreen:boolean; autoLandscape:boolean; quality:'auto'|'low'|'high'; muted:boolean; volume:number; musicVolume:number; effectsVolume:number; ambienceVolume:number; reduced:boolean; dayNight:boolean; weather:boolean; tutorialStep:number; seed?:string; uiSize:UiSize }
-const defaults:Preferences={lang:'en',autoFullscreen:true,autoLandscape:true,quality:'auto',muted:false,volume:.45,musicVolume:.38,effectsVolume:.8,ambienceVolume:.30,reduced:false,dayNight:true,weather:true,tutorialStep:0,uiSize:defaultUiSize}
+export type Preferences={ lang:Locale; autoFullscreen:boolean; autoLandscape:boolean; quality:'auto'|'low'|'high'; muted:boolean; volume:number; musicVolume:number; effectsVolume:number; ambienceVolume:number; reduced:boolean; dayNight:boolean; weather:boolean; missionNotices:boolean; questNotices:boolean; achievementNotices:boolean; notificationSounds:boolean; tutorialStep:number; seed?:string; uiSize:UiSize }
+const defaults:Preferences={lang:'en',autoFullscreen:true,autoLandscape:true,quality:'auto',muted:false,volume:.45,musicVolume:.38,effectsVolume:.8,ambienceVolume:.30,reduced:false,dayNight:true,weather:true,missionNotices:true,questNotices:true,achievementNotices:true,notificationSounds:true,tutorialStep:0,uiSize:defaultUiSize}
 function volume(value:unknown,fallback:number){
   return typeof value==='number' && value>=0 && value<=1?value:fallback
 }
@@ -18,6 +18,8 @@ export function loadPreferences():Preferences{
       seed:typeof value.seed==='string' && cropIndex[value.seed] ? value.seed : undefined,
       uiSize:loadUiSize(value.uiSize),
       autoFullscreen:value.autoFullscreen!==false,autoLandscape:value.autoLandscape!==false,
+      missionNotices:value.missionNotices!==false,questNotices:value.questNotices!==false,
+      achievementNotices:value.achievementNotices!==false,notificationSounds:value.notificationSounds!==false,
       dayNight:value.dayNight!==false,weather:value.weather!==false,
       reduced:value.reduced===true,tutorialStep:Number.isInteger(value.tutorialStep)&&value.tutorialStep!>=0&&value.tutorialStep!<=5?value.tutorialStep!:0,
     }
