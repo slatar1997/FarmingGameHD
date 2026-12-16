@@ -189,10 +189,12 @@ export function Settings({value,change,close,enterGame}:{value:Preferences;chang
 }
 
 function FarmDetails({info,lang}:{info:SaveInfo;lang:Locale}){
-  const date=new Intl.DateTimeFormat(lang==='th'?'th-TH':'en',{dateStyle:'short',timeStyle:'short'})
+  const locale=lang==='th'?'th-TH':'en'
+  const date=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
+  const savedTime=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'medium'})
   return <div className="farm-details" data-save-id={info.id}>
     <strong>{info.name}</strong> · {tr(lang,'Level ','ระดับ ')}{info.level}
-    <small>{tr(lang,'Saved ','บันทึก ')}{date.format(info.savedAt)}</small>
+    <small>{tr(lang,'Last successful save ','บันทึกสำเร็จล่าสุด ')}<time dateTime={new Date(info.savedAt).toISOString()}>{savedTime.format(info.savedAt)}</time></small>
     <small>{tr(lang,'Created ','สร้าง ')}{date.format(info.createdAt)} · {tr(lang,'Schema ','รูปแบบเซฟ ')}{info.schemaVersion}</small>
     <small title={info.id}>ID {info.id}</small>
   </div>
@@ -267,15 +269,33 @@ export function UpdateNotice({lang}:{lang:Locale}){
   </aside>
 }
 
+export function AutosaveNotice({lang}:{lang:Locale}){
+  const result=useSaves(state=>state.autosave)
+  useEffect(()=>{
+    if(!result?.ok) return
+    const timer=window.setTimeout(()=>{
+      if(useSaves.getState().autosave===result) useSaves.setState({autosave:undefined})
+    },Math.max(0,3500-(Date.now()-result.at)))
+    return ()=>window.clearTimeout(timer)
+  },[result])
+  if(!result) return null
+  return <aside className="autosave-notice" data-failed={!result.ok} role="status">
+    {result.ok?tr(lang,'Farm autosaved.','บันทึกฟาร์มอัตโนมัติแล้ว'):
+      tr(lang,'Autosave failed. Your previous save was kept.','บันทึกอัตโนมัติไม่สำเร็จ เซฟก่อนหน้ายังอยู่')}
+  </aside>
+}
+
 export function SaveFooter({lang}:{lang:Locale}){
   const [message,setMessage]=useState('')
   const busy=useSaves(state=>state.busy)
   const saves=useSaves(state=>state.status)
   const canManage=useSaves(state=>state.canManage)
   const status=useOffline(state=>state.status)
+  const autoFailed=useSaves(state=>state.autosave?.ok===false)
   const [saving,setSaving]=useState(false)
   return <>
-    <p role="status">{message||tr(lang,'Progress autosaves on this device.','เกมบันทึกอัตโนมัติบนอุปกรณ์นี้')}</p>
+    <p role="status">{message||(autoFailed?tr(lang,'Autosave failed. Your previous save was kept.','บันทึกอัตโนมัติไม่สำเร็จ เซฟก่อนหน้ายังอยู่'):
+      tr(lang,'Progress autosaves every five minutes.','เกมบันทึกความคืบหน้าอัตโนมัติทุก 5 นาที'))}</p>
     <button disabled={!canManage||saves==='corrupt'||busy||saving||updateBusy(status)} onClick={async()=>{
       setSaving(true)
       setMessage(tr(lang,'Saving progress…','กำลังบันทึกความคืบหน้า…'))

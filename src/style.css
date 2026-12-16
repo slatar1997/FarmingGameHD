@@ -913,3 +913,11 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .save-recovery h1 { margin: 0; font-size: 1.35rem; }
 .save-recovery .save-options { margin-block: 8px; }
 .save-recovery .actions { flex-wrap: wrap; }
+.autosave-notice {
+  position: absolute; z-index: 4; inset-inline-start: 50%;
+  bottom: calc(var(--bottom) + var(--dock-height) + 6px);
+  transform: translateX(-50%); max-inline-size: min(300px, 55%);
+  padding: 4px 8px; border-radius: 6px; pointer-events: none;
+  font-size: var(--text-sm,12px); text-align: center; background: #29483d; color: #fff1cc;
+}
+.autosave-notice[data-failed="true"] { background: #733e2d; }

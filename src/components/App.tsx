@@ -14,7 +14,7 @@ import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
 import { installedWindow, type useGameFullscreen } from './useGameFullscreen'
 import { viewportCoordinates } from '../game/renderer/viewport'
-import { Settings, SaveFooter, UpdateNotice } from './Settings'
+import { Settings, SaveFooter, UpdateNotice, AutosaveNotice } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
 import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed } from '../game/core/state'
@@ -570,6 +570,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
       <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
       {!panel&&<UpdateNotice lang={lang}/>}
+      <AutosaveNotice lang={lang}/>
       {climateNotice&&!panel&&<div className="climate-toast" role="status">{climateName(lang,climate)}</div>}
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):

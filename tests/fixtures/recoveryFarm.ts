@@ -66,7 +66,8 @@ export async function storedFarm(page:Page){
     })
     const [primary,index,keys]=await Promise.all([get(store.get('primary')),get(store.get('farm-session')),get(store.getAllKeys())])
     const checkpoints=await Promise.all(keys.filter(key=>String(key).startsWith('farm-preserved:update:')).map(key=>get(store.get(key))))
+    const autosaves=await Promise.all(keys.filter(key=>String(key).startsWith('farm-preserved:auto:')).map(key=>get(store.get(key))))
     db.close()
-    return {primary,index,keys,checkpoints}
+    return {primary,index,keys,checkpoints,autosaves}
   })
 }

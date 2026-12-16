@@ -11,7 +11,7 @@ type SaveStatus = 'loading'|'validating'|'ready'|'read-only'|'updating'|'backup'
 type RecoveryRecord = Records & {slot?:SaveInfo}
 export type RecoveryCandidate = {key:string; part:keyof Records; slot?:SaveInfo; level:number; savedAt:number; coins:number}
 export const useSaves=create<{
-  hydrated:boolean; status:SaveStatus; returned:number; index?:SaveIndex; busy:boolean; canManage:boolean; hasBackup:boolean
+  autosave?:{ok:boolean; at:number}; hydrated:boolean; status:SaveStatus; returned:number; index?:SaveIndex; busy:boolean; canManage:boolean; hasBackup:boolean
 }>(()=>({hydrated:false,status:'loading',returned:0,busy:false,canManage:false,hasBackup:false}))
 
 const storeName='snapshots'
@@ -20,6 +20,11 @@ const indexKey='farm-session'
 const archiveKey=(id:string)=>'farm-slot:'+id
 const parts=['primary','backup','recovery'] as const
 const recoveryPrefix='farm-preserved:'
+export const AUTOSAVE_INTERVAL_MS=300_000
+const autosavePrefix=recoveryPrefix+'auto:'
+const autosaveLimit=3
+let autosaveTimer:number|undefined
+let automaticWrite:{slotId:string;game:Game;result:Promise<boolean>}|undefined
 let expectedSave:string|undefined
 let diskActive:string|undefined
 let booting=true
@@ -45,7 +50,7 @@ function relinquishWriter(){
   unlock?.()
 }
 let raw:unknown
-let pending:{game:Game; checkpoint?:string; complete:Array<(saved:boolean)=>void>}|undefined
+let pending:{game:Game; checkpoint?:string; automatic:boolean; complete:Array<(saved:boolean)=>void>}|undefined
 let draining=false
 let recoveryConfirmed=false
 let playable=false
@@ -116,7 +121,7 @@ function publish(records:Records,next:SaveIndex,game?:Game,backup=false){
   playable=!!game
   const now=Date.now()
   if(game) useFarm.getState().load(game)
-  useSaves.setState({index:next,hydrated:!!game,canManage:writer,hasBackup:'game' in checkSave(records.backup?.game),
+  useSaves.setState({index:next,autosave:undefined,hydrated:!!game,canManage:writer,hasBackup:'game' in checkSave(records.backup?.game),
     returned:game?readySince(game,game.lastTime,now):0,
     status:!writer?'read-only':!game?'corrupt':backup?'backup':'ready'})
   useFarm.setState({writable:!booting&&writer&&!!game&&!useSaves.getState().busy})
@@ -145,12 +150,37 @@ async function mutate<T>(operation:(store:IDBObjectStore,active:Records)=>T|Prom
   }
 }
 
-async function write(game:Game,checkpoint?:string){
+async function rotateAutosaves(store:IDBObjectStore,slot:SaveInfo,snapshot:Snapshot){
+  const prefix=autosavePrefix+slot.id+':'
+  const range=IDBKeyRange.bound(prefix,prefix+'\uffff')
+  const [keys,records]=await Promise.all([
+    requestValue(store.getAllKeys(range)),requestValue<RecoveryRecord[]>(store.getAll(range)),
+  ])
+  // Slot revisions may rewind after restoring an older copy. Order autosaves independently.
+  const numbered=keys.map(key=>Number(String(key).slice(prefix.length)))
+  const sequence=numbered.reduce((highest,n)=>Number.isSafeInteger(n)?Math.max(highest,n):highest,0)+1
+  const key=prefix+sequence
+  store.put({slot,primary:snapshot},key)
+  const persisted=await requestValue<RecoveryRecord|undefined>(store.get(key))
+  if(persisted?.slot?.id!==slot.id||persisted.primary?.slotId!==slot.id||
+    persisted.primary.revision!==snapshot.revision||!('game' in checkSave(persisted.primary.game)))
+    throw Error('Autosave backup could not be verified')
+  const verified=records.flatMap((record,index)=>{
+    const primary=record?.primary
+    return record?.slot?.id===slot.id&&primary?.slotId===slot.id&&Number.isSafeInteger(numbered[index])&&
+      'game' in checkSave(primary.game)?[{key:keys[index],sequence:numbered[index]}]:[]
+  })
+  verified.sort((a,b)=>b.sequence-a.sequence)
+  // Only superseded and verified autosave copies are eligible for rotation.
+  for(const copy of verified.slice(autosaveLimit-1)) store.delete(copy.key)
+}
+
+async function write(game:Game,checkpoint?:string,automatic=false){
   const current=index
   if(!current) return false
   const nextRevision=revision+1
   const next={...current,slots:current.slots.map(slot=>slot.id===current.active?slotAfterSave(slot,game):slot)}
-  const outcome=await mutate((store,records)=>{
+  const outcome=await mutate(async(store,records)=>{
     const {primary,backup}=records
     const good=primary&&'game' in checkSave(primary.game)
     const snapshot={revision:nextRevision,game,slotId:current.active}
@@ -161,6 +191,11 @@ async function write(game:Game,checkpoint?:string){
     if(primary){
       if(!good&&records.recovery) store.put({slot:current.slots.find(slot=>slot.id===current.active),recovery:records.recovery},recoveryPrefix+crypto.randomUUID())
       store.put(primary,good?'backup':'recovery')
+    }
+    if(automatic){
+      const slot=next.slots.find(info=>info.id===current.active)
+      if(!slot||!('game' in checkSave(game))) throw Error('Cannot autosave an unverified farm')
+      await rotateAutosaves(store,slot,snapshot)
     }
     store.put(snapshot,'primary')
     store.put(next,indexKey)
@@ -181,16 +216,20 @@ async function drainSaves(){
     const batch=pending
     pending=undefined
     let saved=false
-    try{saved=await write(batch.game,batch.checkpoint)}catch{if(writer) useSaves.setState({status:playable?'error':'corrupt'})}
+    try{saved=await write(batch.game,batch.checkpoint,batch.automatic)}catch{if(writer&&!batch.automatic) useSaves.setState({status:playable?'error':'corrupt'})}
     for(const complete of batch.complete) complete(saved)
   }
   draining=false
 }
 
-function enqueue(game:Game,checkpoint?:string):Promise<boolean>{
+function enqueue(game:Game,checkpoint?:string,automatic=false):Promise<boolean>{
   return new Promise(complete=>{
-    if(pending){pending.game=game;pending.checkpoint=checkpoint??pending.checkpoint;pending.complete.push(complete)}
-    else pending={game,checkpoint,complete:[complete]}
+    if(pending){
+      pending.game=game
+      pending.checkpoint=checkpoint??pending.checkpoint
+      pending.automatic=!pending.checkpoint&&(automatic||pending.automatic)
+      pending.complete.push(complete)
+    }else pending={game,checkpoint,automatic,complete:[complete]}
     if(!draining) void drainSaves()
   })
 }
@@ -236,7 +275,7 @@ async function restoreActive(database:IDBDatabase){
     (!records.recovery?.slotId||records.recovery.slotId===active)) recovered=undefined
   const wanted=expectedSave??active
   if(writer&&wanted&&(!diskActive||diskActive===wanted)&&!records.primary&&!recovered){
-    const checkpoints=await Promise.all(keys.filter(key=>String(key).startsWith(recoveryPrefix+'update:'))
+    const checkpoints=await Promise.all(keys.filter(key=>String(key).startsWith(recoveryPrefix+'update:')||String(key).startsWith(autosavePrefix+wanted+':'))
       .map(key=>requestValue<RecoveryRecord|undefined>(store.get(key))))
     const copies=checkpoints.flatMap(copy=>{
       const result=checkSave(copy?.primary?.game)
@@ -260,7 +299,6 @@ async function restoreActive(database:IDBDatabase){
   await done
   if(!writer&&!diskActive&&active) recovered=undefined
   publish(records,next,recovered?.game,recovered?.backup)
-  if(!booting&&writer&&recovered&&!recovered.backup) void flushSave()
 
 }
 
@@ -283,13 +321,14 @@ function waitForWriter(){
   }).catch(()=>{waitingForWriter=false})
 }
 
-async function yieldSaveOwnership(){
+async function yieldSaveOwnership(leaving=false){
   if(!writer || transferring || useSaves.getState().busy) return
+  const shouldAutosave=leaving&&canAutosave()
   transferring=true
   const wasPlayable=useFarm.getState().writable
   useFarm.setState({writable:false})
   try {
-    if(!wasPlayable || !recoveryConfirmed || await enqueue(snapshot())) relinquishWriter()
+    if(!wasPlayable || !recoveryConfirmed || await (shouldAutosave?saveAutomatically():enqueue(snapshot()))) relinquishWriter()
     else if(writer) useFarm.setState({writable:wasPlayable})
   } finally {transferring=false}
 }
@@ -332,14 +371,15 @@ export async function startSaves(expected?:string){
       }
     }
     waitForWriter()
-    window.addEventListener('pagehide',()=>{void yieldSaveOwnership()})
-    document.addEventListener('freeze',()=>{void yieldSaveOwnership()})
+    window.addEventListener('pagehide',()=>{void yieldSaveOwnership(true)})
+    document.addEventListener('freeze',()=>{void yieldSaveOwnership(true)})
     window.addEventListener('pageshow',event=>{if(event.persisted) waitForWriter()})
     useFarm.subscribe((next,old)=>{
-      if(next.game!==old.game&&next.writable) void enqueue(next.game)
+      if(next.writable!==old.writable) syncAutosaveTimer()
     })
+    useSaves.subscribe(syncAutosaveTimer)
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&useFarm.getState().writable&&recoveryConfirmed) void flushSave()
+      if(document.hidden&&canAutosave()) void saveAutomatically()
       if(!document.hidden) waitForWriter()
     })
   }catch{
@@ -357,6 +397,38 @@ export function finishSaveStartup(){
 function snapshot(){
   const game=useFarm.getState().game
   return {...game,lastTime:Math.max(game.lastTime,observeTime())}
+}
+
+function canAutosave(){
+  const {status,busy,hydrated}=useSaves.getState()
+  return !booting&&writer&&!transferring&&hydrated&&playable&&recoveryConfirmed&&!busy&&
+    useFarm.getState().writable&&(status==='ready'||status==='error')
+}
+
+function saveAutomatically():Promise<boolean>{
+  const slotId=index?.active
+  if(!slotId) return Promise.resolve(false)
+  const game=useFarm.getState().game
+  if(automaticWrite?.slotId===slotId&&automaticWrite.game===game) return automaticWrite.result
+  const result=enqueue(snapshot(),undefined,true).then(ok=>{
+    if(index?.active===slotId&&!useSaves.getState().busy) useSaves.setState({autosave:{ok,at:Date.now()}})
+    return ok
+  }).finally(()=>{
+    if(automaticWrite?.result===result) automaticWrite=undefined
+  })
+  automaticWrite={game,slotId,result}
+  return result
+}
+
+function syncAutosaveTimer(){
+  if(canAutosave()){
+    autosaveTimer??=window.setInterval(()=>{
+      if(canAutosave()) void saveAutomatically()
+    },AUTOSAVE_INTERVAL_MS)
+  }else if(autosaveTimer!==undefined){
+    window.clearInterval(autosaveTimer)
+    autosaveTimer=undefined
+  }
 }
 
 export function flushSave(){
@@ -561,6 +633,7 @@ export async function recoverCandidate(candidate:RecoveryCandidate){
           : active
         store.put({...active,slot:previous},recoveryPrefix+crypto.randomUUID())
         if(previous&&previous.id!==slot.id) await archiveFarm(store,previous,records)
+        else if(records!==active) store.put({...records,slot:previous},recoveryPrefix+crypto.randomUUID())
       }
       const primary={revision:revision+1,slotId:slot.id,game}
       store.put(primary,'primary')

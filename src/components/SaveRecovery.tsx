@@ -27,6 +27,7 @@ export function RecoveryChoices({lang}:{lang:Locale}){
         <strong>{candidate.slot?.name??tr(lang,'Saved farm','ฟาร์มที่บันทึกไว้')}</strong>
         <span> · {tr(lang,'Level ','ระดับ ')}{candidate.level} · {candidate.coins.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')}</span>
         <small>{new Date(candidate.savedAt).toLocaleString(lang)}</small>
+        {candidate.key.startsWith('farm-preserved:auto:')&&<small>{tr(lang,'Autosave backup','สำเนาบันทึกอัตโนมัติ')}</small>}
         {candidate.key.startsWith('farm-preserved:update:')&&<small>{tr(lang,'Pre-update backup','สำเนาก่อนอัปเดต')}</small>}
       </div>
       <button className="secondary" disabled={!canManage||busy} onClick={()=>setChoice(candidate)}>{tr(lang,'Choose save','เลือกเซฟ')}</button>
