@@ -13,12 +13,30 @@ export const useSaves=create<{
 }>(()=>({status:'loading',returned:0,busy:false,canManage:false,hasBackup:false}))
 
 const storeName='snapshots'
+const writerLock='farm-village/save-writer'
 const indexKey='farm-session'
 const archiveKey=(id:string)=>'farm-slot:'+id
 let database:IDBDatabase|undefined
 let index:SaveIndex|undefined
 let revision=0
 let writer=false
+let unlockWriter:(()=>void)|undefined
+let waitingForWriter=false
+let transferring=false
+let ownershipChannel:BroadcastChannel|undefined
+
+function holdWriter(){
+  return new Promise<void>(resolve=>{unlockWriter=resolve})
+}
+
+function relinquishWriter(){
+  writer=false
+  useFarm.setState({writable:false})
+  useSaves.setState({status:'read-only',canManage:false})
+  const unlock=unlockWriter
+  unlockWriter=undefined
+  unlock?.()
+}
 let raw:unknown
 let pending:{game:Game; complete:Array<(saved:boolean)=>void>}|undefined
 let draining=false
@@ -52,9 +70,9 @@ function completed(transaction:IDBTransaction){
 async function acquireWriter(){
   if(!navigator.locks) return true
   return new Promise<boolean>(resolve=>{
-    void navigator.locks.request('farm-village/save-writer',{ifAvailable:true},lock=>{
+    void navigator.locks.request(writerLock,{ifAvailable:true},lock=>{
       resolve(!!lock)
-      if(lock) return new Promise<void>(()=>{})
+      if(lock) return holdWriter()
     }).catch(()=>resolve(false))
   })
 }
@@ -107,9 +125,7 @@ async function mutate<T>(operation:(store:IDBObjectStore,active:Records)=>T|Prom
   try{
     const [active,current]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
     if(current?.active!==index.active||(active.primary?.revision??0)!==revision){
-      writer=false
-      useFarm.setState({writable:false})
-      useSaves.setState({status:'read-only',canManage:false})
+      relinquishWriter()
       throw Error('Another tab saved first')
     }
     const result=await operation(store,active)
@@ -163,48 +179,110 @@ function enqueue(game:Game):Promise<boolean>{
   })
 }
 
+async function restoreActive(database:IDBDatabase){
+  const transaction=database.transaction(storeName,writer?'readwrite':'readonly')
+  const done=completed(transaction)
+  void done.catch(()=>{})
+  const store=transaction.objectStore(storeName)
+  const [records,savedIndex]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
+  let recovered=validGame(records)
+  let next=savedIndex
+  if(!next){
+    const existing=records.primary||records.backup||records.recovery
+    if(!existing&&writer){
+      const game=useFarm.getState().game
+      records.primary={revision:1,game}
+      store.put(records.primary,'primary')
+      recovered={game,backup:false}
+    }
+    const slot=makeSlot(recovered?.game,'Farm 1')
+    next={active:slot.id,slots:[slot]}
+    if(writer) store.put(next,indexKey)
+  }
+  await done
+  publish(records,next,recovered?.game,recovered?.backup)
+  if(writer&&recovered&&!recovered.backup&&recovered.game!==useFarm.getState().game) void flushSave()
+}
+
+function waitForWriter(){
+  const opened=database
+  if(!opened || !navigator.locks || waitingForWriter || useSaves.getState().status!=='read-only') return
+  waitingForWriter=true
+  void navigator.locks.request(writerLock,async()=>{
+    waitingForWriter=false
+    if(database!==opened || useSaves.getState().status!=='read-only') return
+    try {
+      writer=true
+      // Reload the latest saved slot before allowing commands in this tab.
+      await restoreActive(opened)
+      if(writer) await holdWriter()
+    } catch {
+      relinquishWriter()
+      useSaves.setState({status:'error'})
+    }
+  }).catch(()=>{waitingForWriter=false})
+}
+
+async function yieldSaveOwnership(){
+  if(!writer || transferring || useSaves.getState().busy) return
+  transferring=true
+  const wasPlayable=useFarm.getState().writable
+  useFarm.setState({writable:false})
+  try {
+    if(!wasPlayable || !recoveryConfirmed || await enqueue(snapshot())) relinquishWriter()
+    else if(writer) useFarm.setState({writable:wasPlayable})
+  } finally {transferring=false}
+}
+
+export async function playInThisTab(){
+  if(!database || useSaves.getState().status!=='read-only' || transferring) return
+  if(navigator.locks){
+    waitForWriter()
+    ownershipChannel?.postMessage('takeover')
+    return
+  }
+  // IndexedDB's revision check still fences stale writes on browsers without Web Locks.
+  transferring=true
+  try {
+    writer=true
+    await restoreActive(database)
+  } catch {
+    relinquishWriter()
+    useSaves.setState({status:'error'})
+  } finally {transferring=false}
+}
+
 export async function startSaves(){
   try{
     database=await openDatabase()
     database.onversionchange=()=>{
       database?.close()
-      writer=false
-      useFarm.setState({writable:false})
+      database=undefined
+      relinquishWriter()
       useSaves.setState({canManage:false,status:'error'})
     }
     writer=await acquireWriter()
-    const transaction=database.transaction(storeName,writer?'readwrite':'readonly')
-    const done=completed(transaction)
-    void done.catch(()=>{})
-    const store=transaction.objectStore(storeName)
-    const [records,savedIndex]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
-    let recovered=validGame(records)
-    let next=savedIndex
-    if(!next){
-      const existing=records.primary||records.backup||records.recovery
-      if(!existing&&writer){
-        const game=useFarm.getState().game
-        records.primary={revision:1,game}
-        store.put(records.primary,'primary')
-        recovered={game,backup:false}
+    await restoreActive(database)
+    if(typeof BroadcastChannel!=='undefined'){
+      ownershipChannel=new BroadcastChannel(writerLock)
+      ownershipChannel.onmessage=event=>{
+        if(event.data==='takeover') void yieldSaveOwnership()
       }
-      const slot=makeSlot(recovered?.game,'Farm 1')
-      next={active:slot.id,slots:[slot]}
-      if(writer) store.put(next,indexKey)
     }
-    await done
-    publish(records,next,recovered?.game,recovered?.backup)
+    waitForWriter()
+    window.addEventListener('pagehide',()=>{void yieldSaveOwnership()})
+    document.addEventListener('freeze',()=>{void yieldSaveOwnership()})
+    window.addEventListener('pageshow',event=>{if(event.persisted) waitForWriter()})
     useFarm.subscribe((next,old)=>{
       if(next.game!==old.game&&next.writable) void enqueue(next.game)
     })
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&useFarm.getState().writable&&recoveryConfirmed) void flushSave()
+      if(!document.hidden) waitForWriter()
     })
-    if(writer&&recovered&&!recovered.backup&&recovered.game!==useFarm.getState().game) void flushSave()
   }catch{
-    writer=false
-    useFarm.setState({writable:false})
-    useSaves.setState({status:'error',canManage:false})
+    relinquishWriter()
+    useSaves.setState({status:'error'})
   }
 }
 
@@ -219,7 +297,7 @@ export function flushSave(){
 }
 
 function begin(){
-  if(!writer||useSaves.getState().busy) return false
+  if(!writer||transferring||useSaves.getState().busy) return false
   useSaves.setState({busy:true})
   useFarm.setState({writable:false})
   return true

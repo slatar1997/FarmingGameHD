@@ -226,3 +226,9 @@ The planting tray lists available seeds and stock. Select a seed once, then tap 
 - Spring, summer, autumn and winter now each last four real-time hours, for a 16-hour cycle. Weather generation and the bilingual countdown use the same duration constant. The existing local UTC anchor, weather durations, weather weights and seasonal bonus rules are unchanged.
 - Existing saves keep their progress and committed completion timestamps with no schema migration. Unclaimed climate bonuses resolve from the saved completion timestamp under the new calendar. Collection still consumes each output once.
 - Seven climate and quest tests passed, and the Chromium weather scenario verified the countdown, reload and offline transitions. Production and GitHub Pages builds passed. Pages build `mxq4r5ny-7bf5cc0e`.
+
+## Save ownership recovery (0.3.1)
+
+- The original startup checked for the exclusive browser lock once. A tab that opened during a refresh or while another tab held the lock stayed read-only after the owner left. Waiting tabs now acquire the browser lock when it becomes available and reload the latest committed active slot before enabling writes.
+- “Play in this tab” / “เล่นในแท็บนี้” requests cooperative transfer. The owner pauses gameplay commands and commits pending progress before releasing ownership. Page exits and supported freeze events also attempt a safe release. The browser releases locks for terminated documents. IndexedDB revision and active-slot checks continue to reject stale writes, including on browsers without Web Locks. The save schema is unchanged.
+- Chromium verified single-writer protection, automatic recovery after closing the owner, explicit transfer, refresh, persistent-profile offline reopening, and an update between two distinct Pages builds. Physical Android, iPad and installed PWA testing are pending. A frozen or older client that has yet to release its browser lock may need to be closed before transfer can complete.

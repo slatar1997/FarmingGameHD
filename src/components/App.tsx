@@ -9,7 +9,7 @@ import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
 import { loadPreferences, savePreferences } from '../storage/preferences'
-import { useSaves } from '../storage/saves'
+import { playInThisTab, useSaves } from '../storage/saves'
 import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
 import { installedWindow, type useGameFullscreen } from './useGameFullscreen'
@@ -577,6 +577,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
          saveStatus==='backup'?tr(lang,'Recovered the last good backup.','กู้คืนข้อมูลสำรองล่าสุดแล้ว'):
          saveStatus==='error'?tr(lang,'Could not save to this device.','บันทึกลงอุปกรณ์ไม่ได้'):
          tr(lang,'Ready since your last visit: ','พร้อมเก็บตั้งแต่ครั้งก่อน: ')+returned}
+        {saveStatus==='read-only' && <button type="button" onClick={()=>void playInThisTab()}>{tr(lang,'Play in this tab','เล่นในแท็บนี้')}</button>}
         {returned>0 && <button aria-label={tr(lang,'Dismiss summary','ปิดสรุป')} onClick={()=>useSaves.setState({returned:0})}><Icon name="close"/></button>}
       </aside>}
       {preferences.tutorialStep<5 && !placement && mode!=='plant' && !panel && <aside className="tutorial">
