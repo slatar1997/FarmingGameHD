@@ -117,7 +117,7 @@ Daylight changes cosmetically around local dawn and dusk. Day-night tint and wea
 
 ### Seasons and weather
 
-Spring, Summer, Autumn and Winter each last 12 real-time hours. The 48-hour cycle anchors to 1 January 2026 at 00:00 UTC. Spring speeds crop growth by 10%, Summer speeds orchards by 10%, Autumn grants 15% more harvest XP and Winter speeds food processing by 10%. All crops and activities stay available year-round.
+Spring, Summer, Autumn and Winter each last 4 real-time hours. The 16-hour cycle anchors to 1 January 2026 at 00:00 UTC. Spring speeds crop growth by 10%, Summer speeds orchards by 10%, Autumn grants 15% more harvest XP and Winter speeds food processing by 10%. All crops and activities stay available year-round.
 
 | Weather | Duration | Effect |
 | --- | ---: | --- |

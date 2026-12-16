@@ -1,5 +1,5 @@
 const minute=60_000
-export const seasonLength=720*minute
+export const seasonLength=4*60*minute
 export const climateEpoch=Date.UTC(2026,0,1)
 
 export const seasons=['spring','summer','autumn','winter'] as const
@@ -78,12 +78,12 @@ const schedules=new Map<number,ClimateEvent[]>()
 function schedule(index:number){
   const existing=schedules.get(index)
   if(existing) return existing
-  const season=seasons[((index%4)+4)%4]
+  const season=seasons[((index%seasons.length)+seasons.length)%seasons.length]
   const eligible=eligibleFor(season)
   const start=climateEpoch+index*seasonLength
   const seasonEnd=start+seasonLength
   const events:ClimateEvent[]=[]
-  let remaining=720, wet=false, cooldown=0
+  let remaining=seasonLength/minute, wet=false, cooldown=0
   let last:Weather|undefined
   while(remaining>0){
     const candidates=eligible(remaining,wet,cooldown)

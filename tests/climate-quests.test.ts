@@ -21,7 +21,13 @@ for(let time=climateEpoch;time<climateEpoch+seasonLength*4*12;){
 }
 const find=(id:Weather)=>events.find(event=>event.weather===id)!
 
-it('tiles the entire 48-hour cycle with fixed-duration events and legal transitions',()=>{
+it('tiles the 16-hour season cycle with fixed-duration events and legal transitions',()=>{
+  expect(seasonLength).toBe(4*3_600_000)
+  for(const [index,season] of seasons.entries()){
+    const boundary=climateEpoch+(index+1)*seasonLength
+    expect(climateAt(boundary-1)).toMatchObject({season,seasonEnd:boundary})
+    expect(climateAt(boundary).season).toBe(seasons[(index+1)%seasons.length])
+  }
   expect(seasons.map((_,i)=>climateAt(climateEpoch+i*seasonLength).season)).toEqual(seasons)
   expect(climateAt(climateEpoch+4*seasonLength).season).toBe('spring')
   expect(new Set(events.map(event=>event.weather))).toEqual(new Set(Object.keys(weatherRules)))

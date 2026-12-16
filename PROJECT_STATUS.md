@@ -220,3 +220,9 @@ The planting tray lists available seeds and stock. Select a seed once, then tap 
 - The save format and gameplay commands are unchanged. The rotated seed tray uses the existing gesture controller to distinguish tray scrolling from dragging a bag, since Chromium can otherwise cancel a drag along the rotated axis.
 - Browser coverage is Chromium desktop and mobile emulation. It includes the real Fullscreen API, the ordering and parameters of a simulated native orientation lock, save-slot retention, and continuous planting and harvesting with the native APIs disabled. WebKit download returned HTTP 403. Physical Android, iPad, iPhone and installed PWA verification remain pending. Older tests that start a planting sweep directly on the farm still reflect the superseded interaction documented above.
 - Verification passed across 24 focused Chromium checks, including two successful isolated reruns for Canvas fallback harvesting and persistent-profile reopening. Inspected the rotated farm and Settings screenshots. Production and GitHub Pages builds passed. The Pages preview confirmed its manifest, scoped service worker and offline reload under `/FarmingGameHD/`. Pages build `mxq4d8ry-c0066519`.
+
+## Four-hour seasons
+
+- Spring, summer, autumn and winter now each last four real-time hours, for a 16-hour cycle. Weather generation and the bilingual countdown use the same duration constant. The existing local UTC anchor, weather durations, weather weights and seasonal bonus rules are unchanged.
+- Existing saves keep their progress and committed completion timestamps with no schema migration. Unclaimed climate bonuses resolve from the saved completion timestamp under the new calendar. Collection still consumes each output once.
+- Seven climate and quest tests passed, and the Chromium weather scenario verified the countdown, reload and offline transitions. Production and GitHub Pages builds passed. Pages build `mxq4r5ny-7bf5cc0e`.

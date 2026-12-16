@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { seasonRules, weatherEffects, type ClimateEvent, type Season, type Weather } from '../game/core/climate'
+import { seasonLength, seasonRules, weatherEffects, type ClimateEvent, type Season, type Weather } from '../game/core/climate'
 import { observeTime } from '../store/farm'
 import { label, tr, type Locale } from './labels'
 
@@ -84,6 +84,7 @@ export function ClimateDetails({event,lang}:{event:ClimateEvent;lang:Locale}){
       {effect(season.harvestXP&&season.harvestXP*100,'Harvest XP','XP เก็บเกี่ยว')}
       {effect(season.food,'Food processing speed','ความเร็วการแปรรูปอาหาร')}
     </ul>
+    <p className="empty">{tr(lang,'Each season lasts ','แต่ละฤดูยาว ')}{seasonLength/3_600_000}{tr(lang,' real-time hours.',' ชั่วโมงตามเวลาจริง')}</p>
     <p className="empty">{tr(lang,'Harvest and production rewards use the weather when the output became ready.','รางวัลอ้างอิงอากาศตอนที่ผลผลิตพร้อมเก็บ')}</p>
   </div>
 }
