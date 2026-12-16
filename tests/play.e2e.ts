@@ -10,6 +10,7 @@ test('plays a crop cycle, sells and completes a delivery', async ({ page }) => {
   await page.getByRole('button',{name:'Plant Wheat'}).click()
   await expect(page.getByRole('button',{name:'Harvest',exact:true}).last()).toBeDisabled()
   await page.clock.fastForward(31000)
+  await page.getByRole('button',{name:'Close panel'}).click()
   await canvas.click({position:{x:rect.width/2-15,y:rect.height/2}})
   await expect(page.getByRole('region',{name:'Garden plot'})).toHaveCount(0)
   await page.getByRole('button',{name:'Warehouse',exact:true}).click()

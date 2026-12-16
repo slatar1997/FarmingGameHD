@@ -26,7 +26,7 @@ test('swipes ripe crops directly, preserves map panning and ignores a pinch',asy
   for(const point of [first,middle,last,extra]) await page.touchscreen.tap(point.x,point.y)
   await page.getByRole('button',{name:'Plant',exact:true}).click()
   await page.clock.fastForward(31000)
-  await expect(page.getByRole('button',{name:'Market',exact:true})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Market',exact:true})).toBeVisible()
   await expect(page.getByRole('button',{name:'Build',exact:true})).toHaveCount(0)
 
   const empty=screen(23,25)

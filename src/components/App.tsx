@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildingIndex, coast, cropIndex, goodIndex, levels } from '../data/catalogue'
+import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, recipeIndex } from '../data/catalogue'
 import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
@@ -11,7 +11,7 @@ import { useGameFullscreen } from './useGameFullscreen'
 import { Settings } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
-import { clock, objectAt, obstruction, quantity, readySince } from '../game/core/state'
+import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed } from '../game/core/state'
 import { type MapFrame, type MapSprite, type FarmMap } from '../game/renderer/map'
 import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
@@ -126,6 +126,7 @@ export function App() {
   const [sceneNow,setSceneNow]=useState(now)
   const [panel,setPanel]=useState<Panel>()
   const [selection,select]=useState<string>()
+  const [contextSide,setContextSide]=useState<'left'|'right'>('right')
   const [landZone,setLandZone]=useState<number>()
   const [mode,setMode]=useState<'browse'|'plant'>('browse')
   const seed=preferences.seed && cropIndex[preferences.seed].level<=game.level ? preferences.seed : undefined
@@ -179,13 +180,18 @@ export function App() {
       if(occupants) occupants.push(animal)
       else shelters.set(animal.shelter,[animal])
     }
+    const free=capacity(game)-stockUsed(game)
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
       const named=!['plot','decoration','orchard'].includes(row.kind)
       const herd=shelters.get(object.id)??[]
       const producing=row.kind==='machine' && object.jobs.some(job=>job.start<=sceneTime&&sceneTime<job.end)
       const machineReady=row.kind==='machine' && (object.jobs[0]?.end??Infinity)<=sceneTime
-      const collectable=machineReady || herd.some(animal=>(animal.ready??Infinity)<=sceneTime)
+      const readyAnimal=row.kind==='shelter' && herd.find(animal=>(animal.ready??Infinity)<=sceneTime)
+      const hungryAnimal=row.kind==='shelter' && !readyAnimal && herd.find(animal=>
+        animal.ready===undefined && quantity(game,animalIndex[animal.species].feed)>0)
+      const job=machineReady ? recipeIndex[object.jobs[0].recipe] : undefined
+      const collectable=machineReady || !!readyAnimal
       const status=row.kind==='machine' ? machineReady ? tr(lang,'Ready','พร้อมเก็บ') :
         object.jobs.length ? tr(lang,'Working','กำลังผลิต') : tr(lang,'Idle','ว่าง') :
         row.kind==='shelter' && herd.length ? collectable ? tr(lang,'Ready','พร้อมเก็บ') :
@@ -194,8 +200,18 @@ export function App() {
       const orchardRipe=row.kind==='orchard' && (object.ready??Infinity)<=sceneTime
       const path=dirt.has(row.sprite)
       const sprite=path?roadSprite(object,row.sprite==='path_clay'):orchardRipe?row.sprite+'-ripe':row.sprite
+      const quick=job && free>=job.amount ? {
+        action:{type:'collectJob' as const,machine:object.id},sprite:goodIndex[job.id].sprite,
+        name:tr(lang,'Collect','เก็บ'),label:tr(lang,'Collect ','เก็บ ')+label(lang,goodIndex[job.id].name),
+      } : readyAnimal && free>0 ? {
+        action:{type:'collectAnimal' as const,animal:readyAnimal.id},sprite:goodIndex[animalIndex[readyAnimal.species].product].sprite,
+        name:tr(lang,'Collect','เก็บ'),label:tr(lang,'Collect from ','เก็บผลผลิตจาก ')+label(lang,row.name),
+      } : hungryAnimal ? {
+        action:{type:'feed' as const,animal:hungryAnimal.id},sprite:goodIndex[animalIndex[hungryAnimal.species].feed].sprite,
+        name:tr(lang,'Feed','ให้อาหาร'),label:tr(lang,'Feed one in ','ให้อาหารสัตว์หนึ่งตัวใน ')+label(lang,row.name),
+      } : undefined
       sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
-        label:named?label(lang,row.name):undefined,status,readyProduct:machineReady?goodIndex[object.jobs[0].recipe]?.sprite:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
+        label:named?label(lang,row.name):undefined,status,quick,readyProduct:machineReady?goodIndex[object.jobs[0].recipe]?.sprite:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(object.plant){
         const plant=object.plant
@@ -277,8 +293,12 @@ export function App() {
     if(input instanceof HTMLElement && input.matches(':focus-visible')) requestAnimationFrame(()=>placementCancel.current?.focus({preventScroll:true}))
   }
   function tap(cell:Cell){
-    if(!inMap(cell)) return
+    if(!inMap(cell)){
+      if(panel) closePanel()
+      return
+    }
     if(placement){setPlacement({...placement,at:cell});return}
+    if(panel){inspect(cell);return}
     const zone=zoneOf(cell)
     if(!game.zones.includes(zone)){setMode('browse');setLandZone(zone);setPanel('land');return}
     if(mode==='plant'){
@@ -295,8 +315,11 @@ export function App() {
   }
   function inspect(cell:Cell){
     const object=objectAt(useFarm.getState().game,cell)
-    select(object?.id)
-    setPanel(object?'context':undefined)
+    if(!object){closePanel();return}
+    const point=map.current?.screenPoint(object)
+    setContextSide(point && point.x>window.innerWidth*.61?'left':'right')
+    select(object.id)
+    setPanel('context')
   }
   function harvestAction(cell:Cell):Action|undefined {
     const latest=useFarm.getState().game
@@ -334,9 +357,11 @@ export function App() {
     map.current?.cancelGesture()
     setPlacement(undefined)
     setMode('browse')
+    select(undefined)
     setPanel(current=>current===next?undefined:next)
   },[])
   const openWarehouse=useCallback(()=>selectPanel('inventory'),[selectPanel])
+  const openMarket=useCallback(()=>selectPanel('shop'),[selectPanel])
   const openSettings=useCallback(()=>selectPanel('settings'),[selectPanel])
   const openProgression=useCallback(()=>selectPanel('progression'),[selectPanel])
   const switchLanguage=useCallback(()=>setPreferences(current=>({...current,lang:current.lang==='en'?'th':'en'})),[])
@@ -344,7 +369,10 @@ export function App() {
     map.current?.cancelGesture()
     setPreferences(current=>({...current,seed:id}))
   },[])
-  const closePanel=()=>setPanel(undefined)
+  const closePanel=()=>{
+    setPanel(undefined)
+    select(undefined)
+  }
   const cancelPlacement=()=>{
     map.current?.cancelGesture()
     setPlacement(undefined)
@@ -355,7 +383,7 @@ export function App() {
   const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
     sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined,[placement,placementError])
   const selectedX=selected?.x,selectedY=selected?.y
-  const showSigns=mode==='browse'&&!placement&&!portrait&&!panel
+  const showSigns=mode==='browse'&&!placement&&!portrait&&(!panel||panel==='context')
   const pauseMotion=panel==='settings'
   const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,
     selected:row && selection && selectedX!==undefined && selectedY!==undefined
@@ -391,11 +419,12 @@ export function App() {
       <FarmCanvas quality={preferences.quality} reduced={reduced} frame={frame}
         options={{
           productionReady:()=>playCue('ready'),
-          mode:()=>portrait||panel==='settings'?'blocked':placement?'place':mode,
-          select:tap,inspect,position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
+          mode:()=>portrait?'blocked':placement?'place':panel?'context':mode,
+          select:tap,inspect,quick:action=>{if(!panel&&!placement&&mode==='browse'&&!portrait) send(action)},
+          position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!panel&&!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} weather={preferences.weather} low={preferences.quality==='low'}/>
-      <FarmHud lang={lang} warehouse={openWarehouse} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
+      <FarmHud lang={lang} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
         {saveStatus==='read-only'?tr(lang,'This farm is open in another tab.','ฟาร์มนี้เปิดอยู่ในแท็บอื่น'):
          saveStatus==='corrupt'?tr(lang,'Save could not be opened. Export recovery data in Settings.','เปิดเซฟไม่ได้ ส่งออกข้อมูลกู้คืนได้ในการตั้งค่า'):
@@ -427,7 +456,7 @@ export function App() {
             select(undefined)
             setMode(mode==='plant'?'browse':'plant')
           }}>
-            <Icon name="plant"/><span>{tr(lang,'Plant','ปลูก')}</span>
+            <SpriteIcon sprite="wheat-2"/><span>{tr(lang,'Plant','ปลูก')}</span>
           </button>
           <button aria-pressed={panel==='orders'} onClick={()=>selectPanel('orders')}><Icon name="orders"/><span>{label(lang,panelInfo.orders)}</span></button>
           <button ref={menuButton} aria-expanded={panel==='menu'} aria-controls="farm-more" onClick={()=>selectPanel('menu')}>
@@ -439,12 +468,12 @@ export function App() {
       {panel==='menu' && <nav id="farm-more" className="farm-more" aria-label={tr(lang,'More farm actions','เมนูเพิ่มเติม')} onKeyDown={event=>{
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}
       }}>
-        {(['shop','build','missions','coast'] as const).map(id=>
-          <button key={id} onClick={()=>selectPanel(id)}><Icon name={id==='coast'?'orders':id}/><span>{label(lang,panelInfo[id])}</span></button>)}
+        {(['build','missions','coast'] as const).map(id=>
+          <button key={id} onClick={()=>selectPanel(id)}><Icon name={id}/><span>{label(lang,panelInfo[id])}</span></button>)}
       </nav>}
       {panel && title && <Sheet key={panel==='context'?selected?.id:panel} title={title} lang={lang}
         icon={panelIcon} sprite={panel==='context'?row?.sprite:undefined}
-        compact={panel==='context'&&row?.kind==='plot'} close={closePanel}
+        compact={panel==='context'&&row?.kind==='plot'} side={panel==='context'&&row?.kind!=='warehouse'?contextSide:undefined} close={closePanel}
         fallbackFocus={()=>menuButton.current}>
         {panel==='settings' && <Settings value={preferences} change={setPreferences}/>}
         {panel==='shop' && <Market {...props}/>}
@@ -456,7 +485,7 @@ export function App() {
           if(source==='market'){selectPanel('shop');return}
           if(source==='coast'){selectPanel('coast');return}
           const owned=game.objects.find(object=>object.definition===source)
-          if(owned){select(owned.id);setPanel('context');map.current?.focus(owned)}
+          if(owned){setContextSide('right');select(owned.id);setPanel('context');map.current?.focus(owned)}
           else selectPanel('build')
         }}/>}
         {panel==='missions' && <Missions {...props}/>}
@@ -466,7 +495,7 @@ export function App() {
       {placement&&placeBuilding&&<aside className="placement" aria-label={tr(lang,'Placement controls','ควบคุมการวาง')}>
         <SpriteIcon sprite={placeBuilding.sprite}/>
         <div className="placement-copy">
-          <strong>{label(lang,placeBuilding.name)}</strong>
+          <strong>{placement.object?tr(lang,'Move ','ย้าย'):tr(lang,'Place ','วาง')}{label(lang,placeBuilding.name)}</strong>
           <span>{placeBuilding.size}×{placeBuilding.size}{!!placementCost&&' · '+placementCost.toLocaleString(lang)+' '+tr(lang,'coins','เหรียญ')}</span>
           <span role="status"><Status tone={placementError?'warning':placement.at?'ready':'neutral'}>
             {placementError?label(lang,errors[placementError]):placement.at?tr(lang,'Valid · Drag to adjust','วางได้ · ลากเพื่อปรับ'):tr(lang,'Tap a tile to preview','แตะช่องเพื่อดูตัวอย่าง')}

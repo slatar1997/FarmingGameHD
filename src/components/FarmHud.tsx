@@ -6,8 +6,8 @@ import { Meter, SpriteIcon } from './GameUI'
 import { Icon } from './icons'
 import { duration, label, tr, type Locale } from './labels'
 
-export const FarmHud=memo(function FarmHud({lang,warehouse,settings,progression,switchLanguage}:{
-  lang:Locale;warehouse:()=>void;settings:()=>void;progression:()=>void;switchLanguage:()=>void
+export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progression,switchLanguage}:{
+  lang:Locale;warehouse:()=>void;market:()=>void;settings:()=>void;progression:()=>void;switchLanguage:()=>void
 }){
   const coins=useFarm(state=>state.game.coins)
   const level=useFarm(state=>state.game.level)
@@ -24,17 +24,20 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,settings,progression,
           <Meter label={tr(lang,'Experience','ค่าประสบการณ์')} value={level===maxLevel?target:xp} max={target}/>
         </span>
       </button>
-      <div className="hud-chip coin-chip" data-flight-target="coins"><Icon name="coin"/><strong>{coins.toLocaleString(lang)}</strong>
-        <span className="sr-only">{tr(lang,'coins','เหรียญ')}</span></div>
+      <button className="hud-chip coin-chip" data-flight-target="coins" onClick={market} aria-label={tr(lang,'Market','ตลาด')}
+        aria-description={coins.toLocaleString(lang)+' '+tr(lang,'coins','เหรียญ')}>
+        <span className="coin-emblem"><Icon name="coin"/></span><span className="resource-copy">
+          <strong>{coins.toLocaleString(lang)}</strong><small>{tr(lang,'Market','ตลาด')}</small>
+        </span>
+      </button>
       <button className="hud-chip storage-chip" data-flight-target="warehouse" aria-label={tr(lang,'Warehouse','โกดัง')}
         aria-description={`${used}/${limit} · ${limit-used} ${tr(lang,'free','ที่ว่าง')}`}
         data-full={used===limit} onClick={warehouse}>
-        <Icon name="inventory"/><span><strong>{used}/{limit}</strong>
+        <SpriteIcon sprite="warehouse"/><span><strong>{used}/{limit}</strong>
           <Meter label={tr(lang,'Storage usage','พื้นที่โกดังที่ใช้')} value={used} max={limit}/>
         </span>
       </button>
     </div>
-    <div className="brand"><Icon name="farm"/><strong>Farm Village</strong></div>
     <div className="hud-tools">
       <button className="hud-chip language" onClick={switchLanguage} aria-label={tr(lang,'Switch language','เปลี่ยนภาษา')}>{lang==='en'?'ไทย':'EN'}</button>
       <button className="hud-chip" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>

@@ -47,6 +47,8 @@ test('draws the farm and lets players harvest when WebGL is unavailable',async({
   await canvas.click({position:{x:407,y:195}})
   await page.getByRole('button',{name:'Plant Wheat'}).click()
   await page.clock.fastForward(31000)
+  await expect(page.getByRole('button',{name:'Harvest',exact:true})).toBeEnabled()
+  await page.getByRole('button',{name:'Close panel'}).click()
   await canvas.click({position:{x:407,y:195}})
   await expect(page.getByRole('region',{name:'Garden plot'})).toHaveCount(0)
   await canvas.click({position:{x:407,y:195}})

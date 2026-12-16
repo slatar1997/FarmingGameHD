@@ -58,7 +58,6 @@ test('captures updated farm, market and animal sheets on compact phones',async({
       await page.screenshot({path:root+'animals.png',animations:'disabled'})
       const close=page.getByRole('button',{name:english?'Close panel':'ปิดแผง'})
       await close.click()
-      await page.getByRole('button',{name:english?'Menu':'เมนู',exact:true}).click()
       await page.getByRole('button',{name:english?'Market':'ตลาด',exact:true}).click()
       await page.getByRole('button',{name:english?'Quantity for Wheat':'จำนวนของ ข้าวสาลี',exact:true}).click()
       const panel=page.locator('.sheet-body')

@@ -92,9 +92,6 @@ export function Settings({value,change}:{value:Preferences;change:(next:Preferen
     </section>
     <section className="settings-group">
       <h3>{tr(lang,'Game preferences','การตั้งค่าเกม')}</h3>
-      <label>{tr(lang,'Language','ภาษา')}<select value={lang} onChange={event=>change({...value,lang:event.target.value==='th'?'th':'en'})}>
-        <option value="en">English</option><option value="th">ไทย</option>
-      </select></label>
       <button className="secondary wide" onClick={()=>change({...value,tutorialStep:0})}>{tr(lang,'Replay tutorial','เล่นบทสอนใหม่')}</button>
     </section>
     <section className="settings-group" ref={saveControls} tabIndex={-1}

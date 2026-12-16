@@ -9,8 +9,8 @@ export const SpriteIcon=memo(function SpriteIcon({sprite,className=''}:{sprite:s
   return file?<img className={`item-sprite ${className}`.trim()} src={publicAsset(file)} alt="" draggable={false} loading="lazy" decoding="async"/>:null
 })
 
-export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallbackFocus}:{
-  title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
+export function Sheet({title,close,children,lang,compact=false,side,icon,sprite,fallbackFocus}:{
+  title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
 }){
   const titleId=useId()
   const closeButton=useRef<HTMLButtonElement>(null)
@@ -23,8 +23,11 @@ export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallb
     closeButton.current?.focus({preventScroll:true})
     return ()=>{
       // A navigation item from the flyout is removed as the sheet opens.
-      if(before instanceof HTMLElement && before!==document.body && before.getClientRects().length) before.focus({preventScroll:true})
-      else fallback.current?.()?.focus({preventScroll:true})
+      if(before instanceof HTMLElement && before!==document.body && before.getClientRects().length){
+        before.focus({preventScroll:true})
+        if(document.activeElement===before) return
+      }
+      fallback.current?.()?.focus({preventScroll:true})
     }
   },[])
   function dismiss(){
@@ -49,7 +52,7 @@ export function Sheet({title,close,children,lang,compact=false,icon,sprite,fallb
     }
     close()
   }
-  return <section ref={sheet} className={compact?'sheet sheet-compact':'sheet'} aria-labelledby={titleId} onKeyDown={event=>{
+  return <section ref={sheet} className="sheet" data-compact={compact} data-side={side} aria-labelledby={titleId} onKeyDown={event=>{
     if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();dismiss()}
   }}>
     <header className="sheet-header">

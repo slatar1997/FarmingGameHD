@@ -16,6 +16,7 @@ export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, co
       const scene = new FarmMap(ref.current!, {
         select: cell => callbacks.current.select(cell),
         inspect: cell => callbacks.current.inspect(cell),
+        quick: action => callbacks.current.quick(action),
         position: cell => callbacks.current.position(cell),
         canHarvest: cell => callbacks.current.canHarvest(cell),
         harvest: cell => callbacks.current.harvest(cell),

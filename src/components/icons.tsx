@@ -4,6 +4,7 @@ const drawing: Record<string,string> = {
   shop:'M4 10v10h16V10 M3 10l2-6h14l2 6 M3 10c0 4 5 4 5 0 0 4 4 4 4 0 0 4 4 4 4 0 0 4 5 4 5 0 M10 20v-5h4v5',
   build:'M4 8l4-4 3 3-4 4z M9 9l11 10-2 2L7 11 M14 6l3-3 4 4-3 3z',
   orders:'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12h8m-8 4h6',
+  coast:'M12 3v13M8 7h8M5 13H2c0 5 5 8 10 8s10-3 10-8h-3 M12 3a1 1 0 1 0 0.01 0',
   missions:'M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z',
   menu:'M5 6h14M5 12h14M5 18h14',
   settings:'M8 3h8l1 4 4 2v6l-4 2-1 4H8l-1-4-4-2V9l4-2z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',

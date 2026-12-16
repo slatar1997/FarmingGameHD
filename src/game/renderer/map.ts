@@ -2,7 +2,7 @@ import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
 import { animalPose, chickenPose, type AnimalMood } from './animalMotion'
-import { BuildingSigns } from './buildingSigns'
+import { BuildingSigns, type QuickAction } from './buildingSigns'
 import { effectDuration, effectStyle, feedingDuration, machineMotion, type FarmEffect, type WorldEffect } from './sceneEffects'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
@@ -15,13 +15,14 @@ const lockedGrass=[4,6,7,8]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; readyProduct?:string }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; readyProduct?:string; quick?:QuickAction }
 export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
-type TouchMode = 'browse' | 'plant' | 'place' | 'blocked'
+type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
 type Sweep = 'plant' | 'harvest'
 export type MapOptions = {
   select: (cell: Cell) => void
   inspect: (cell: Cell) => void
+  quick: (action:QuickAction['action'])=>void
   position: (cell: Cell) => void
   canHarvest: (cell: Cell) => boolean
   harvest: (cell: Cell) => void
@@ -117,7 +118,7 @@ export class FarmMap {
     }
     this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
-    this.signs=new BuildingSigns(host,options.inspect,()=>options.mode()==='browse')
+    this.signs=new BuildingSigns(host,options.inspect,options.quick,options.mode)
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(host)
     this.canvas.addEventListener('pointerdown', this.down)
