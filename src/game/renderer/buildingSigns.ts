@@ -1,190 +1,289 @@
 import { spritePath } from '../../data/spritePaths'
 import { publicAsset } from '../../publicAsset'
-import type { Action } from '../core/actions'
-import { project, type Cell } from '../core/grid'
+import { project, tileHeight, tileWidth, type Cell } from '../core/grid'
+import type { FarmTarget } from './swipePath'
 
-export type QuickAction = {
-  action: Extract<Action, {type:'feed'|'collectAnimal'|'collectJob'}>
-  sprite: string
-  name: string
-  label: string
+export type MapMarker = {
+  target:FarmTarget
+  label:string
+  description?:string
+  text?:string
+  slot?:number
+  items:{sprite:string; count?:number}[]
 }
-type Building = Cell & { id: string; size?: number; label?: string; signAction?: string; pen?: boolean; status?: string; roof?: number; readyProduct?:string; quick?:QuickAction }
-type Sign = { button: HTMLButtonElement; quick: HTMLButtonElement; building: Building; width: number; height: number; quickWidth:number }
-type Bounds = { left: number; top: number; right: number; bottom: number }
+type Building = Cell & { id:string; size?:number; label?:string; signAction?:string; pen?:boolean; status?:string; roof?:number; markers?:MapMarker[]; pickable?:boolean }
+type ElementSize = {button:HTMLButtonElement; width:number; height:number}
+type MarkerEntry = ElementSize & {marker:MapMarker; content:string}
+type Sign = {name?:ElementSize; building:Building; markers:Map<string,MarkerEntry>}
+type Bounds = {left:number; top:number; right:number; bottom:number; owner?:string}
 
-function signImage(sprite:string,size:number){
+function signImage(sprite:string){
   const path=spritePath(sprite)
   if(!path) return
-  const icon=document.createElement('img')
-  icon.src=publicAsset(path)
-  icon.alt=''
-  icon.width=icon.height=size
-  icon.draggable=false
-  return icon
+  const image=document.createElement('img')
+  image.src=publicAsset(path)
+  image.alt=''
+  image.width=image.height=24
+  image.draggable=false
+  return image
+}
+
+function button(className:string){
+  const element=document.createElement('button')
+  element.type='button'
+  element.className=className
+  return element
 }
 
 export class BuildingSigns {
-  private readonly overlay = document.createElement('div')
-  private readonly signs = new Map<string, Sign>()
-  private cameraKey = ''
+  private readonly overlay=document.createElement('div')
+  private readonly signs=new Map<string,Sign>()
+  private targetCenters:{at:Cell; id:string}[]=[]
+  private cameraKey=''
+  private held?:{button:HTMLButtonElement; retired:boolean}
 
-  constructor(private readonly host: HTMLElement, private readonly select: (cell: Cell) => void,
-    private readonly quickAction: (action:QuickAction['action'])=>void, private readonly mode: () => string) {
-    this.overlay.className = 'farm-signs'
+  constructor(private readonly host:HTMLElement, private readonly select:(cell:Cell)=>void,
+    private readonly activate:(target:FarmTarget)=>void, private readonly mode:()=>string) {
+    this.overlay.className='farm-signs'
     host.appendChild(this.overlay)
-    void document.fonts?.ready.then(() => {
-      for (const sign of this.signs.values()) sign.width = 0
-      this.cameraKey = ''
+    void document.fonts?.ready.then(()=>{
+      for(const sign of this.signs.values()){
+        if(sign.name) sign.name.width=0
+        for(const marker of sign.markers.values()) marker.width=0
+      }
+      this.cameraKey=''
     })
   }
 
-  update(buildings: Building[]) {
-    const active = new Set<string>()
-    let changed=false
-    for (const building of buildings) {
-      if (!building.label) continue
-      active.add(building.id)
-      const saved = this.signs.get(building.id)
-      const unchanged=saved?.building.label === building.label && saved.building.x === building.x &&
-        saved.building.y === building.y && saved.building.status===building.status && saved.building.readyProduct===building.readyProduct &&
-        saved.building.quick?.label===building.quick?.label && saved.building.quick?.sprite===building.quick?.sprite
-      const decorate=(button:HTMLButtonElement)=>{
-        button.textContent=building.label!
-        const product=building.readyProduct&&signImage(building.readyProduct,17)
-        if(product) button.append(product)
-        button.dataset.status=building.status??''
-        const action=building.signAction ?? building.label!
-        button.setAttribute('aria-label',building.status?action+' · '+building.status:action)
-      }
-      const decorateQuick=(button:HTMLButtonElement)=>{
-        const quick=building.quick
-        button.replaceChildren()
-        button.hidden=!quick
-        if(!quick) return
-        const icon=signImage(quick.sprite,24)
-        if(icon) button.append(icon)
-        button.append(quick.name)
-        button.setAttribute('aria-label',quick.label)
-      }
-      if (saved) {
-        saved.building = building
-        if(unchanged) continue
-        changed=true
-        decorate(saved.button)
-        decorateQuick(saved.quick)
-        saved.width = 0
-        continue
-      }
-      changed=true
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'farm-sign'
-      button.dataset.building = building.id
-      button.dataset.pen = String(!!building.pen)
-      decorate(button)
-      const quick=document.createElement('button')
-      quick.type='button'
-      quick.className='farm-quick'
-      quick.dataset.quickBuilding=building.id
-      decorateQuick(quick)
-      const sign = {button,quick,building,width:0,height:0,quickWidth:0}
-      button.addEventListener('click', () => {
-        const mode=this.mode()
-        if(mode==='browse'||mode==='context') this.select(sign.building)
-      })
-      quick.addEventListener('click',()=>{
-        if(this.mode()==='browse' && sign.building.quick) this.quickAction(sign.building.quick.action)
-      })
-      this.signs.set(building.id, sign)
-      this.overlay.append(button,quick)
-    }
-    for (const [id, sign] of this.signs) {
-      if (!active.has(id)) {
-        changed=true
-        sign.button.remove()
-        sign.quick.remove()
-        this.signs.delete(id)
-      }
-    }
-    if(changed) this.cameraKey = ''
+  holdMarker(element:Element){
+    const button=element.closest<HTMLButtonElement>('button[data-farm-action]')
+    if(button) this.held={button,retired:false}
   }
 
-  layout(width: number, height: number, center: Cell, zoom: number, visible: boolean, selection?: string) {
-    const allowQuick=this.mode()==='browse'
-    const key = [width,height,center.x,center.y,zoom,visible,selection,allowQuick].join(',')
-    if (key === this.cameraKey) return
-    this.cameraKey = key
-    this.overlay.hidden = !visible
-    if (!visible) return
+  releaseMarker(){
+    const held=this.held
+    if(!held) return
+    // Native touchend follows pointerup and still addresses the original element.
+    window.setTimeout(()=>{
+      if(this.held===held) this.held=undefined
+      if(held.retired) held.button.remove()
+    },0)
+  }
+
+  private removeMarker({button}:MarkerEntry){
+    if(button===this.held?.button){
+      this.held.retired=true
+      button.style.visibility='hidden'
+      button.tabIndex=-1
+    }else button.remove()
+  }
+
+  invalidateLayout(){ this.cameraKey='' }
+
+  update(buildings:Building[]){
+    const targets=buildings.filter(building=>building.pickable).flatMap(building=>{
+      const edge=(building.size??1)-1
+      const origins=edge ? [building,{x:building.x+edge,y:building.y+edge}] : [building]
+      return origins.map(at=>({at:project(at),id:building.id}))
+    })
+    const active=new Set<string>()
+    let changed=targets.length!==this.targetCenters.length ||
+      targets.some(({at,id},index)=>at.x!==this.targetCenters[index].at.x || at.y!==this.targetCenters[index].at.y ||
+        id!==this.targetCenters[index].id)
+    this.targetCenters=targets
+    for(const building of buildings){
+      if(!building.label && !building.markers?.length) continue
+      active.add(building.id)
+      let sign=this.signs.get(building.id)
+      if(!sign){
+        sign={building,markers:new Map()}
+        this.signs.set(building.id,sign)
+        changed=true
+      }
+      const previous=sign.building
+      if(previous.x!==building.x || previous.y!==building.y) changed=true
+      sign.building=building
+      if(building.label && (!sign.name || previous.label!==building.label || previous.status!==building.status)){
+        const name=sign.name??{button:button('farm-sign'),width:0,height:0}
+        if(!sign.name){
+          const entry=sign
+          name.button.addEventListener('click',()=>{
+            if(this.mode()==='browse'||this.mode()==='context') this.select(entry.building)
+          })
+          this.overlay.appendChild(name.button)
+          sign.name=name
+        }
+        name.button.textContent=building.label
+        name.button.dataset.building=building.id
+        name.button.dataset.pen=String(!!building.pen)
+        name.button.dataset.status=building.status??''
+        name.button.setAttribute('aria-label',[building.signAction??building.label,building.status].filter(Boolean).join(' · '))
+        name.width=0
+        changed=true
+      }else if(!building.label && sign.name){
+        sign.name.button.remove()
+        sign.name=undefined
+        changed=true
+      }
+
+      const currentMarkers=new Set<string>()
+      for(const marker of building.markers??[]){
+        const key=marker.target.type+':'+marker.target.id
+        currentMarkers.add(key)
+        const content=JSON.stringify(marker)
+        let entry=sign.markers.get(key)
+        if(entry?.content===content) continue
+        if(!entry){
+          const element=button(marker.target.type==='collect'?'farm-product':'farm-feed')
+          entry={button:element,marker,content,width:0,height:0}
+          element.dataset.farmAction=marker.target.type
+          element.dataset.farmTarget=marker.target.id
+          const saved=entry
+          element.addEventListener('click',event=>{
+            // Pointer taps and swipes are dispatched by the shared controller.
+            if(event.detail===0) this.activate(saved.marker.target)
+          })
+          sign.markers.set(key,entry)
+          this.overlay.append(element)
+        }
+        entry.marker=marker
+        entry.content=content
+        entry.width=0
+        entry.button.setAttribute('aria-label',marker.label)
+        entry.button.setAttribute('aria-description',marker.description??'')
+        entry.button.replaceChildren()
+        for(const item of marker.items){
+          const icon=signImage(item.sprite)
+          if(!icon) continue
+          const stack=document.createElement('span')
+          stack.className='farm-marker-stack'
+          stack.append(icon)
+          if(item.count!==undefined) stack.append('×'+item.count)
+          entry.button.append(stack)
+        }
+        if(marker.text) entry.button.append(marker.text)
+        changed=true
+      }
+      for(const [key,entry] of sign.markers){
+        if(currentMarkers.has(key)) continue
+        this.removeMarker(entry)
+        sign.markers.delete(key)
+        changed=true
+      }
+    }
+    for(const [id,sign] of this.signs){
+      if(active.has(id)) continue
+      sign.name?.button.remove()
+      for(const entry of sign.markers.values()) this.removeMarker(entry)
+      this.signs.delete(id)
+      changed=true
+    }
+    if(changed) this.cameraKey=''
+  }
+
+  layout(width:number,height:number,center:Cell,zoom:number,visible:boolean,selection?:string){
+    const mode=this.mode()
+    const interactive=mode==='browse'||mode==='plant'
+    const key=[width,height,center.x,center.y,zoom,visible,selection,mode].join(',')
+    if(key===this.cameraKey) return
+    this.cameraKey=key
+    this.overlay.hidden=!visible
+    if(!visible) return
     const host=this.host.getBoundingClientRect()
-    const occupied: Bounds[] = Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.map-hud,.map-controls,.farm-dock,.sheet:not(.sheet-exit)')??[])
+    const occupied:Bounds[]=Array.from(this.host.parentElement?.querySelectorAll('.tutorial,.save-banner,.map-hud,.map-controls,.farm-dock,.seed-bag,.seed-picker,.sheet:not(.sheet-exit)')??[])
       .map(element=>element.getBoundingClientRect())
       .filter(box=>box.width>0 && box.height>0)
       .map(box=>({left:box.left-host.left,top:box.top-host.top,right:box.right-host.left,bottom:box.bottom-host.top}))
-    const signs = Array.from(this.signs.values()).sort((a,b) =>
-      Number(b.building.id===selection)-Number(a.building.id===selection))
-    const visibleSigns=new Map<string,Bounds>()
-    for (const sign of signs) {
-      const {button,quick,building}=sign
-      if (!sign.width) {
-        sign.width = button.offsetWidth
-        sign.height = button.offsetHeight
-        sign.quickWidth = quick.offsetWidth
-      }
-      const size = building.size ?? 1
-      const at = project({x:building.x+size-1,y:building.y+size-1})
-      const x = width/2+(at.x-center.x)*zoom
-      const y = height/2+(at.y-center.y)*zoom
-      const half = sign.width/2
-      let chosen:Bounds|undefined
-      if(x>=8 && x<=width-8 && y>=46 && y<=height-38){
-        const clamped = Math.max(half+6,Math.min(width-half-6,x))
-        const above=building.roof===undefined?undefined:-building.roof*zoom-sign.height-5
-        const offsets=above===undefined?[12,37,-38,61]:[above,12,37,-38,61]
-        for (const offset of offsets) {
-          const left=clamped-half
-          const top=y+offset
-          const box={left,top,right:left+sign.width,bottom:top+sign.height}
-          if (top<49 || box.bottom>height-56 || occupied.some(other=>
-            box.left<other.right+4 && box.right+4>other.left && box.top<other.bottom+3 && box.bottom+3>other.top)) continue
-          chosen=box
-          break
-        }
-      }
-      button.dataset.selected=String(building.id===selection)
-      button.style.visibility=chosen?'visible':'hidden'
-      button.tabIndex=chosen?0:-1
-      if(chosen){
-        occupied.push(chosen)
-        visibleSigns.set(building.id,chosen)
-        button.style.transform=`translate(${chosen.left}px,${chosen.top}px)`
-      }
+    const targetRadiusX=tileWidth*zoom/4, targetRadiusY=tileHeight*zoom/4
+    for(const {at,id} of this.targetCenters){
+      const x=width/2+(at.x-center.x)*zoom, y=height/2+(at.y-center.y)*zoom
+      if(x>=0 && x<=width && y>=0 && y<=height)
+        occupied.push({left:x-targetRadiusX,right:x+targetRadiusX,top:y-targetRadiusY,bottom:y+targetRadiusY,owner:id})
     }
-    for(const {quick,building,quickWidth} of signs){
+    const signs=Array.from(this.signs.values()).sort((a,b)=>
+      Number(b.building.id===selection)-Number(a.building.id===selection))
+    const at=(building:Building)=>{
+      const offset=(building.size??1)-1
+      const point=project({x:building.x+offset,y:building.y+offset})
+      return {x:width/2+(point.x-center.x)*zoom,y:height/2+(point.y-center.y)*zoom}
+    }
+    const place=(entry:ElementSize,point:Cell,positions:(w:number,h:number)=>Cell[],allowed=true,ownFootprint?:string)=>{
       let chosen:Bounds|undefined
-      const signBounds=visibleSigns.get(building.id)
-      if(allowQuick && building.quick && signBounds){
-        const {left,right,top,bottom}=signBounds
-        const positions=building.quick.action.type==='feed' ? [{x:right+5,y:top+8}] :
-          building.quick.action.type==='collectAnimal' ? [{x:left-quickWidth-5,y:top+10},{x:right+5,y:bottom+5}] :
-          [{x:right+5,y:(top+bottom-44)/2},{x:(left+right-quickWidth)/2,y:bottom+5}]
-        for(const {x,y} of positions){
-          const box={left:x,top:y,right:x+quickWidth,bottom:y+44}
-          if(box.left<5 || box.right>width-5 || box.top<49 || box.bottom>height-56 ||
-            occupied.some(other=>box.left<other.right && box.right>other.left && box.top<other.bottom && box.bottom>other.top)) continue
+      if(allowed && point.x>=8 && point.x<=width-8 && point.y>=35 && point.y<=height-34){
+        if(!entry.width){
+          entry.width=entry.button.offsetWidth
+          entry.height=entry.button.offsetHeight
+        }
+        for(const {x,y} of positions(entry.width,entry.height)){
+          const left=Math.max(5,Math.min(width-entry.width-5,x))
+          const box={left,top:y,right:left+entry.width,bottom:y+entry.height}
+          if(y<5 || box.bottom>height-5 || occupied.some(other=>
+            (!ownFootprint || other.owner!==ownFootprint) &&
+            box.left<other.right+3 && box.right+3>other.left && box.top<other.bottom+3 && box.bottom+3>other.top)) continue
           chosen=box
           occupied.push(box)
+          entry.button.style.transform=`translate(${left}px,${y}px)`
           break
         }
       }
-      quick.style.visibility=chosen?'visible':'hidden'
-      quick.tabIndex=chosen?0:-1
-      if(chosen) quick.style.transform=`translate(${chosen.left}px,${chosen.top}px)`
+      entry.button.style.visibility=chosen?'visible':'hidden'
+      entry.button.tabIndex=chosen?0:-1
+      return chosen
+    }
+
+    // Ready outputs get first choice of the space above their building or tree.
+    for(const {building,markers} of signs){
+      const output=markers.get('collect:'+building.id)
+      if(!output) continue
+      const point=at(building)
+      const roof=(building.roof??52)*zoom
+      place(output,point,(w,h)=>{
+        const left=point.x-w/2, top=point.y-roof-h-4
+        const preferred=[
+          {x:left,y:top},
+          {x:point.x+21,y:point.y-roof-h/2},
+          {x:point.x-w-21,y:point.y-roof-h/2},
+          {x:point.x-w-18,y:point.y-h/2},
+          {x:point.x+18,y:point.y-h/2},
+          {x:left,y:point.y+10},
+        ]
+        for(const dy of [12,26,40,-12]){
+          for(const dx of [0,-18,18,-36,36,-54,54]) preferred.push({x:left+dx,y:top+dy})
+        }
+        return preferred
+      },interactive)
+    }
+    for(const {name,building,markers} of signs){
+      const point=at(building)
+      const roof=building.roof===undefined?undefined:building.roof*zoom
+      let label:Bounds|undefined
+      if(name){
+        name.button.dataset.selected=String(building.id===selection)
+        label=place(name,point,(w,h)=>{
+          const offsets=roof===undefined?[12,37,-38,61]:[-roof-h-5,12,37,-38,61]
+          return offsets.map(y=>({x:point.x-w/2,y:point.y+y}))
+        },mode!=='plant',building.id)
+      }
+      for(const entry of markers.values()){
+        if(entry.marker.target.type==='collect') continue
+        const slot=entry.marker.slot??0
+        place(entry,point,(w,h)=>{
+          const y=label?.bottom??point.y+20
+          const left=label?.left??point.x
+          const right=label?.right??point.x
+          return [
+            {x:right+5+slot*(w+5),y:y-h/2},
+            {x:right+5+slot*(w+5),y:y-h*.73},
+            {x:left-w-5-slot*(w+5),y:y-h/2},
+            {x:left-w-5-slot*(w+5),y:y-h*.73},
+            {x:left+slot*(w+5),y:y+5},
+          ]
+        },interactive)
+      }
     }
   }
 
-  dispose() {
+  dispose(){
     this.overlay.remove()
     this.signs.clear()
   }

@@ -6,7 +6,7 @@ import { publicAsset } from '../publicAsset'
 type Queued = Omit<Flight,'origin'> & {start?:Cell}
 
 export class RewardFlights {
-  private pending=new Map<Flight['target'],Queued>()
+  private pending=new Map<string,Queued>()
   private active=new Map<HTMLElement,Animation>()
   private timer:number|undefined
   private host:HTMLElement
@@ -17,12 +17,13 @@ export class RewardFlights {
 
   add(flights:Flight[],locate:(cell:Cell)=>Cell|undefined){
     for(const {origin,...flight} of flights){
-      const queued=this.pending.get(flight.target)
+      const key=flight.target==='warehouse'?flight.target+':'+flight.sprite:flight.target
+      const queued=this.pending.get(key)
       if(queued){
         queued.amount+=flight.amount
         continue
       }
-      this.pending.set(flight.target,{...flight,start:origin&&locate(origin)})
+      this.pending.set(key,{...flight,start:origin&&locate(origin)})
     }
     if(this.pending.size && this.timer===undefined) this.timer=window.setTimeout(()=>this.launch(),90)
   }

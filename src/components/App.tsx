@@ -1,5 +1,7 @@
+import type { FarmTarget } from '../game/renderer/swipePath'
+import type { MapMarker } from '../game/renderer/buildingSigns'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, recipeIndex } from '../data/catalogue'
+import { animalIndex, buildingIndex, coast, cropIndex, goodIndex, levels, orchardIndex, petIndex, recipeIndex } from '../data/catalogue'
 import { playCue, setFarmAudio, startFarmAudio } from '../game/audio'
 import { actionVisuals } from '../game/rewardVisuals'
 import { RewardFlights } from './RewardFlights'
@@ -15,7 +17,7 @@ import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed
 import { type MapFrame, type MapSprite, type FarmMap } from '../game/renderer/map'
 import { observeTime, useFarm } from '../store/farm'
 import { FarmCanvas } from './FarmCanvas'
-import { FarmHud, SeedTray } from './FarmHud'
+import { FarmHud, SeedBag, SeedTray } from './FarmHud'
 import { Sheet, SpriteIcon, Status } from './GameUI'
 import { Icon } from './icons'
 import { errors, label, tr, type Locale } from './labels'
@@ -129,7 +131,9 @@ export function App() {
   const [contextSide,setContextSide]=useState<'left'|'right'>('right')
   const [landZone,setLandZone]=useState<number>()
   const [mode,setMode]=useState<'browse'|'plant'>('browse')
+  const [seedTrayOpen,setSeedTrayOpen]=useState(false)
   const seed=preferences.seed && cropIndex[preferences.seed].level<=game.level ? preferences.seed : undefined
+  useEffect(()=>map.current?.refreshOverlays(),[mode,seed,seedTrayOpen])
   const [actionFeedback,setActionFeedback]=useState<string>()
   const [placement,setPlacement]=useState<Placement>()
   const [portrait,setPortrait]=useState(matchMedia('(orientation: portrait)').matches)
@@ -180,38 +184,54 @@ export function App() {
       if(occupants) occupants.push(animal)
       else shelters.set(animal.shelter,[animal])
     }
-    const free=capacity(game)-stockUsed(game)
     for(const object of game.objects){
       const row=buildingIndex[object.definition]
       const named=!['plot','decoration','orchard'].includes(row.kind)
       const herd=shelters.get(object.id)??[]
       const producing=row.kind==='machine' && object.jobs.some(job=>job.start<=sceneTime&&sceneTime<job.end)
       const machineReady=row.kind==='machine' && (object.jobs[0]?.end??Infinity)<=sceneTime
-      const readyAnimal=row.kind==='shelter' && herd.find(animal=>(animal.ready??Infinity)<=sceneTime)
-      const hungryAnimal=row.kind==='shelter' && !readyAnimal && herd.find(animal=>
-        animal.ready===undefined && quantity(game,animalIndex[animal.species].feed)>0)
-      const job=machineReady ? recipeIndex[object.jobs[0].recipe] : undefined
-      const collectable=machineReady || !!readyAnimal
+      const readyAnimals=row.kind==='shelter'?herd.filter(animal=>(animal.ready??Infinity)<=sceneTime):[]
       const status=row.kind==='machine' ? machineReady ? tr(lang,'Ready','พร้อมเก็บ') :
         object.jobs.length ? tr(lang,'Working','กำลังผลิต') : tr(lang,'Idle','ว่าง') :
-        row.kind==='shelter' && herd.length ? collectable ? tr(lang,'Ready','พร้อมเก็บ') :
+        row.kind==='shelter' && herd.length ? readyAnimals.length ? tr(lang,'Ready','พร้อมเก็บ') :
         herd.some(animal=>animal.ready===undefined) ? tr(lang,'Hungry','หิว') : tr(lang,'Working','กำลังผลิต') : undefined
       const pen=row.kind==='shelter'||row.kind==='pet_shelter'
       const orchardRipe=row.kind==='orchard' && (object.ready??Infinity)<=sceneTime
       const path=dirt.has(row.sprite)
       const sprite=path?roadSprite(object,row.sprite==='path_clay'):orchardRipe?row.sprite+'-ripe':row.sprite
-      const quick=job && free>=job.amount ? {
-        action:{type:'collectJob' as const,machine:object.id},sprite:goodIndex[job.id].sprite,
-        name:tr(lang,'Collect','เก็บ'),label:tr(lang,'Collect ','เก็บ ')+label(lang,goodIndex[job.id].name),
-      } : readyAnimal && free>0 ? {
-        action:{type:'collectAnimal' as const,animal:readyAnimal.id},sprite:goodIndex[animalIndex[readyAnimal.species].product].sprite,
-        name:tr(lang,'Collect','เก็บ'),label:tr(lang,'Collect from ','เก็บผลผลิตจาก ')+label(lang,row.name),
-      } : hungryAnimal ? {
-        action:{type:'feed' as const,animal:hungryAnimal.id},sprite:goodIndex[animalIndex[hungryAnimal.species].feed].sprite,
-        name:tr(lang,'Feed','ให้อาหาร'),label:tr(lang,'Feed one in ','ให้อาหารสัตว์หนึ่งตัวใน ')+label(lang,row.name),
-      } : undefined
+      const output=new Map<string,number>()
+      const addOutput=(id:string,count:number)=>output.set(id,(output.get(id)??0)+count)
+      if(machineReady) for(const job of object.jobs){
+        if(job.end>sceneTime) break
+        addOutput(job.recipe,recipeIndex[job.recipe].amount)
+      }
+      for(const animal of readyAnimals) addOutput(animalIndex[animal.species].product,1)
+      if(orchardRipe) addOutput(orchardIndex[object.definition].id,2)
+      const markers:MapMarker[]=[]
+      if(output.size){
+        const contents=[...output]
+        const details=contents.map(([id,count])=>label(lang,goodIndex[id].name)+' ×'+count).join(' · ')
+        markers.push({
+          target:{type:'collect',id:object.id},
+          label:row.kind==='shelter'?tr(lang,'Collect from ','เก็บผลผลิตจาก ')+label(lang,row.name):
+            tr(lang,'Collect ','เก็บ ')+(contents.length===1?label(lang,goodIndex[contents[0][0]].name):label(lang,row.name)),
+          description:details,
+          items:contents.map(([id,count])=>({sprite:goodIndex[id].sprite,count})),
+        })
+      }
+      if(row.kind==='shelter') for(const [index,animal] of herd.entries()){
+        const feed=animalIndex[animal.species].feed
+        if(animal.ready!==undefined || !quantity(game,feed)) continue
+        markers.push({
+          target:{type:'feed',id:animal.id},
+          label:tr(lang,'Feed one in ','ให้อาหารสัตว์หนึ่งตัวใน ')+label(lang,row.name)+(index?' · '+(index+1):''),
+          text:index?undefined:tr(lang,'Feed','ให้อาหาร'),
+          slot:index,
+          items:[{sprite:goodIndex[feed].sprite}],
+        })
+      }
       sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
-        label:named?label(lang,row.name):undefined,status,quick,readyProduct:machineReady?goodIndex[object.jobs[0].recipe]?.sprite:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
+        pickable:row.kind!=='decoration',label:named?label(lang,row.name):undefined,status,markers:markers.length?markers:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
       if(object.plant){
         const plant=object.plant
@@ -301,14 +321,11 @@ export function App() {
     if(panel){inspect(cell);return}
     const zone=zoneOf(cell)
     if(!game.zones.includes(zone)){setMode('browse');setLandZone(zone);setPanel('land');return}
+    if(harvestAction(cell)){harvest(cell);return}
     if(mode==='plant'){
       const plot=objectAt(useFarm.getState().game,cell)
       if(plot?.plant) inspect(cell)
       else if(plot?.definition==='plot') plant(cell)
-      return
-    }
-    if(harvestAction(cell)){
-      harvest(cell)
       return
     }
     inspect(cell)
@@ -348,6 +365,51 @@ export function App() {
     if(quantity(useFarm.getState().game,action.crop)>0) send(action)
     else playCue('invalid')
   }
+  function activateTarget(target:FarmTarget){
+    if(portrait || placement) return
+    const latest=useFarm.getState().game
+    const time=clock(latest,observeTime())
+    if(target.type!=='collect'){
+      if(panel && (panel!=='context' || !latest.herd.some(animal=>animal.id===target.id && animal.shelter===selection))) return
+      const animal=latest.herd.find(item=>item.id===target.id)
+      if(!animal) return
+      if(target.type==='collectAnimal'){
+        if((animal.ready??Infinity)<=time) send({type:'collectAnimal',animal:target.id})
+      }else if(target.type==='feed'){
+        if(animal.ready===undefined && quantity(latest,animalIndex[animal.species].feed)) send({type:'feed',animal:target.id})
+      }else{
+        const pet=petIndex[animal.species]
+        if(pet && quantity(latest,pet.food) && (animal.petFed??-Infinity)+21600000<=time) send({type:'feedPet',animal:target.id})
+      }
+      return
+    }
+    if(panel) return
+    const object=latest.objects.find(item=>item.id===target.id)
+    if(!object) return
+    const kind=buildingIndex[object.definition].kind
+    if(kind==='orchard'){
+      if((object.ready??Infinity)<=time) send({type:'collectFruit',object:object.id})
+    }else if(kind==='machine'){
+      let collected=false
+      let free=capacity(latest)-stockUsed(latest)
+      for(const job of object.jobs){
+        if(job.end>time) break
+        const amount=recipeIndex[job.recipe].amount
+        if(collected && free<amount) break
+        if(!send({type:'collectJob',machine:object.id})) break
+        collected=true
+        free-=amount
+      }
+    }else if(kind==='shelter'){
+      const ready=latest.herd.filter(animal=>animal.shelter===object.id && (animal.ready??Infinity)<=time)
+      const free=capacity(latest)-stockUsed(latest)
+      // When full, one validated attempt supplies the existing warehouse-full notice.
+      for(const animal of ready.slice(0,Math.max(1,free))){
+        if(!send({type:'collectAnimal',animal:animal.id})) break
+      }
+    }
+  }
+
   function confirmPlacement(){
     if(!placement?.at || placementError) return
     const action:Action=placement.object?{type:'move',object:placement.object,at:placement.at}:{type:'place',definition:placement.definition,at:placement.at}
@@ -369,6 +431,10 @@ export function App() {
     map.current?.cancelGesture()
     setPreferences(current=>({...current,seed:id}))
   },[])
+  const toggleSeedTray=useCallback(()=>{
+    map.current?.cancelGesture()
+    setSeedTrayOpen(current=>!current)
+  },[])
   const closePanel=()=>{
     setPanel(undefined)
     select(undefined)
@@ -383,7 +449,7 @@ export function App() {
   const preview=useMemo(()=>placement?.at ? {...placement.at,id:'pending',size:buildingIndex[placement.definition].size,
     sprite:buildingIndex[placement.definition].sprite,valid:!placementError} : undefined,[placement,placementError])
   const selectedX=selected?.x,selectedY=selected?.y
-  const showSigns=mode==='browse'&&!placement&&!portrait&&(!panel||panel==='context')
+  const showSigns=!placement&&!portrait&&(!panel||panel==='context') && (mode==='plant'?'actions':true)
   const pauseMotion=panel==='settings'
   const frame=useMemo<MapFrame>(()=>({zones:game.zones,objects:view,pauseMotion,signs:showSigns,preview,
     selected:row && selection && selectedX!==undefined && selectedY!==undefined
@@ -420,8 +486,10 @@ export function App() {
         options={{
           productionReady:()=>playCue('ready'),
           mode:()=>portrait?'blocked':placement?'place':panel?'context':mode,
-          select:tap,inspect,quick:action=>{if(!panel&&!placement&&mode==='browse'&&!portrait) send(action)},
-          position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),canPlant:cell=>!!plantAction(cell),plant,canHarvest:cell=>!panel&&!!harvestAction(cell),harvest,hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
+          select:tap,inspect,activate:activateTarget,
+          tileIntent:cell=>harvestAction(cell)?'harvest':plantAction(cell)?'plant':undefined,
+          useTile:(intent,cell)=>{if(intent==='plant') plant(cell);else harvest(cell)},
+          position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} weather={preferences.weather} low={preferences.quality==='low'}/>
       <FarmHud lang={lang} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
@@ -449,11 +517,12 @@ export function App() {
       </nav>
       <div className="farm-toolbar">
         <nav className="farm-dock" aria-label={tr(lang,'Farm controls','เครื่องมือฟาร์ม')}>
-          <button aria-expanded={mode==='plant'} aria-controls={mode==='plant'&&!panel?'seed-picker':undefined} onClick={()=>{
+          <button aria-pressed={mode==='plant'} onClick={()=>{
             map.current?.cancelGesture()
             setPanel(undefined)
             setPlacement(undefined)
             select(undefined)
+            setSeedTrayOpen(mode!=='plant')
             setMode(mode==='plant'?'browse':'plant')
           }}>
             <SpriteIcon sprite="wheat-2"/><span>{tr(lang,'Plant','ปลูก')}</span>
@@ -463,7 +532,8 @@ export function App() {
             <Icon name="menu"/><span>{tr(lang,'Menu','เมนู')}</span>
           </button>
         </nav>
-        {mode==='plant'&&!panel&&<SeedTray lang={lang} seed={seed} level={game.level} stock={game.stock} choose={pickSeed}/>}
+        {mode==='plant'&&!panel&&seed&&<SeedBag lang={lang} seed={seed} expanded={seedTrayOpen} toggle={toggleSeedTray}/>}
+        {mode==='plant'&&!panel&&seedTrayOpen&&<SeedTray lang={lang} seed={seed} level={game.level} stock={game.stock} choose={pickSeed}/>}
       </div>
       {panel==='menu' && <nav id="farm-more" className="farm-more" aria-label={tr(lang,'More farm actions','เมนูเพิ่มเติม')} onKeyDown={event=>{
         if(event.key==='Escape'){setPanel(undefined);menuButton.current?.focus()}

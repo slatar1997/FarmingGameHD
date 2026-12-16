@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef } from 'react'
-import { crops, maxLevel } from '../data/catalogue'
+import { cropIndex, crops, maxLevel } from '../data/catalogue'
 import { capacity, stockUsed, xpToNext, type Game } from '../game/core/state'
 import { useFarm } from '../store/farm'
 import { Meter, SpriteIcon } from './GameUI'
@@ -43,6 +43,24 @@ export const FarmHud=memo(function FarmHud({lang,warehouse,market,settings,progr
       <button className="hud-chip" onClick={settings} aria-label={tr(lang,'Settings','การตั้งค่า')}><Icon name="settings"/></button>
     </div>
   </header>
+})
+
+export const SeedBag=memo(function SeedBag({lang,seed,expanded,toggle}:{
+  lang:Locale;seed:string;expanded:boolean;toggle:()=>void
+}){
+  const count=useFarm(state=>state.game.stock[seed]??0)
+  const name=label(lang,cropIndex[seed].name)
+  return <button className="seed-bag" data-empty={count===0} aria-expanded={expanded}
+    aria-controls={expanded?'seed-picker':undefined}
+    aria-label={tr(lang,'Seeds for ','ถุงเมล็ด ')+name}
+    aria-description={tr(lang,count+' available','มี '+count+' เมล็ด')+(count===0?' · '+tr(lang,'Out of this seed','เมล็ดชนิดนี้หมดแล้ว'):'')}
+    onClick={toggle}>
+    <span className="seed-bag-picture">
+      <SpriteIcon sprite="sack" className="seed-sack"/>
+      <SpriteIcon sprite={seed+'-2'} className="seed-bag-crop"/>
+    </span>
+    <strong className="seed-bag-count">{count.toLocaleString(lang)}</strong>
+  </button>
 })
 
 export const SeedTray=memo(function SeedTray({lang,seed,level,stock,choose}:{

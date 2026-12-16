@@ -185,7 +185,7 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   padding: 3px 5px;
 }
 .farm-dock button:first-child,.farm-dock button[aria-pressed="true"],.farm-dock button[aria-expanded="true"] { background: var(--leaf); color: var(--paper); }
-.farm-dock button:first-child[aria-expanded="true"] { box-shadow: inset 0 -3px var(--gold); }
+.farm-dock button:first-child[aria-pressed="true"] { box-shadow: inset 0 -3px var(--gold); }
 .farm-dock button svg,.farm-dock button .item-sprite { width: 23px; height: 23px; }
 .farm-more {
   z-index: 3;
@@ -197,6 +197,20 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 }
 .farm-more button { display: flex; align-items: center; gap: 9px; text-align: start; background: var(--paper); }
 .farm-more svg { margin: 0; color: var(--leaf); }
+.seed-bag {
+  position: relative; flex: none; width: 54px; min-height: 52px;
+  display: grid; place-items: center; padding: 1px 12px 2px 1px;
+  background: var(--cream); color: var(--ink); border: var(--frame); box-shadow: var(--raised);
+}
+.seed-bag-picture { position: relative; display: grid; place-items: center; }
+.seed-bag-picture .seed-sack { width: 35px; height: 39px; }
+.seed-bag-picture .seed-bag-crop { position: absolute; width: 19px; height: 22px; bottom: 6px; left: 50%; translate: -50% 0; }
+.seed-bag-count {
+  position: absolute; right: 2px; bottom: 4px; min-width: 18px; padding: 1px 3px;
+  border-radius: 5px; background: var(--forest); color: var(--paper); font-variant-numeric: tabular-nums;
+}
+.seed-bag[data-empty="true"] .seed-bag-count { background: var(--danger); }
+.seed-bag[aria-expanded="true"] { box-shadow: inset 0 -2px var(--edge), var(--raised); }
 .seed-picker {
   min-width: 0;
   max-width: 490px;
@@ -589,6 +603,7 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 }
 @media (max-width: 700px), (max-height: 370px) {
   .farm-dock button { min-width: 46px; }
+  .seed-hint svg { display: none; }
 }
 @media (max-height: 340px) {
   .sheet-body { padding: 5px; }
@@ -602,16 +617,27 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   .sheet .item-row > button { max-width: 48%; }
 }
 
-.farm-signs { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.farm-signs { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .farm-signs[hidden] { display: none; }
-.farm-quick {
+.farm-feed,.farm-product {
   position: absolute; inset: 0 auto auto 0; visibility: hidden; pointer-events: auto;
-  display: inline-flex; align-items: center; gap: 3px; height: var(--touch); padding-inline: 5px;
-  border: 1px solid var(--pine); background: var(--leaf); color: var(--paper);
-  box-shadow: var(--raised); white-space: nowrap; font-size: 12px;
+  display: inline-flex; align-items: center; gap: 4px; padding-inline: 6px;
+  min-height: var(--touch); touch-action: none; white-space: nowrap; font-size: 12px;
+  box-shadow: var(--raised);
 }
-.farm-quick[hidden] { display: none; }
-.farm-quick img { object-fit: contain; }
+.farm-sign { visibility: hidden; }
+.farm-feed { border: 1px solid var(--pine); background: var(--leaf); color: var(--paper); }
+.farm-product { border: var(--frame); border-radius: 14px; background: var(--cream); color: var(--ink); }
+.farm-product::after {
+  content: ''; position: absolute; bottom: -4px; left: calc(50% - 4px); width: 8px; height: 8px;
+  rotate: 45deg; background: inherit; border-right: var(--frame); border-bottom: var(--frame); pointer-events: none;
+}
+.farm-marker-stack { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.farm-marker-stack img { object-fit: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  .game[data-reduced="false"] .farm-product img { animation: product-bob 2.1s ease-in-out infinite; }
+}
+@keyframes product-bob { 50% { translate: 0 -2px; } }
 .farm-sign {
   position: absolute; top: 0; left: 0; pointer-events: auto;
   min-width: 0; min-height: 25px; max-width: 140px; padding: 2px 7px;
@@ -690,7 +716,6 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 }
 [data-reduced="true"] :is(.reward-flights,.sheet-exit) { display: none; }
 
-.farm-sign img { display: inline-block; object-fit: contain; margin-inline-start: 3px; vertical-align: middle; }
 
 .coast-content { display: grid; gap: 8px; }
 .coast-scene { position: relative; overflow: hidden; border-radius: 13px; border: 1px solid #b6ad85; background: #81bfc4; }

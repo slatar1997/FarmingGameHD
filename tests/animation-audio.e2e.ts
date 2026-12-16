@@ -71,7 +71,7 @@ test('shows bounded swipe effects, active machinery, collection and one delivery
   expect((await canvas.screenshot()).equals(active)).toBe(false)
   await page.clock.fastForward(31000)
   await expect(mill).toHaveAttribute('data-status','Ready')
-  await expect(mill.locator('img')).toBeVisible()
+  await expect(button(page,'Collect Chicken feed').locator('img')).toBeVisible()
   await shot(page,'844-machine-ready')
   await mill.click()
   await button(page,'Collect').click()

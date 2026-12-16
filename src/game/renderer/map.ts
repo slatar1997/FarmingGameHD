@@ -1,8 +1,9 @@
+import { crossedTiles, sampleSwipe, targetIntent, type FarmTarget } from './swipePath'
 import { publicAsset } from '../../publicAsset'
 import * as THREE from 'three'
 import atlas from '../../../public/assets/scene-atlas.json'
 import { animalPose, chickenPose, type AnimalMood } from './animalMotion'
-import { BuildingSigns, type QuickAction } from './buildingSigns'
+import { BuildingSigns, type MapMarker } from './buildingSigns'
 import { effectDuration, effectStyle, feedingDuration, machineMotion, type FarmEffect, type WorldEffect } from './sceneEffects'
 import { QuadBatch } from './quadBatch'
 import { CanvasMap, type DrawLayer, type Tint } from './canvasMap'
@@ -15,19 +16,19 @@ const lockedGrass=[4,6,7,8]
 const golden:Tint=[1,.84,.42,.74]
 const available:Tint=[.64,1,.68,.68]
 const invalid:Tint=[1,.35,.33,.68]
-export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; readyProduct?:string; quick?:QuickAction }
-export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean; pauseMotion?: boolean }
+export type MapSprite = Cell & { id: string; sprite: string; size?: number; offset?: Cell; ready?: boolean; readyOffset?: Cell; animalSlot?: number; label?: string; signAction?: string; pen?: boolean; status?: string; machine?: boolean; ground?: boolean; front?: boolean; scale?: number; species?:string; animalMood?:AnimalMood; penSize?:number; growing?:boolean; sway?:boolean; producing?:boolean; markers?:MapMarker[]; pickable?:boolean }
+export type MapFrame = { zones: number[]; objects: MapSprite[]; selected?: MapSprite; preview?: MapSprite & { valid: boolean }; signs?: boolean|'actions'; pauseMotion?: boolean }
 type TouchMode = 'browse' | 'plant' | 'place' | 'context' | 'blocked'
-type Sweep = 'plant' | 'harvest'
+type TileIntent = 'plant' | 'harvest'
+type Intent = TileIntent | 'feed' | 'collect'
+type Gesture = 'idle' | 'pending' | 'pan' | 'pinch' | 'ui' | 'held' | 'position' | Intent
 export type MapOptions = {
   select: (cell: Cell) => void
   inspect: (cell: Cell) => void
-  quick: (action:QuickAction['action'])=>void
+  activate: (target:FarmTarget)=>void
   position: (cell: Cell) => void
-  canHarvest: (cell: Cell) => boolean
-  harvest: (cell: Cell) => void
-  canPlant: (cell: Cell) => boolean
-  plant: (cell: Cell) => void
+  tileIntent: (cell:Cell)=>TileIntent|undefined
+  useTile: (intent:TileIntent,cell:Cell)=>void
   hold: (cell: Cell) => void
   mode: () => TouchMode
   status: (error?: string) => void
@@ -75,9 +76,14 @@ export class FarmMap {
   private last = -Infinity
   private pointers = new Map<number, Cell>()
   private origin?: Cell
-  private gesture: 'tap' | 'pan' | 'pinch' | Sweep | 'held' | 'position' = 'tap'
+  private gesture:Gesture='idle'
+  private input:HTMLElement
+  private surface?:HTMLElement
+  private startTarget?:FarmTarget
+  private cameraGesture=false
+  private skipClick=false
   private visited = new Set<string>()
-  private pendingSweep?: Sweep
+  private pendingSweep?:Intent
   private grab?: Cell
   private pulses=new Map<string,WorldEffect>()
   private feeds=new Map<string,number>()
@@ -118,14 +124,16 @@ export class FarmMap {
     }
     this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
-    this.signs=new BuildingSigns(host,options.inspect,options.quick,options.mode)
+    this.input=host.parentElement ?? host
+    this.signs=new BuildingSigns(host,options.inspect,options.activate,options.mode)
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(host)
-    this.canvas.addEventListener('pointerdown', this.down)
-    this.canvas.addEventListener('pointermove', this.move)
-    this.canvas.addEventListener('pointerup', this.finish)
-    this.canvas.addEventListener('pointercancel', this.finish)
-    this.canvas.addEventListener('lostpointercapture', this.finish)
+    this.input.addEventListener('pointerdown', this.down)
+    this.input.addEventListener('pointermove', this.move)
+    this.input.addEventListener('pointerup', this.finish)
+    this.input.addEventListener('pointercancel', this.finish)
+    this.input.addEventListener('lostpointercapture', this.finish)
+    this.input.addEventListener('click',this.filterClick,true)
     this.canvas.addEventListener('wheel', this.wheel, { passive: false })
     this.canvas.addEventListener('webglcontextlost', this.lost)
     this.canvas.addEventListener('webglcontextrestored', this.restored)
@@ -224,6 +232,11 @@ export class FarmMap {
   }
 
   zoomBy(factor: number) { this.zoomAt(factor, { x: this.width / 2, y: this.height / 2 }) }
+
+  refreshOverlays(){
+    this.signs.invalidateLayout()
+    this.invalidate()
+  }
 
   private clampCamera() {
     this.center = { x: clamp(this.center.x, -2300, 2300), y: clamp(this.center.y, 0, 2352) }
@@ -357,7 +370,7 @@ export class FarmMap {
       if(finished) this.options.productionReady()
     }
     this.landscape={...snapshot,objects}
-    if(changed) this.signs.update(objects.map(sprite=>sprite.machine
+    if(changed) this.signs.update(objects.map(sprite=>sprite.machine || sprite.markers?.some(marker=>marker.target.type==='collect')
       ? {...sprite,roof:(assets[sprite.sprite]?.anchor[1]??60)*((sprite.size??1)>=3?1.25:1)}
       : sprite))
     this.invalidate()
@@ -473,21 +486,60 @@ export class FarmMap {
   private wheel = (event: WheelEvent) => {
     if (this.options.mode() === 'blocked') return
     event.preventDefault()
+    if(this.pointers.size) return
     this.zoomAt(Math.exp(-event.deltaY * .0015), this.relative(event))
+  }
+
+  private targetAt(element:Element|null,surface:HTMLElement):FarmTarget|undefined {
+    const button=element?.closest<HTMLButtonElement>('button[data-farm-action],button[data-animal][data-action]')
+    if(!button || !surface.contains(button) || button.disabled) return
+    const id=button.dataset.farmTarget??button.dataset.animal
+    const type=button.dataset.farmAction??button.dataset.action
+    if(id && (type==='feed'||type==='feedPet'||type==='collectAnimal'||type==='collect')) return {type,id}
+  }
+
+  private filterClick=(event:MouseEvent)=>{
+    if(!this.skipClick || !event.detail ||
+      !(event.target as Element)?.closest?.('button[data-farm-action],button[data-animal][data-action]')) return
+    this.skipClick=false
+    event.stopPropagation()
+    event.preventDefault()
   }
 
   private down = (event: PointerEvent) => {
     if (event.button !== 0 || this.options.mode() === 'blocked') return
+    if(!this.pointers.size) this.skipClick=false
+    const hit=event.target as HTMLElement
+    const sheet=hit.closest<HTMLElement>('.animal-actions')
+    const surface=sheet??this.host
+    const target=this.targetAt(hit,surface)
+    const mapHit=hit===this.canvas || (this.host.contains(hit) && Boolean(target))
+    const sheetHit=Boolean(sheet && target)
     const point = this.relative(event)
-    this.canvas.setPointerCapture(event.pointerId)
+    if(!mapHit && !sheetHit && !this.pointers.size){
+      if(event.pointerType==='touch'){
+        this.pointers.set(event.pointerId,point)
+        this.gesture='ui'
+      }
+      return
+    }
     this.pointers.set(event.pointerId, point)
     this.clearHold()
     if (this.pointers.size > 1) {
-      this.gesture = 'pinch'
+      const pinch=this.cameraGesture && mapHit
+      this.gesture=pinch?'pinch':'ui'
+      this.skipClick=!pinch
+      if(pinch || this.cameraGesture) this.input.setPointerCapture(event.pointerId)
       return
     }
+    this.surface=surface
+    this.cameraGesture=mapHit
+    this.startTarget=target
+    if(mapHit && target) this.signs.holdMarker(hit)
+    // Capture on a stable surface: an action can remove the originating bubble.
+    this.input.setPointerCapture(event.pointerId)
     this.origin = point
-    this.gesture = 'tap'
+    this.gesture = 'pending'
     this.visited.clear()
     const mode = this.options.mode()
     const cell = unproject(this.world(point))
@@ -497,63 +549,85 @@ export class FarmMap {
       const x=cell.x-preview.x,y=cell.y-preview.y,size=preview.size??1
       if(x>=0 && y>=0 && x<size && y<size) this.grab={x,y}
     }
-    this.pendingSweep = mode === 'plant' && this.options.canPlant(cell) ? 'plant'
-      : mode === 'browse' && this.options.canHarvest(cell) ? 'harvest' : undefined
-    if (mode === 'browse' && !this.pendingSweep) this.holdTimer = window.setTimeout(() => {
-      if (this.gesture !== 'tap' || this.options.mode() !== 'browse') return
+    this.pendingSweep=target ? targetIntent(target) :
+      mode==='plant'||mode==='browse' ? this.options.tileIntent(cell) : undefined
+    if (mapHit && mode === 'browse' && !this.pendingSweep) this.holdTimer = window.setTimeout(() => {
+      if (this.gesture !== 'pending' || this.options.mode() !== 'browse') return
       this.gesture = 'held'
-      this.options.hold(unproject(this.world(point)))
+      this.options.hold(cell)
     }, 480)
   }
 
   private move = (event: PointerEvent) => {
-    const previous = this.pointers.get(event.pointerId)
-    if (!previous || this.options.mode() === 'blocked') return
-    const point = this.relative(event)
-    this.pointers.set(event.pointerId, point)
-    if (this.pointers.size === 2 && this.gesture === 'pinch') {
-      const other = [...this.pointers.entries()].find(([id]) => id !== event.pointerId)![1]
-      const mid = { x: (point.x+other.x)/2, y: (point.y+other.y)/2 }
-      this.pan((point.x-previous.x)/2, (point.y-previous.y)/2)
-      const from = Math.hypot(previous.x-other.x, previous.y-other.y)
-      const to = Math.hypot(point.x-other.x, point.y-other.y)
-      if (from > 1) this.zoomAt(to/from, mid)
+    if (!this.pointers.has(event.pointerId) || this.options.mode() === 'blocked') return
+    const samples=event.getCoalescedEvents?.()??[]
+    const rect=this.canvas.getBoundingClientRect()
+    for(const sample of samples) this.advance(event.pointerId,{x:sample.clientX-rect.left,y:sample.clientY-rect.top})
+    this.advance(event.pointerId,{x:event.clientX-rect.left,y:event.clientY-rect.top})
+  }
+
+  private advance(pointer:number,point:Cell) {
+    const previous=this.pointers.get(pointer)
+    if(!previous || (point.x===previous.x && point.y===previous.y)) return
+    this.pointers.set(pointer,point)
+    if (this.gesture==='pinch' && this.pointers.size===2) {
+      const other=[...this.pointers.entries()].find(([id])=>id!==pointer)![1]
+      const mid={x:(point.x+other.x)/2,y:(point.y+other.y)/2}
+      const from=Math.hypot(previous.x-other.x,previous.y-other.y)
+      const to=Math.hypot(point.x-other.x,point.y-other.y)
+      this.pan((point.x-previous.x)/2,(point.y-previous.y)/2)
+      if(from>1) this.zoomAt(to/from,mid)
       return
     }
-    if (this.gesture === 'pinch' || this.gesture === 'held' || this.pointers.size !== 1) return
-    if (this.gesture === 'tap' && this.origin && Math.hypot(point.x-this.origin.x, point.y-this.origin.y) >= 8) {
+    if(this.pointers.size!==1 || this.gesture==='pinch' || this.gesture==='held' || this.gesture==='ui') return
+    if(this.gesture==='pending'){
+      if(!this.origin || Math.hypot(point.x-this.origin.x,point.y-this.origin.y)<8) return
       this.clearHold()
-      this.gesture = this.grab ? 'position' : this.pendingSweep ?? 'pan'
-      if (this.gesture === 'plant' || this.gesture === 'harvest') {
-        this.visit(this.origin)
-        this.sweepBetween(this.origin, point)
+      this.gesture=this.grab?'position':this.pendingSweep??'pan'
+      const intent=this.actionGesture()
+      if(intent){
+        if(this.startTarget) this.visitTarget(intent,this.startTarget)
+        this.sweepBetween(intent,this.origin,point)
         return
       }
     }
-    if (this.gesture === 'position') this.position(point)
-    if (this.gesture === 'pan') this.pan(point.x-previous.x, point.y-previous.y)
-    if (this.gesture === 'plant' || this.gesture === 'harvest') this.sweepBetween(previous,point)
+    if(this.gesture==='position' && this.grab){
+      const cell=unproject(this.world(point))
+      this.options.position({x:cell.x-this.grab.x,y:cell.y-this.grab.y})
+    }
+    if(this.gesture==='pan') this.pan(point.x-previous.x,point.y-previous.y)
+    const intent=this.actionGesture()
+    if(intent) this.sweepBetween(intent,previous,point)
   }
 
-  private position(point:Cell) {
-    if (!this.grab) return
-    const cell=unproject(this.world(point))
-    const target={x:cell.x-this.grab.x,y:cell.y-this.grab.y}
-    this.options.position(target)
+  private actionGesture():Intent|undefined{
+    const state=this.gesture
+    if(state==='plant'||state==='harvest'||state==='feed'||state==='collect') return state
   }
 
-  private sweepBetween(from: Cell, to: Cell) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/(12*this.zoom)))
-    for (let i=1; i<=steps; i++) this.visit({x:from.x+(to.x-from.x)*i/steps,y:from.y+(to.y-from.y)*i/steps})
+  private sweepBetween(intent:Intent,from:Cell,to:Cell) {
+    if(intent==='plant'||intent==='harvest'){
+      crossedTiles(this.world(from),this.world(to),cell=>{
+        const key=cellKey(cell)
+        if(this.visited.has(key)) return
+        this.visited.add(key)
+        this.options.useTile(intent,cell)
+      })
+    }else if(this.surface){
+      const surface=this.surface
+      const rect=this.canvas.getBoundingClientRect()
+      sampleSwipe(from,to,8,point=>{
+        const target=this.targetAt(document.elementFromPoint(rect.left+point.x,rect.top+point.y),surface)
+        if(target) this.visitTarget(intent,target)
+      })
+    }
   }
 
-  private visit(point: Cell) {
-    const cell = unproject(this.world(point))
-    const key = cellKey(cell)
-    if (this.visited.has(key)) return
+  private visitTarget(intent:Intent,target:FarmTarget){
+    const key=target.type+':'+target.id
+    if(targetIntent(target)!==intent || this.visited.has(key)) return
     this.visited.add(key)
-    if (this.gesture === 'harvest') this.options.harvest(cell)
-    else this.options.plant(cell)
+    this.options.activate(target)
   }
 
   private pan(dx: number, dy: number) {
@@ -562,33 +636,39 @@ export class FarmMap {
     this.invalidate()
   }
 
-  private finish = (event: PointerEvent) => {
-    const previous = this.pointers.get(event.pointerId)
-    if (!previous) return
-    this.pointers.delete(event.pointerId)
+  private finish = (event:PointerEvent) => {
+    if(!this.pointers.has(event.pointerId)) return
     this.clearHold()
-    if (event.type === 'pointerup' && this.options.mode() !== 'blocked') {
-      const point = this.relative(event)
-      if (this.gesture === 'plant' || this.gesture === 'harvest') this.sweepBetween(previous,point)
-      if (this.gesture === 'position') this.position(point)
-      if (this.gesture === 'tap' && this.origin && Math.hypot(point.x-this.origin.x,point.y-this.origin.y)<8) {
-        const start=unproject(this.world(this.origin))
-        const end=unproject(this.world(point))
-        if (start.x===end.x && start.y===end.y) this.options.select(start)
+    if(event.type==='pointerup' && this.options.mode()!=='blocked'){
+      const point=this.relative(event)
+      this.advance(event.pointerId,point)
+      if(this.gesture==='pending' && this.origin){
+        if(this.startTarget) this.options.activate(this.startTarget)
+        else this.options.select(unproject(this.world(this.origin)))
       }
     }
-    if (!this.pointers.size) this.cancelGesture()
+    if(this.startTarget) this.skipClick=true
+    this.pointers.delete(event.pointerId)
+    if(!this.pointers.size) this.cancelGesture()
   }
 
   private clearHold() { clearTimeout(this.holdTimer) }
 
   cancelGesture() {
     this.clearHold()
+    const active=[...this.pointers.keys()]
     this.pointers.clear()
+    for(const pointer of active){
+      if(this.input.hasPointerCapture(pointer)) this.input.releasePointerCapture(pointer)
+    }
+    this.signs.releaseMarker()
+    this.surface=undefined
+    this.startTarget=undefined
+    this.cameraGesture=false
     this.origin = undefined
     this.grab = undefined
     this.pendingSweep = undefined
-    this.gesture = 'tap'
+    this.gesture = 'idle'
   }
 
   dispose() {
@@ -597,6 +677,12 @@ export class FarmMap {
     clearTimeout(this.animationTimer)
     this.cancelGesture()
     this.observer.disconnect()
+    this.input.removeEventListener('pointerdown',this.down)
+    this.input.removeEventListener('pointermove',this.move)
+    this.input.removeEventListener('pointerup',this.finish)
+    this.input.removeEventListener('pointercancel',this.finish)
+    this.input.removeEventListener('lostpointercapture',this.finish)
+    this.input.removeEventListener('click',this.filterClick,true)
     document.removeEventListener('visibilitychange', this.visibility)
     this.canvas.removeEventListener('webglcontextlost',this.lost)
     this.canvas.removeEventListener('webglcontextrestored',this.restored)

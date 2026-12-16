@@ -4,7 +4,6 @@ import { type Action } from '../game/core/actions'
 import { adjacentZone } from '../game/core/grid'
 import { canRecover } from '../game/core/management'
 import { capacity, clock, expansionCosts, expansionLevels, hasStock, quantity, queueCosts, queueLevels, stockUsed, warehouseCosts, warehouseLevels, warehouseTiers, xpToNext, type FarmObject, type Game } from '../game/core/state'
-import { AnimalSweep } from './AnimalSweep'
 import { CoinAction, Trade } from './Trade'
 import { useFarm } from '../store/farm'
 import { Icon } from './icons'
@@ -361,7 +360,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
         onClick={()=>{for(const animal of readyAnimals.slice(0,free)) if(!send({type:'collectAnimal',animal:animal.id})) break}}>
         {tr(lang,'Collect ready products','เก็บผลิตผลที่พร้อม')} · {Math.min(readyAnimals.length,free)}/{readyAnimals.length}
       </button>}
-      <AnimalSweep send={send}>{herd.map((animal,index)=>{
+      <section className="animal-actions">{herd.map((animal,index)=>{
         const species=animalIndex[animal.species]
         const ready=animal.ready!==undefined && animal.ready<=time
         const hungry=animal.ready===undefined
@@ -379,7 +378,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
           <button data-animal={animal.id} data-action={action} disabled={ready?free===0:animal.ready!==undefined||!quantity(game,species.feed)}
             onClick={()=>send({type:action,animal:animal.id})}>{ready?tr(lang,'Collect','เก็บ'):tr(lang,'Feed','ให้อาหาร')}</button>
         </Row>
-      })}</AnimalSweep>
+      })}</section>
       <h3>{tr(lang,'Add animals','ซื้อสัตว์เพิ่ม')}</h3>
       {animals.filter(animal=>animal.shelter===row.id).map(animal=><Row key={animal.id} name={label(lang,animal.name)} sprite={animal.id+'-0'}
         detail={<>{animal.cost.toLocaleString(lang)} {tr(lang,'coins','เหรียญ')} · {tr(lang,'Level ','ระดับ ')}{animal.level}
@@ -401,7 +400,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
     {row.kind==='pet_shelter' && <>
       <div className="section-caption"><h3>{tr(lang,'Your pets','สัตว์เลี้ยงของคุณ')}</h3><strong>{herd.length}/4</strong></div>
       {herd.length===0&&<p className="empty">{tr(lang,'Choose a pet below to adopt.','เลือกสัตว์เลี้ยงด้านล่างเพื่อรับเลี้ยง')}</p>}
-      <AnimalSweep send={send}>{herd.map((animal,index)=>{
+      <section className="animal-actions">{herd.map((animal,index)=>{
         const pet=petIndex[animal.species]
         const waiting=animal.petFed===undefined?0:animal.petFed+21600000-time
         const lastCare=Math.max(animal.petFed??-Infinity,animal.petPlayed??-Infinity)
@@ -422,7 +421,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
           </div>
         </Row>
       })}
-      </AnimalSweep>
+      </section>
       <h3>{tr(lang,'Adopt a pet','รับสัตว์เลี้ยง')}</h3>
       {pets.map(pet=><Row key={pet.id} sprite={pet.id+'-0'} name={label(lang,pet.name)} detail={pet.cost+' '+tr(lang,'coins','เหรียญ')+' · '+tr(lang,'Level ','ระดับ ')+pet.level}>
         <CoinAction lang={lang} text={tr(lang,'Adopt','รับเลี้ยง')} price={pet.cost}
