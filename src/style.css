@@ -685,6 +685,15 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   content: ''; position: absolute; bottom: calc(var(--face-inset) - 4px); left: calc(50% - 4px); width: 8px; height: 8px;
   rotate: 45deg; z-index: -1; background: var(--cream); border-right: var(--frame); border-bottom: var(--frame); pointer-events: none;
 }
+.farm-crop-bubble {
+  --face-inset: 0px;
+  min-width: clamp(26px,calc(32px * var(--bubble-scale,1)),38px);
+  min-height: clamp(26px,calc(32px * var(--bubble-scale,1)),38px);
+  padding: 2px;
+  border-radius: 10px;
+}
+.farm-crop-bubble[data-below]::after { top: -4px; bottom: auto; rotate: 225deg; }
+.farm-crop-bubble .farm-marker-stack img { width: clamp(18px,calc(22px * var(--bubble-scale,1)),26px); height: auto; aspect-ratio: 1; }
 .farm-marker-stack { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .farm-marker-stack img { object-fit: contain; }
 @media (prefers-reduced-motion: no-preference) {

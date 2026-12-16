@@ -1,6 +1,6 @@
 import { spritePath } from '../../data/spritePaths'
 import { publicAsset } from '../../publicAsset'
-import { project, tileHeight, tileWidth, type Cell } from '../core/grid'
+import { project, unproject, tileHeight, tileWidth, type Cell } from '../core/grid'
 import type { FarmTarget } from './swipePath'
 
 export type MapMarker = {
@@ -9,6 +9,7 @@ export type MapMarker = {
   description?:string
   text?:string
   slot?:number
+  crop?:boolean
   items:{sprite:string; count?:number}[]
 }
 type Building = Cell & { id:string; size?:number; label?:string; signAction?:string; pen?:boolean; status?:string; roof?:number; markers?:MapMarker[]; pickable?:boolean }
@@ -141,6 +142,7 @@ export class BuildingSigns {
         if(entry?.content===content) continue
         if(!entry){
           const element=button(marker.target.type==='collect'?'farm-product':'farm-feed')
+          if(marker.crop) element.classList.add('farm-crop-bubble')
           entry={button:element,marker,content,width:0,height:0}
           element.dataset.farmAction=marker.target.type
           element.dataset.farmTarget=marker.target.id
@@ -246,7 +248,7 @@ export class BuildingSigns {
     // Ready outputs get first choice of the space above their building or tree.
     for(const {building,markers} of signs){
       const output=markers.get('collect:'+building.id)
-      if(!output) continue
+      if(!output || output.marker.crop) continue
       const point=at(building)
       const roof=(building.roof??52)*zoom
       const shown=place(output,point,(w,h)=>{
@@ -269,6 +271,27 @@ export class BuildingSigns {
         output.button.setAttribute('aria-hidden','true')
         if(shown) output.button.tabIndex=-1
       }else output.button.removeAttribute('aria-hidden')
+    }
+    // Keep ready crops near their tiles after placing machine and livestock outputs.
+    // A dense or culled plot still has its on-map ready marker and harvest target.
+    for(const {building,markers} of signs){
+      const output=markers.get('collect:'+building.id)
+      if(!output?.marker.crop) continue
+      const point=at(building)
+      const badge=place(output,point,(w,h)=>{
+        const x=point.x-w/2, y=point.y-18*zoom-h
+        const preferred=[{x:x-8,y},{x:x+8,y},{x,y:point.y-h-13},{x:x-18,y:y-10},{x:x+18,y:y-10}]
+        for(const dy of [12,-18,26,-33,48]){
+          for(const dx of [0,-24,24,-36,36]) preferred.push({x:x+dx,y:y+dy})
+        }
+        return preferred.filter(({x,y})=>{
+          if(y+h>point.y-5 && y<point.y+5) return false
+          const world={x:center.x+(x+w/2-width/2)/zoom,y:center.y+(y+h/2-height/2)/zoom}
+          const tile=project(unproject(world))
+          return Math.hypot(world.x-tile.x,world.y-tile.y)>=9
+        })
+      },interactive,building.id)
+      output.button.toggleAttribute('data-below',!!badge&&badge.top>=point.y)
     }
     for(const {name,building,markers} of signs){
       const point=at(building)

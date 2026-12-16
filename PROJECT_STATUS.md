@@ -194,3 +194,8 @@ The planting tray lists available seeds and stock. Select a seed once, then tap 
 - The verified update moved from `mxpr2e3e-c49758b5` to `mxprbkj0-76164e8b` under `/FarmingGameHD/`. The test retained Farm 2, its active ID and 523 coins through a single application reload and a second offline reload. It also exercised missing metadata, a stale cached response, an interrupted asset transfer, a failed save, retries and outdated precache cleanup.
 - Vitest passed 43/43. The full Chromium regression passed 59/59. An eleven-case follow-up covered the unusable-save recovery choices, export, aborted switching and fresh browser process. The final two focused cases passed after the compact layout adjustment, including the actual Pages release artifact and its update. See the [settings and recovery captures](docs/save-update-qa.jpg).
 - The checked Pages release archive contains build `mxprbkj0-76164e8b`. Production publication is pending approval.
+
+## Ripe crop bubbles
+
+- Mature field crops show compact crop-icon bubbles with a Thai or English harvest label and the actual yield in the accessibility description. Players can tap a bubble or swipe between bubbles to harvest. Direct plot swipes and camera gestures still work. Crowded plots retain their existing on-map ready marker when there is insufficient room for a bubble.
+- Verified that bubbles appear when crops mature, disappear after a successful harvest, and place three two-unit wheat harvests in the warehouse at 568×320. The targeted Chromium touch suite passed 12/12. Vitest passed 43/43. The production and Pages builds passed. Build `mxpxeznv-2de9a6fb` is prepared for Pages and has not been published.

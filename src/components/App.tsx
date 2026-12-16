@@ -1,4 +1,4 @@
-import { animalYield, climateAt } from '../game/core/climate'
+import { animalYield, climateAt, cropYield } from '../game/core/climate'
 import { naturalTrees, treeAt, treeById, treePresent, woodYield } from '../game/core/trees'
 import { ClimateDetails, climateName } from './ClimateUI'
 import type { FarmTarget } from '../game/renderer/swipePath'
@@ -241,6 +241,18 @@ export function App() {
           items:contents.map(([id,count])=>({sprite:goodIndex[id].sprite,count})),
         })
       }
+      const plant=object.plant
+      if(plant && plant.ready<=sceneTime){
+        const good=goodIndex[plant.crop]
+        const name=label(lang,good.name)
+        markers.push({
+          target:{type:'collect',id:object.id},
+          crop:true,
+          label:tr(lang,'Harvest ','เก็บเกี่ยว ')+name,
+          description:name+' ×'+cropYield(plant,object.id),
+          items:[{sprite:good.sprite}],
+        })
+      }
       if(row.kind==='shelter') for(const [index,animal] of herd.entries()){
         const feed=animalIndex[animal.species].feed
         if(animal.ready!==undefined || !quantity(game,feed)) continue
@@ -255,8 +267,7 @@ export function App() {
       sprites.push({id:object.id,x:object.x,y:object.y,size:row.size,sprite,machine:row.kind==='machine',producing,ground:path,sway:row.kind==='orchard'||row.sprite==='flower',
         pickable:row.kind!=='decoration',label:named?label(lang,row.name):undefined,status,markers:markers.length?markers:undefined,signAction:named?tr(lang,'Inspect ','ดูอาคาร ')+label(lang,row.name):undefined,pen,ready:(object.jobs[0]?.end??Infinity)<=sceneTime || (object.ready??Infinity)<=sceneTime})
       if(pen) sprites.push({id:object.id+'-front',x:object.x,y:object.y,size:row.size,sprite:row.sprite+'-front',front:true})
-      if(object.plant){
-        const plant=object.plant
+      if(plant){
         const stage=sceneTime>=plant.ready?2:sceneTime>=plant.planted+(plant.ready-plant.planted)*.33?1:0
         sprites.push({id:object.id+'-crop',x:object.x,y:object.y,sprite:plant.crop+'-'+stage,growing:true,ready:stage===2,readyOffset:{x:0,y:-15}})
       }
@@ -417,7 +428,9 @@ export function App() {
     const object=latest.objects.find(item=>item.id===target.id)
     if(!object) return
     const kind=buildingIndex[object.definition].kind
-    if(kind==='orchard'){
+    if(object.plant){
+      if(object.plant.ready<=time) send({type:'harvest',plot:object.id})
+    }else if(kind==='orchard'){
       if((object.ready??Infinity)<=time) send({type:'collectFruit',object:object.id})
     }else if(kind==='machine'){
       let collected=false

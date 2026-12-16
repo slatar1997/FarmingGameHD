@@ -528,10 +528,17 @@ export class FarmMap {
     const hit=event.target as HTMLElement
     const sheet=hit.closest<HTMLElement>('.animal-actions')
     const surface=sheet??this.host
-    const target=this.targetAt(hit,surface)
-    const mapHit=hit===this.canvas || (this.host.contains(hit) && Boolean(target))
+    const marker=this.targetAt(hit,surface)
+    const point=this.relative(event)
+    const world=this.world(point)
+    const cell=unproject(world)
+    const center=project(cell)
+    // A crop badge can overhang an adjacent tile. Keep tile centers available
+    // for starting the original farm gestures, including panning from bare ground.
+    const tileCenter=marker && hit.closest('.farm-crop-bubble') && Math.hypot(world.x-center.x,world.y-center.y)<7
+    const target=tileCenter?undefined:marker
+    const mapHit=hit===this.canvas || (this.host.contains(hit) && Boolean(marker))
     const sheetHit=Boolean(sheet && target)
-    const point = this.relative(event)
     if(!mapHit && !sheetHit && !this.pointers.size){
       if(event.pointerType==='touch'){
         this.pointers.set(event.pointerId,point)
@@ -558,7 +565,6 @@ export class FarmMap {
     this.gesture = 'pending'
     this.visited.clear()
     const mode = this.options.mode()
-    const cell = unproject(this.world(point))
     const preview=this.landscape.preview
     this.grab=undefined
     if(mode==='place' && preview){
