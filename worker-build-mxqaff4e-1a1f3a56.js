@@ -1,0 +1,1 @@
+self.addEventListener('message', event => { if(event.data?.type === 'FARM_BUILD') event.ports[0]?.postMessage({"version":"0.3.8","id":"mxqaff4e-1a1f3a56"}); });
