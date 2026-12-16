@@ -6,7 +6,7 @@ import { applyUpdate, checkForUpdates, runningBuild, useOffline } from '../stora
 import { exportSave, flushSave, loadSave, newSave, playInThisTab, replaceSave, restoreBackup, useSaves, type SaveInfo } from '../storage/saves'
 import { parseSave } from '../storage/validate'
 import { RecoveryChoices } from './SaveRecovery'
-import { Status } from './GameUI'
+import { Sheet, Status } from './GameUI'
 import { label, tr, type Locale } from './labels'
 
 export function Settings({value,change,close,enterGame}:{value:Preferences;change:(next:Preferences)=>void;close:()=>void;enterGame:()=>void}){
@@ -226,7 +226,7 @@ const errors:Record<NonNullable<UpdateState['issue']>,readonly [string,string]>=
 }
 const updateBusy=(status:UpdateState['status'])=>['checking','saving','downloading','applying','restoring'].includes(status)
 function updateMessage(state:UpdateState,lang:Locale){
-  return label(lang,updateNames[state.status])+(state.status==='failed'&&state.issue?' '+label(lang,errors[state.issue]):'')
+  return label(lang,updateNames[state.status==='idle'&&state.available?'available':state.status])+(state.status==='failed'&&state.issue?' '+label(lang,errors[state.issue]):'')
 }
 
 function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
@@ -258,6 +258,64 @@ function GameUpdate({lang,disabled}:{lang:Locale;disabled:boolean}){
       {state.ready?tr(lang,'Ready to play offline','พร้อมเล่นออฟไลน์'):state.error?tr(lang,'Offline cache unavailable','แคชออฟไลน์ใช้ไม่ได้'):tr(lang,'Preparing offline play…','กำลังเตรียมโหมดออฟไลน์…')}
     </Status>
   </section>
+}
+
+const dismissedUpdatesKey='farm-village/later-builds'
+const dismissedUpdates=new Set<string>()
+try{
+  const values:unknown=JSON.parse(sessionStorage.getItem(dismissedUpdatesKey)??'[]')
+  if(Array.isArray(values)) for(const id of values) if(typeof id==='string') dismissedUpdates.add(id)
+}catch{ /* The in-memory list still covers the current game session. */ }
+
+export function useUpdateOffer(eligible:boolean){
+  const available=useOffline(state=>state.available)
+  const [offer,setOffer]=useState<typeof available>()
+  useEffect(()=>{
+    if(!available){setOffer(undefined);return}
+    if(offer&&offer.id!==available.id){setOffer(available);return}
+    if(offer||!eligible||dismissedUpdates.has(available.id)) return
+    // Let the pointer-up and its associated click complete before opening the panel.
+    const timer=window.setTimeout(()=>setOffer(available),100)
+    return ()=>window.clearTimeout(timer)
+  },[eligible,available,offer])
+  function later(){
+    if(!offer) return
+    dismissedUpdates.add(offer.id)
+    try{sessionStorage.setItem(dismissedUpdatesKey,JSON.stringify([...dismissedUpdates]))}catch{ /* Keep the in-memory list. */ }
+    useOffline.setState(state=>['failed','offline'].includes(state.status)?{status:'idle',issue:undefined}:{})
+    setOffer(undefined)
+  }
+  return {offer,later}
+}
+
+export function UpdatePopup({lang,offer,later,fallbackFocus}:{
+  lang:Locale;offer:NonNullable<UpdateState['available']>;later:()=>void;fallbackFocus:()=>HTMLElement|null
+}){
+  const state=useOffline()
+  const saves=useSaves()
+  const busy=updateBusy(state.status)
+  const failed=state.status==='failed'||state.status==='offline'
+  const canUpdate=saves.hydrated&&saves.canManage&&!saves.busy
+  return <div className="update-overlay">
+    <Sheet lang={lang} title={tr(lang,'Update Available','มีอัปเดตใหม่')} modal locked={busy} icon="settings"
+      close={later} fallbackFocus={fallbackFocus}
+      footer={<div className="actions">
+        <button className="secondary" disabled={busy} onClick={later}>
+          {failed?tr(lang,'Cancel','ยกเลิก'):tr(lang,'Later','ไว้ทีหลัง')}
+        </button>
+        {saves.status==='read-only'&&<button onClick={()=>void playInThisTab()}>{tr(lang,'Play in this tab','เล่นในแท็บนี้')}</button>}
+        <button disabled={busy||!canUpdate} onClick={()=>void applyUpdate()}>
+          {failed?tr(lang,'Retry','ลองอีกครั้ง'):tr(lang,'Update Now','อัปเดตตอนนี้')}
+        </button>
+      </div>}>
+      <dl className="update-versions">
+        <div><dt>{tr(lang,'Current version','เวอร์ชันปัจจุบัน')}</dt><dd>v{runningBuild.version} <small>{runningBuild.id}</small></dd></div>
+        <div><dt>{tr(lang,'Available version','เวอร์ชันใหม่')}</dt><dd>v{offer.version} <small>{offer.id}</small></dd></div>
+      </dl>
+      <p>{tr(lang,'Your farm will be saved and backed up before the update.','เกมจะบันทึกและสำรองฟาร์มก่อนอัปเดต')}</p>
+      <p role="status" aria-live="polite">{(busy||failed)&&updateMessage(state,lang)}</p>
+    </Sheet>
+  </div>
 }
 
 export function UpdateNotice({lang}:{lang:Locale}){

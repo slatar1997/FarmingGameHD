@@ -13,6 +13,29 @@ type Receipt={build:string;save:string}
 const receiptKey='farm-village/update'
 let registration:Promise<ServiceWorkerRegistration>|undefined
 let requested=false
+let checking:Promise<void>|undefined
+let showCheckResult=false
+let automaticChecksStarted=false
+let automaticCheckTimer:number|undefined
+let lastCheck=0
+const updateInterval=300_000
+
+function scheduleUpdateCheck(){
+  if(document.hidden||!navigator.onLine||automaticCheckTimer!==undefined||requested) return
+  automaticCheckTimer=window.setTimeout(()=>{
+    automaticCheckTimer=undefined
+    if(!document.hidden&&navigator.onLine) void checkForUpdates(true)
+  },Math.max(100,Math.min(1000,1000-(Date.now()-lastCheck))))
+}
+
+function startAutomaticChecks(){
+  if(automaticChecksStarted) return
+  automaticChecksStarted=true
+  window.setInterval(scheduleUpdateCheck,updateInterval)
+  window.addEventListener('online',scheduleUpdateCheck)
+  document.addEventListener('visibilitychange',scheduleUpdateCheck)
+  scheduleUpdateCheck()
+}
 
 function buildRecord(value:unknown):Build|undefined{
   if(!value||typeof value!=='object') return
@@ -51,9 +74,13 @@ export function startOffline(){
     const show=()=>{void showWorkers(reg)}
     navigator.serviceWorker.addEventListener('controllerchange',show)
     reg.addEventListener('updatefound',()=>{
-      reg.installing?.addEventListener('statechange',show)
+      reg.installing?.addEventListener('statechange',()=>{
+        show()
+        if(reg.waiting) scheduleUpdateCheck()
+      })
     })
     show()
+    startAutomaticChecks()
   }).catch(()=>{
     registration=undefined
     useOffline.setState({error:true})
@@ -64,30 +91,55 @@ async function publishedBuild(){
   const url=new URL(import.meta.env.BASE_URL+'version.json',location.origin)
   // A distinct URL defeats stale HTTP responses. The SW intentionally excludes this file.
   url.searchParams.set('check',crypto.randomUUID())
-  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)})
-  if(response.status===404) return undefined
-  if(!response.ok) throw Error('Could not read published version')
-  const build=buildRecord(await response.json())
-  if(!build) throw Error('Invalid published version metadata')
-  return build
+  const controller=new AbortController()
+  const timeout=window.setTimeout(()=>controller.abort(),12000)
+  try {
+    const response=await fetch(url,{cache:'no-store',signal:controller.signal})
+    if(response.status===404) return undefined
+    if(!response.ok) throw Error('Could not read published version')
+    const build=buildRecord(await response.json())
+    if(!build) throw Error('Invalid published version metadata')
+    return build
+  } finally {window.clearTimeout(timeout)}
 }
 
 function updateState(status:UpdateStatus,issue?:Issue){
   useOffline.setState({status,issue})
 }
 
-export async function checkForUpdates(){
+function isNewerBuild(build:Build){
+  if(build.id===runningBuild.id) return false
+  const timestamp=(id:string)=>{
+    const match=/^([a-z0-9]+)-[a-f0-9]{8}$/.exec(id)
+    return match?Number.parseInt(match[1],36):undefined
+  }
+  const current=timestamp(runningBuild.id), published=timestamp(build.id)
+  return published===undefined||current===undefined||published>=current
+}
+
+export function checkForUpdates(automatic=false){
   if(requested) return
-  requested=true
-  updateState('checking')
-  try{
-    const build=await publishedBuild()
-    useOffline.setState({available:build?.id===runningBuild.id?undefined:build})
-    updateState(!build?'unpublished':build.id===runningBuild.id?'latest':'available')
-  }catch{
-    useOffline.setState({available:undefined})
-    updateState(navigator.onLine?'failed':'offline','metadata')
-  }finally{requested=false}
+  if(!automatic){
+    showCheckResult=true
+    updateState('checking')
+  }
+  if(checking) return checking
+  lastCheck=Date.now()
+  checking=publishedBuild().then(build=>{
+    if(requested) return
+    const available=build&&isNewerBuild(build)?build:undefined
+    useOffline.setState(state=>({available:available?.id===state.available?.id?state.available:available}))
+    if(showCheckResult) updateState(!build?'unpublished':available?'available':'latest')
+  }).catch(()=>{
+    if(showCheckResult&&!requested){
+      useOffline.setState({available:undefined})
+      updateState(navigator.onLine?'failed':'offline','metadata')
+    }
+  }).finally(()=>{
+    checking=undefined
+    showCheckResult=false
+  })
+  return checking
 }
 
 function waitForWorker(reg:ServiceWorkerRegistration,build:Build){
@@ -178,8 +230,9 @@ export async function applyUpdate(){
     locked=true
     issue='metadata'
     updateState('checking')
+    await checking
     const latest=await publishedBuild()
-    if(!latest||latest.id===runningBuild.id){
+    if(!latest||!isNewerBuild(latest)){
       useOffline.setState({available:undefined})
       updateState(latest?'latest':'unpublished')
       releaseSave()

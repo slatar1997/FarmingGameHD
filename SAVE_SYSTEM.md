@@ -27,6 +27,8 @@ Each production build emits its compiled ID, a scoped worker identity script and
 
 Applying an update freezes commands and writes the validated active save and a dedicated pre-update checkpoint in one IndexedDB transaction. It reads both back and verifies their content and farm ID before checking the published build again. After the matching worker is ready, the app stores the expected build and farm IDs in a session receipt, requests activation and reloads once after the matching controller takes over. Startup checks the receipt before allowing gameplay or autosave. A mismatched farm opens recovery and the receipt retains the expected ID across refreshes. A failed download, activation or storage write surfaces a specific error and leaves existing records available for retry or recovery.
 
+The game also checks fresh metadata when it opens, every five minutes while active and online, on return to the foreground, and when connectivity returns. The update prompt waits until the active interaction finishes. **Later** remembers the build for the current tab session, and Settings still offers the update. **Update Now** uses the same verified checkpoint and activation workflow as the Settings button.
+
 Workbox owns precache installation and cleanup. It removes superseded precache entries within the application scope. The update path leaves IndexedDB, browser preferences and unrelated caches intact.
 
 ## Verification

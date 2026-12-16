@@ -8,12 +8,14 @@ import { chromium, expect, test } from '@playwright/test'
 const pages='/FarmingGameHD/'
 const rootA=process.env.FARM_BUILD_A
 const rootB=process.env.FARM_BUILD_B
+if(process.env.FARM_AUTO_UPDATE==='1') test.use({hasTouch:true,isMobile:true})
 test.skip(!rootA||!rootB||!existsSync(rootA)||!existsSync(rootB),'Two production Pages builds are required.')
 
 test('checks fresh metadata, retries a failed download and resumes the same active farm in a distinct Pages build',async({page:initialPage,context:initialContext},testInfo)=>{
   test.setTimeout(120_000)
   const reopenBrowser=process.env.FARM_CLOSE_DURING_UPDATE==='1'
   const transactional=reopenBrowser||process.env.FARM_CHECKPOINT_UPDATE==='1'
+  const automatic=process.env.FARM_AUTO_UPDATE==='1'
   const launchProfile=()=>chromium.launchPersistentContext(testInfo.outputPath('update-profile'),{
     executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),
     viewport:{width:844,height:390},args:['--no-sandbox','--enable-unsafe-swiftshader'],
@@ -30,6 +32,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   if(!entry||!previousEntry) throw Error('Pages entry asset not found')
   let deployed=a
   let metadataPublished=true
+  let metadataChecks=0
   let failDownload=false
   let staleWorker=false
   let staleWorkerServed=false
@@ -44,6 +47,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     const url=new URL(request.url??'/','http://localhost')
     if(!url.pathname.startsWith(pages)){response.writeHead(404).end();return}
     const name=url.pathname.slice(pages.length)||'index.html'
+    if(name==='version.json'&&url.searchParams.has('check')) metadataChecks++
     if(name==='version.json'&&!metadataPublished){response.writeHead(404).end();return}
     const legacyWorker=name==='worker-build-'+buildA.id+'.js'
     const staleScript=name==='sw.js'&&staleWorker&&!staleWorkerServed
@@ -117,6 +121,92 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await page.evaluate(()=>localStorage.setItem('farm-village/preferences',JSON.stringify({quality:'low',autoFullscreen:false})))
     countNavigation()
     await page.goto(url)
+    if(automatic){
+      await page.setViewportSize({width:568,height:320})
+      await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+      const popup=page.getByRole('dialog',{name:'Update Available'})
+      const interval=300_000
+      await expect.poll(()=>metadataChecks).toBeGreaterThan(0)
+      await expect(popup).toHaveCount(0)
+      let before=metadataChecks
+      await context.setOffline(true)
+      await page.clock.fastForward(interval)
+      expect(metadataChecks).toBe(before)
+      await context.setOffline(false)
+      await expect.poll(()=>metadataChecks).toBe(before+1)
+      before=metadataChecks
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await page.clock.fastForward(interval)
+      expect(metadataChecks).toBe(before)
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:false})
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await expect.poll(()=>metadataChecks).toBe(before+1)
+      deployed=b
+      before=metadataChecks
+      // Hold a real map drag across update discovery, then let the panel open.
+      const touch=await context.newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:345,y:108,id:1}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:380,y:123,id:1}]})
+      await page.clock.fastForward(interval)
+      await expect.poll(()=>metadataChecks).toBe(before+1)
+      await expect(popup).toHaveCount(0)
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await expect(popup).toBeVisible()
+      await expect(popup).toContainText(buildA.id)
+      await expect(popup).toContainText(buildB.id)
+      await page.screenshot({path:testInfo.outputPath('568-automatic-update.png'),animations:'disabled'})
+      await choose('Later').click()
+      await expect(popup).toHaveCount(0)
+      await page.clock.fastForward(interval)
+      await expect(popup).toHaveCount(0)
+      await settings()
+      await expect(choose('Update Game')).toBeEnabled()
+      await expect(page.getByText('Published '+buildB.version+' · '+buildB.id)).toBeVisible()
+      await page.reload()
+      await expect(page.locator('.map-hud')).toContainText('1,749')
+      await expect.poll(()=>metadataChecks).toBeGreaterThan(before+2)
+      await expect(popup).toHaveCount(0)
+
+      // Remove only the dismissal to model reopening a new tab session with the same farm.
+      await page.evaluate(()=>{
+        sessionStorage.removeItem('farm-village/later-builds')
+        const key='farm-village/preferences'
+        localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)!),lang:'th',uiSize:{overall:130,controls:150,text:130,bubbles:100}}))
+      })
+      await page.reload()
+      const thaiPopup=page.getByRole('dialog',{name:'มีอัปเดตใหม่'})
+      await expect(thaiPopup).toBeVisible()
+      await expect(choose('อัปเดตตอนนี้')).toBeInViewport()
+      await expect(choose('ไว้ทีหลัง')).toBeInViewport()
+      await page.screenshot({path:testInfo.outputPath('568-automatic-update-th.png'),animations:'disabled'})
+      await page.evaluate(()=>window.dispatchEvent(new Event('block-farm-activation')))
+      await choose('อัปเดตตอนนี้').click()
+      await expect(thaiPopup.getByText('อัปเดตไม่สำเร็จ เบราว์เซอร์เปิดใช้ตัวอัปเดตไม่ได้ เก็บสำเนาเซฟไว้แล้ว')).toBeVisible()
+      await expect(choose('ยกเลิก')).toBeEnabled()
+      expect((await checkFarm()).checkpoints.some(copy=>copy.slot.id===originalFarmId)).toBe(true)
+      await page.evaluate(()=>window.dispatchEvent(new Event('allow-farm-activation')))
+      const beforeInstall=navigations
+      await choose('ลองอีกครั้ง').click()
+      await expect(page.locator('.update-notice')).toContainText('อัปเดตสำเร็จ',{timeout:15_000})
+      expect(navigations).toBe(beforeInstall+1)
+      await checkFarm()
+      await expect(thaiPopup).toHaveCount(0)
+      // A cached response pointing at a previously released build must not trigger a prompt.
+      deployed=a
+      before=metadataChecks
+      await page.clock.fastForward(interval)
+      await expect.poll(()=>metadataChecks).toBeGreaterThan(before)
+      await expect(thaiPopup).toHaveCount(0)
+      await choose('การตั้งค่า').click()
+      await expect(page.locator('[data-build-id]')).toHaveText(buildB.id)
+      await expect(choose('อัปเดตเกม')).toHaveCount(0)
+      return
+    }
     await settings()
     await expect(page.locator('[data-build-id]')).toHaveText(buildA.id)
     await expect(page.getByText('Ready to play offline')).toBeVisible()

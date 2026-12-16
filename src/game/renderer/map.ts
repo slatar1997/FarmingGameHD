@@ -44,6 +44,7 @@ export type MapOptions = {
   mode: () => TouchMode
   status: (error?: string) => void
   productionReady: () => void
+  gestureChanged?: (active:boolean)=>void
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -528,6 +529,12 @@ export class FarmMap {
     event.preventDefault()
   }
 
+  private trackPointer(id:number,point:Cell){
+    const first=this.pointers.size===0
+    this.pointers.set(id,point)
+    if(first) this.options.gestureChanged?.(true)
+  }
+
   private down = (event: PointerEvent) => {
     if (event.button !== 0 || this.options.mode() === 'blocked') return
     if(!this.pointers.size) this.skipClick=false
@@ -539,7 +546,7 @@ export class FarmMap {
     // In the CSS fallback, arbitrate the turned tray's scroll in the same logical axes as planting.
     const rotatedTray=hit.closest<HTMLElement>('[data-rotated="true"] .seed-list')??undefined
     if(!this.pointers.size && this.options.mode()==='plant' && (seedSource || rotatedTray)){
-      this.pointers.set(event.pointerId,point)
+      this.trackPointer(event.pointerId,point)
       this.origin=point
       this.visited.clear()
       this.seedSource=seedSource
@@ -562,12 +569,12 @@ export class FarmMap {
     const sheetHit=Boolean(sheet && target)
     if(!mapHit && !sheetHit && !this.pointers.size){
       if(event.pointerType==='touch'){
-        this.pointers.set(event.pointerId,point)
+        this.trackPointer(event.pointerId,point)
         this.gesture='ui'
       }
       return
     }
-    this.pointers.set(event.pointerId, point)
+    this.trackPointer(event.pointerId,point)
     this.clearHold()
     if (this.pointers.size > 1) {
       const pinch=this.cameraGesture && mapHit
@@ -807,6 +814,7 @@ export class FarmMap {
     this.grab = undefined
     this.pendingSweep = undefined
     this.gesture = 'idle'
+    this.options.gestureChanged?.(false)
   }
 
   dispose() {

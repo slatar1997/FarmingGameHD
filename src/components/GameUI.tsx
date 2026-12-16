@@ -15,8 +15,8 @@ export function GameIcon({name}:{name:keyof typeof gameIconPaths}){
   return <img className="game-icon" src={publicAsset('/assets/'+gameIconPaths[name]+'.png')} alt="" draggable={false}/>
 }
 
-export function Sheet({title,close,children,lang,compact=false,side,settings=false,icon,sprite,fallbackFocus,footer}:{
-  footer?:ReactNode;title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';settings?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
+export function Sheet({title,close,children,lang,compact=false,side,settings=false,icon,sprite,fallbackFocus,footer,modal=false,locked=false}:{
+  modal?:boolean;locked?:boolean;footer?:ReactNode;title:string;close:()=>void;children:ReactNode;lang:Locale;compact?:boolean;side?:'left'|'right';settings?:boolean;icon?:string;sprite?:string;fallbackFocus?:()=>HTMLElement|null
 }){
   const titleId=useId()
   const closeButton=useRef<HTMLButtonElement>(null)
@@ -37,8 +37,9 @@ export function Sheet({title,close,children,lang,compact=false,side,settings=fal
     }
   },[])
   function dismiss(){
+    if(locked) return
     const panel=sheet.current
-    if(panel?.parentElement && panel.closest('.game')?.getAttribute('data-reduced')!=='true' &&
+    if(!modal&&panel?.parentElement && panel.closest('.game')?.getAttribute('data-reduced')!=='true' &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate==='function'){
       const ghost=panel.cloneNode(true) as HTMLElement
       ghost.classList.add('sheet-exit')
@@ -58,14 +59,21 @@ export function Sheet({title,close,children,lang,compact=false,side,settings=fal
     }
     close()
   }
-  return <section ref={sheet} className="sheet" data-compact={compact} data-side={side} data-settings={settings} aria-labelledby={titleId} onKeyDown={event=>{
+  return <section ref={sheet} className="sheet" data-compact={compact} data-side={side} data-settings={settings} role={modal?'dialog':undefined} aria-modal={modal||undefined} aria-labelledby={titleId} onKeyDown={event=>{
     if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();dismiss()}
+    if(modal&&event.key==='Tab'){
+      const buttons=sheet.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+      const first=buttons?.[0],last=buttons?.[buttons.length-1]
+      if(!first||!last){event.preventDefault();return}
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+      if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+    }
   }}>
     <header className="sheet-header">
       {(sprite||icon)&&<span className="sheet-emblem">{sprite?<SpriteIcon sprite={sprite}/>:
         icon && Object.hasOwn(gameIconPaths,icon)?<GameIcon name={icon as keyof typeof gameIconPaths}/>:<Icon name={icon!}/>}</span>}
       <h2 id={titleId}>{title}</h2>
-      <button ref={closeButton} className="icon-button" onClick={dismiss} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
+      <button ref={closeButton} className="icon-button" disabled={locked} onClick={dismiss} aria-label={tr(lang,'Close panel','ปิดแผง')}><Icon name="close"/></button>
     </header>
     <div className="sheet-body">{children}</div>
     {footer&&<footer className="sheet-footer">{footer}</footer>}

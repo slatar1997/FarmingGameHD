@@ -14,7 +14,7 @@ import { CoastPanel } from './CoastPanel'
 import { Environment } from './Environment'
 import { installedWindow, type useGameFullscreen } from './useGameFullscreen'
 import { viewportCoordinates } from '../game/renderer/viewport'
-import { Settings, SaveFooter, UpdateNotice, AutosaveNotice } from './Settings'
+import { Settings, SaveFooter, UpdateNotice, AutosaveNotice, UpdatePopup, useUpdateOffer } from './Settings'
 import { type Action } from '../game/core/actions'
 import { cellKey, inMap, zoneOf, type Cell } from '../game/core/grid'
 import { capacity, clock, objectAt, obstruction, quantity, readySince, stockUsed } from '../game/core/state'
@@ -162,6 +162,8 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
   const [vertical,setVertical]=useState(matchMedia('(orientation: portrait)').matches)
   const rotated=vertical&&preferences.autoLandscape
   const portrait=vertical&&!rotated
+  const [gestureActive,setGestureActive]=useState(false)
+  const {offer,later}=useUpdateOffer(!gestureActive&&!portrait&&!panel&&!placement)
   const viewport=useRef<HTMLDivElement>(null)
   const [feedback,showFeedback]=useState(false)
   const menuButton=useRef<HTMLButtonElement>(null)
@@ -545,12 +547,12 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     onDragStart={event=>{if(event.target instanceof HTMLImageElement) event.preventDefault()}}
     onClickCapture={event=>{
       // This build restores directly into the farm, so use its first deliberate mobile tap.
-      if(event.nativeEvent.isTrusted && !panel && matchMedia('(pointer: coarse)').matches &&
+      if(event.nativeEvent.isTrusted && !panel && !offer && matchMedia('(pointer: coarse)').matches &&
         event.target instanceof Element && !event.target.closest('.manual-fullscreen,.rotate,[aria-haspopup="dialog"]')) enterGame()
     }}
     style={uiStyle} data-fullscreen={fullscreen.active} data-reduced={reduced} data-quality={preferences.quality}>
     <div className="game-viewport" ref={viewport} data-rotated={rotated} hidden={portrait}>
-    <div className="landscape" inert={portrait} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
+    <div className="landscape" inert={portrait||!!offer} data-sheet={Boolean(title&&panel)} data-mode={placement?'place':mode}
       onKeyDown={event=>{
         if(event.key!=='Escape') return
         if(placement) cancelPlacement()
@@ -560,7 +562,8 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       <FarmCanvas quality={preferences.quality} reduced={reduced} frame={frame}
         options={{
           productionReady:()=>playCue('ready'),
-          mode:()=>portrait?'blocked':placement?'place':panel?'context':mode,
+          gestureChanged:setGestureActive,
+          mode:()=>portrait||offer?'blocked':placement?'place':panel?'context':mode,
           select:tap,inspect,activate:activateTarget,
           tileIntent:cell=>harvestAction(cell)?'harvest':undefined,
           useTile:(intent,cell,draggedSeed)=>{if(intent==='plant') plant(cell,draggedSeed);else harvest(cell)},
@@ -569,7 +572,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         }} controls={value=>{map.current=value}}/>
       <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
       <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
-      {!panel&&<UpdateNotice lang={lang}/>}
+      {!panel&&!offer&&<UpdateNotice lang={lang}/>}
       <AutosaveNotice lang={lang}/>
       {climateNotice&&!panel&&<div className="climate-toast" role="status">{climateName(lang,climate)}</div>}
       {(returned>0 || !['ready','loading'].includes(saveStatus)) && <aside className="save-banner" role="status">
@@ -677,6 +680,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
         </>}
       </div>
     </div>
+    {offer&&!portrait&&<UpdatePopup lang={lang} offer={offer} later={later} fallbackFocus={()=>menuButton.current}/>}
     </div>
     <section className="rotate" hidden={!portrait}><Icon name="rotate"/><h1>{tr(lang,'Turn your device','หมุนอุปกรณ์')}</h1><p>{tr(lang,'Farm Village is played in landscape.','Farm Village เล่นในแนวนอน')}</p>
       {fullscreen.active&&<button onClick={()=>void fullscreen.toggle(preferences.autoLandscape)}>{fullscreenLabel}</button>}
