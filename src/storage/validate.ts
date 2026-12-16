@@ -1,6 +1,6 @@
 import { treeById } from '../game/core/trees'
 import { questTemplates, type QuestKind } from '../game/core/generalQuests'
-import { climateReady } from '../game/core/climate'
+import { climateReady, legacySeasonLength } from '../game/core/climate'
 import { recipeReady } from '../game/core/production'
 import { achievementIndex, animalIndex, buildingIndex, coast, cropIndex, customerIndex, dailyIndex, goodIndex, maxLevel, missionIndex, orchardIndex, petIndex, previousXPToNext, recipeIndex } from '../data/catalogue'
 import { adjacentZone, cellKey, centerZone, footprint, inMap, zoneOf } from '../game/core/grid'
@@ -71,7 +71,10 @@ export function checkSave(value:unknown):CheckedSave {
       if(row.kind!=='plot'||!dictionary(plant)||!id(plant.crop)||!Object.hasOwn(cropIndex,plant.crop)||!int(plant.planted,0,value.lastTime)
         ||!int(plant.ready)||(plant.climate!==undefined&&plant.climate!==1)) return invalid
       const base=cropIndex[plant.crop].seconds*1000
-      if(plant.ready!==(plant.climate===1?climateReady(plant.planted,base,'crop'):plant.planted+base)) return invalid
+      if(plant.climate===1){
+        if(plant.ready!==climateReady(plant.planted,base,'crop')&&
+          plant.ready!==climateReady(plant.planted,base,'crop',legacySeasonLength)) return invalid
+      }else if(plant.ready!==plant.planted+base) return invalid
     }
     if(orchardIndex[row.id] ? !int(object.ready)||(object.climate!==undefined&&object.climate!==1) : object.ready!==undefined||object.climate!==undefined) return invalid
     let previous=0
@@ -79,7 +82,9 @@ export function checkSave(value:unknown):CheckedSave {
       if(!dictionary(job)||!id(job.recipe)||!Object.hasOwn(recipeIndex,job.recipe)||!int(job.start,previous)||!int(job.end,job.start+1)) return invalid
       const recipe=recipeIndex[job.recipe]
       if(recipe.building!==row.id||(job.climate!==undefined&&job.climate!==1)) return invalid
-      if(job.end!==(job.climate===1?recipeReady(recipe,job.start):job.start+recipe.seconds*1000)) return invalid
+      if(job.climate===1){
+        if(job.end!==recipeReady(recipe,job.start)&&job.end!==recipeReady(recipe,job.start,legacySeasonLength)) return invalid
+      }else if(job.end!==job.start+recipe.seconds*1000) return invalid
       previous=job.end
     }
   }

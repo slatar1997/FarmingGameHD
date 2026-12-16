@@ -5,6 +5,7 @@ import { defaultUiSize, uiSizeOptions } from '../storage/uiSizing'
 import { applyUpdate, checkForUpdates, runningBuild, useOffline } from '../storage/pwa'
 import { exportSave, flushSave, loadSave, newSave, playInThisTab, replaceSave, restoreBackup, useSaves, type SaveInfo } from '../storage/saves'
 import { parseSave } from '../storage/validate'
+import { RecoveryChoices } from './SaveRecovery'
 import { Status } from './GameUI'
 import { label, tr, type Locale } from './labels'
 
@@ -13,7 +14,7 @@ export function Settings({value,change,close,enterGame}:{value:Preferences;chang
   const [pending,setPending]=useState<Game>()
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
-  const [view,setView]=useState<'load'|'new'|'backup'>()
+  const [view,setView]=useState<'load'|'new'|'backup'|'recovery'>()
   const importRequest=useRef(0)
   const prompt=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -77,6 +78,8 @@ export function Settings({value,change,close,enterGame}:{value:Preferences;chang
         <button className="secondary" aria-expanded={view==='load'} onClick={()=>showSaves(view==='load'?undefined:'load')}>{tr(lang,'Load Game','โหลดเกม')}</button>
         <button className="secondary" disabled={!canImport} onClick={()=>showSaves('new')}>{tr(lang,'New Game','เกมใหม่')}</button>
       </div>
+      <button className="secondary" aria-expanded={view==='recovery'} onClick={()=>showSaves(view==='recovery'?undefined:'recovery')}>{tr(lang,'Find saved farms','ค้นหาเซฟฟาร์ม')}</button>
+      {view==='recovery'&&<div ref={prompt}><RecoveryChoices lang={lang}/></div>}
       {view==='load'&&<div className="save-options" ref={prompt} role="group" aria-label={tr(lang,'Choose a farm','เลือกฟาร์ม')}>
         <div className="save-options-header">
           <h3>{tr(lang,'Choose a farm','เลือกฟาร์ม')}</h3>
@@ -212,6 +215,7 @@ const updateNames:Record<UpdateState['status'],readonly [string,string]>={
 }
 const errors:Record<NonNullable<UpdateState['issue']>,readonly [string,string]>={
   metadata:['Published version information could not be read.','อ่านข้อมูลเวอร์ชันที่เผยแพร่ไม่ได้'],
+  activation:['The browser could not activate the update. Your save backup was kept.','เบราว์เซอร์เปิดใช้ตัวอัปเดตไม่ได้ เก็บสำเนาเซฟไว้แล้ว'],
   worker:['The download or cache setup did not finish.','ดาวน์โหลดหรือตั้งค่าแคชไม่เสร็จ'],
   save:['Your farm could not be verified on disk.','ยืนยันเซฟที่บันทึกลงอุปกรณ์ไม่ได้'],
   reload:['The expected build did not start.','บิลด์ที่ต้องการยังไม่เริ่มทำงาน'],

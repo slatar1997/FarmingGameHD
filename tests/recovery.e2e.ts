@@ -53,16 +53,18 @@ test('opens the last known good save after primary corruption',async({page},info
 test('keeps an unreadable active farm available for export until a player chooses recovery',async({page},info)=>{
   await seedDamagedFarm(page,{schemaVersion:1,coins:-2})
   await page.goto('/')
-  await expect(page.getByText('Save could not be opened. Export recovery data in Settings.')).toBeVisible()
-  await expect(page.getByRole('button',{name:'Save Game',exact:true})).toBeDisabled()
+  await expect(page.getByRole('heading',{name:'Farm save recovery'})).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(0)
   const recovery=page.getByRole('button',{name:'Export recovery data',exact:true})
   await recovery.scrollIntoViewIfNeeded()
   await page.screenshot({path:info.outputPath('unreadable-farm.png'),animations:'disabled'})
   const [exported]=await Promise.all([page.waitForEvent('download'),recovery.click()])
-  expect(JSON.parse(await readFile((await exported.path())!,'utf-8'))).toEqual({schemaVersion:1,coins:-1})
+  expect(JSON.parse(await readFile((await exported.path())!,'utf-8')).records).toContainEqual({
+    key:'primary',value:{revision:4,game:{schemaVersion:1,coins:-1}},
+  })
   await page.getByRole('button',{name:'New Game',exact:true}).click()
   await page.getByRole('button',{name:'Create farm',exact:true}).click()
-  await expect(page.getByText('Save could not be opened. Export recovery data in Settings.')).toHaveCount(0)
+  await expect(page.getByRole('heading',{name:'Farm save recovery'})).toHaveCount(0)
   await page.getByRole('button',{name:'Settings',exact:true}).click()
   await page.getByRole('button',{name:'Load Game',exact:true}).click()
   await expect(page.getByRole('button',{name:'Load Farm 1',exact:true})).toBeVisible()

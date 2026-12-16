@@ -15,10 +15,10 @@ export function cycleXP(seconds:number,level:number,minimum:number) {
   return Math.max(minimum,Math.floor(seconds*(60+level)/2700))
 }
 
-export function recipeReady(recipe:{id:string;building:string;seconds:number},start:number){
+export function recipeReady(recipe:{id:string;building:string;seconds:number},start:number,seasonLength?:number){
   const time=recipe.seconds*1000
   const nonFood=['feed','loom','textile_workshop'].includes(recipe.building)||baitIndex[recipe.id]
-  return nonFood ? start+time : climateReady(start,time,'food')
+  return nonFood ? start+time : climateReady(start,time,'food',seasonLength)
 }
 
 export function production(game: Game, action: ProductionAction, now: number): string | undefined {

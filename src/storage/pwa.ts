@@ -5,7 +5,7 @@ type Build = {version:string;id:string}
 declare const __FARM_BUILD__:Build
 export const runningBuild=__FARM_BUILD__
 type UpdateStatus='idle'|'checking'|'latest'|'available'|'saving'|'downloading'|'applying'|'restoring'|'complete'|'failed'|'offline'|'unpublished'
-type Issue='metadata'|'worker'|'save'|'reload'|'session'|'unsupported'
+type Issue='metadata'|'worker'|'activation'|'save'|'reload'|'session'|'unsupported'
 export const useOffline=create<{
   ready:boolean;error:boolean;status:UpdateStatus;issue?:Issue;available?:Build;waiting?:Build;installed?:Build
 }>(()=>({ready:false,error:false,status:'idle'}))
@@ -170,13 +170,19 @@ export async function applyUpdate(){
   if(!registration){updateState('failed','unsupported');return}
   requested=true
   let locked=false
-  let issue:Issue='metadata'
+  let issue:Issue='save'
   try{
+    updateState('saving')
+    const active=await lockSavedSession()
+    if(!active) throw Error('Save or backup not durable')
+    locked=true
+    issue='metadata'
     updateState('checking')
     const latest=await publishedBuild()
     if(!latest||latest.id===runningBuild.id){
       useOffline.setState({available:undefined})
       updateState(latest?'latest':'unpublished')
+      releaseSave()
       requested=false
       return
     }
@@ -187,15 +193,10 @@ export async function applyUpdate(){
     const worker=await waitForWorker(reg,latest)
     if(!worker) throw Error('Published build not ready')
     useOffline.setState({waiting:worker===reg.waiting?latest:undefined})
-    issue='save'
-    updateState('saving')
-    const active=await lockSavedSession()
-    if(!active) throw Error('Save not durable')
-    locked=true
     issue='reload'
     const receipt:Receipt={build:latest.id,save:active}
     sessionStorage.setItem(receiptKey,JSON.stringify(receipt))
-    issue='worker'
+    issue='activation'
     updateState('applying')
     await activate(worker)
     issue='reload'
@@ -213,7 +214,6 @@ export function readUpdateReceipt():Receipt|undefined{
   try{
     const stored=sessionStorage.getItem(receiptKey)
     if(!stored) return
-    sessionStorage.removeItem(receiptKey)
     const value=JSON.parse(stored) as Receipt
     if(typeof value?.build==='string'&&typeof value?.save==='string'){
       updateState('restoring')
@@ -222,9 +222,15 @@ export function readUpdateReceipt():Receipt|undefined{
   }catch{ /* Normal startup remains available. */ }
 }
 
+export function dismissUpdateReceipt(){
+  try{sessionStorage.removeItem(receiptKey)}catch{ /* The validated farm remains playable. */ }
+}
+
 export function verifyUpdate(receipt:Receipt|undefined){
   if(!receipt) return
-  const {index,status}=useSaves.getState()
+  const {index,status,hydrated}=useSaves.getState()
+  // Keep the expected identity across retries when hydration never verified it.
+  if(hydrated&&index?.active===receipt.save) dismissUpdateReceipt()
   if(runningBuild.id!==receipt.build) updateState('failed','reload')
   else if(index?.active!==receipt.save||status!=='ready') updateState('failed','session')
   else updateState('complete')

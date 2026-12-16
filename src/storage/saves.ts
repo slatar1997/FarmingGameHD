@@ -3,19 +3,26 @@ import { checkSave } from './validate'
 import { createGame, readySince, type Game } from '../game/core/state'
 import { create } from 'zustand'
 
-type Snapshot = { revision:number; game:unknown }
+type Snapshot = { revision:number; game:unknown; slotId?:string }
 type Records = { primary?:Snapshot; backup?:Snapshot; recovery?:Snapshot }
 export type SaveInfo = {id:string; name:string; level:number; createdAt:number; savedAt:number; schemaVersion:number}
 type SaveIndex = {active:string; slots:SaveInfo[]}
-type SaveStatus = 'loading'|'ready'|'read-only'|'backup'|'corrupt'|'error'
+type SaveStatus = 'loading'|'validating'|'ready'|'read-only'|'updating'|'backup'|'corrupt'|'error'
+type RecoveryRecord = Records & {slot?:SaveInfo}
+export type RecoveryCandidate = {key:string; part:keyof Records; slot?:SaveInfo; level:number; savedAt:number; coins:number}
 export const useSaves=create<{
-  status:SaveStatus; returned:number; index?:SaveIndex; busy:boolean; canManage:boolean; hasBackup:boolean
-}>(()=>({status:'loading',returned:0,busy:false,canManage:false,hasBackup:false}))
+  hydrated:boolean; status:SaveStatus; returned:number; index?:SaveIndex; busy:boolean; canManage:boolean; hasBackup:boolean
+}>(()=>({hydrated:false,status:'loading',returned:0,busy:false,canManage:false,hasBackup:false}))
 
 const storeName='snapshots'
 const writerLock='farm-village/save-writer'
 const indexKey='farm-session'
 const archiveKey=(id:string)=>'farm-slot:'+id
+const parts=['primary','backup','recovery'] as const
+const recoveryPrefix='farm-preserved:'
+let expectedSave:string|undefined
+let diskActive:string|undefined
+let booting=true
 let database:IDBDatabase|undefined
 let index:SaveIndex|undefined
 let revision=0
@@ -38,7 +45,7 @@ function relinquishWriter(){
   unlock?.()
 }
 let raw:unknown
-let pending:{game:Game; complete:Array<(saved:boolean)=>void>}|undefined
+let pending:{game:Game; checkpoint?:string; complete:Array<(saved:boolean)=>void>}|undefined
 let draining=false
 let recoveryConfirmed=false
 let playable=false
@@ -79,7 +86,7 @@ async function acquireWriter(){
 
 async function readActive(store:IDBObjectStore){
   const [primary,backup,recovery]=await Promise.all(
-    ['primary','backup','recovery'].map(key=>requestValue<Snapshot|undefined>(store.get(key))))
+    parts.map(key=>requestValue<Snapshot|undefined>(store.get(key))))
   return {primary,backup,recovery}
 }
 
@@ -109,10 +116,10 @@ function publish(records:Records,next:SaveIndex,game?:Game,backup=false){
   playable=!!game
   const now=Date.now()
   if(game) useFarm.getState().load(game)
-  useSaves.setState({index:next,canManage:writer,hasBackup:'game' in checkSave(records.backup?.game),
+  useSaves.setState({index:next,hydrated:!!game,canManage:writer,hasBackup:'game' in checkSave(records.backup?.game),
     returned:game?readySince(game,game.lastTime,now):0,
     status:!writer?'read-only':!game?'corrupt':backup?'backup':'ready'})
-  useFarm.setState({writable:writer&&!!game&&!useSaves.getState().busy})
+  useFarm.setState({writable:!booting&&writer&&!!game&&!useSaves.getState().busy})
 }
 
 /** Guard the active pointer and snapshot together, including browsers without Web Locks. */
@@ -124,7 +131,7 @@ async function mutate<T>(operation:(store:IDBObjectStore,active:Records)=>T|Prom
   const store=transaction.objectStore(storeName)
   try{
     const [active,current]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
-    if(current?.active!==index.active||(active.primary?.revision??0)!==revision){
+    if(current?.active!==diskActive||(active.primary?.revision??0)!==revision){
       relinquishWriter()
       throw Error('Another tab saved first')
     }
@@ -138,7 +145,7 @@ async function mutate<T>(operation:(store:IDBObjectStore,active:Records)=>T|Prom
   }
 }
 
-async function write(game:Game){
+async function write(game:Game,checkpoint?:string){
   const current=index
   if(!current) return false
   const nextRevision=revision+1
@@ -146,16 +153,25 @@ async function write(game:Game){
   const outcome=await mutate((store,records)=>{
     const {primary,backup}=records
     const good=primary&&'game' in checkSave(primary.game)
-    if(primary) store.put(primary,good?'backup':'recovery')
-    store.put({revision:nextRevision,game},'primary')
+    const snapshot={revision:nextRevision,game,slotId:current.active}
+    if(checkpoint){
+      if(!validGame(records)||!('game' in checkSave(game))) throw Error('Cannot back up an invalid farm')
+      store.put({slot:next.slots.find(slot=>slot.id===current.active),primary:snapshot},checkpoint)
+    }
+    if(primary){
+      if(!good&&records.recovery) store.put({slot:current.slots.find(slot=>slot.id===current.active),recovery:records.recovery},recoveryPrefix+crypto.randomUUID())
+      store.put(primary,good?'backup':'recovery')
+    }
+    store.put(snapshot,'primary')
     store.put(next,indexKey)
     return {hasBackup:!!good||'game' in checkSave(backup?.game),damaged:primary&&!good?primary:undefined}
   })
   index=next
+  diskActive=next.active
   revision=nextRevision
   recoveryConfirmed=true
   if(outcome.damaged) raw=outcome.damaged.game
-  useSaves.setState({status:'ready',index:next,hasBackup:outcome.hasBackup})
+  useSaves.setState({status:checkpoint?'updating':'ready',index:next,hasBackup:outcome.hasBackup})
   return true
 }
 
@@ -165,16 +181,16 @@ async function drainSaves(){
     const batch=pending
     pending=undefined
     let saved=false
-    try{saved=await write(batch.game)}catch{if(writer) useSaves.setState({status:playable?'error':'corrupt'})}
+    try{saved=await write(batch.game,batch.checkpoint)}catch{if(writer) useSaves.setState({status:playable?'error':'corrupt'})}
     for(const complete of batch.complete) complete(saved)
   }
   draining=false
 }
 
-function enqueue(game:Game):Promise<boolean>{
+function enqueue(game:Game,checkpoint?:string):Promise<boolean>{
   return new Promise(complete=>{
-    if(pending){pending.game=game;pending.complete.push(complete)}
-    else pending={game,complete:[complete]}
+    if(pending){pending.game=game;pending.checkpoint=checkpoint??pending.checkpoint;pending.complete.push(complete)}
+    else pending={game,checkpoint,complete:[complete]}
     if(!draining) void drainSaves()
   })
 }
@@ -184,24 +200,68 @@ async function restoreActive(database:IDBDatabase){
   const done=completed(transaction)
   void done.catch(()=>{})
   const store=transaction.objectStore(storeName)
-  const [records,savedIndex]=await Promise.all([readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey))])
+  const [records,savedIndex,keys]=await Promise.all([
+    readActive(store),requestValue<SaveIndex|undefined>(store.get(indexKey)),requestValue(store.getAllKeys()),
+  ])
+  diskActive=savedIndex?.active
+  const slots=Array.isArray(savedIndex?.slots)?savedIndex.slots.filter(slot=>slot&&typeof slot.id==='string'&&typeof slot.name==='string'):[]
+  const archives=keys.filter(key=>typeof key==='string'&&key.startsWith('farm-slot:')) as string[]
+  for(const key of archives){
+    const id=key.slice('farm-slot:'.length)
+    if(slots.some(slot=>slot.id===id)) continue
+    const archive=await requestValue<RecoveryRecord|undefined>(store.get(key))
+    const game=archive&&validGame(archive)?.game
+    slots.push({...makeSlot(game,'Saved farm'),id})
+  }
+  let active=slots.some(slot=>slot.id===diskActive)?diskActive:undefined
   let recovered=validGame(records)
-  let next=savedIndex
-  if(!next){
-    const existing=records.primary||records.backup||records.recovery
-    if(!existing&&writer){
-      const game=useFarm.getState().game
-      records.primary={revision:1,game}
-      store.put(records.primary,'primary')
-      recovered={game,backup:false}
-    }
+  const taggedId=(recovered?.backup?records.backup:records.primary)?.slotId
+  if(diskActive&&taggedId&&diskActive!==taggedId) recovered=undefined
+  if(!active&&taggedId&&!diskActive&&recovered){
+    active=taggedId
+    if(!slots.some(slot=>slot.id===taggedId)) slots.push({...makeSlot(recovered.game,'Recovered farm'),id:taggedId})
+  }
+  // Adopt legacy single-farm data only when there is no competing slot or expected update identity.
+  if(!active&&!diskActive&&!expectedSave&&!archives.length&&(records.primary||records.backup||records.recovery)){
     const slot=makeSlot(recovered?.game,'Farm 1')
-    next={active:slot.id,slots:[slot]}
-    if(writer) store.put(next,indexKey)
+    slots.push(slot)
+    active=slot.id
+  }
+  if(!active||expectedSave&&active!==expectedSave) recovered=undefined
+  const recordedLevel=slots.find(slot=>slot.id===active)?.level
+  if(recovered&&recordedLevel!==undefined&&recordedLevel>recovered.game.level) recovered=undefined
+  const preserved=checkSave(records.recovery?.game)
+  // Older versions may already have promoted a starter backup and quarantined the original.
+  if(recovered?.game.level===1&&'game' in preserved&&preserved.game.level>1&&
+    (!records.recovery?.slotId||records.recovery.slotId===active)) recovered=undefined
+  const wanted=expectedSave??active
+  if(writer&&wanted&&(!diskActive||diskActive===wanted)&&!records.primary&&!recovered){
+    const checkpoints=await Promise.all(keys.filter(key=>String(key).startsWith(recoveryPrefix+'update:'))
+      .map(key=>requestValue<RecoveryRecord|undefined>(store.get(key))))
+    const copies=checkpoints.flatMap(copy=>{
+      const result=checkSave(copy?.primary?.game)
+      return copy?.slot?.id===wanted&&copy.primary?.slotId===wanted&&'game' in result
+        ? [{slot:copy.slot,primary:copy.primary,game:result.game}]:[]
+    }).sort((a,b)=>b.primary.revision-a.primary.revision)
+    const latest=copies[0]
+    if(latest){
+      if(!slots.some(slot=>slot.id===wanted)) slots.push(latest.slot)
+      active=wanted
+      records.primary=latest.primary
+      store.put(latest.primary,'primary')
+      recovered={game:latest.game,backup:false}
+    }
+  }
+  const next={active:active??'',slots}
+  if(writer&&active&&!diskActive&&(!expectedSave||active===expectedSave)){
+    store.put(next,indexKey)
+    diskActive=active
   }
   await done
+  if(!writer&&!diskActive&&active) recovered=undefined
   publish(records,next,recovered?.game,recovered?.backup)
-  if(writer&&recovered&&!recovered.backup&&recovered.game!==useFarm.getState().game) void flushSave()
+  if(!booting&&writer&&recovered&&!recovered.backup) void flushSave()
+
 }
 
 function waitForWriter(){
@@ -252,7 +312,8 @@ export async function playInThisTab(){
   } finally {transferring=false}
 }
 
-export async function startSaves(){
+export async function startSaves(expected?:string){
+  expectedSave=expected
   try{
     database=await openDatabase()
     database.onversionchange=()=>{
@@ -261,6 +322,7 @@ export async function startSaves(){
       relinquishWriter()
       useSaves.setState({canManage:false,status:'error'})
     }
+    useSaves.setState({status:'validating'})
     writer=await acquireWriter()
     await restoreActive(database)
     if(typeof BroadcastChannel!=='undefined'){
@@ -286,6 +348,12 @@ export async function startSaves(){
   }
 }
 
+export function finishSaveStartup(){
+  booting=false
+  if(playable&&index?.active===expectedSave) expectedSave=undefined
+  useFarm.setState({writable:writer&&playable&&!useSaves.getState().busy})
+}
+
 function snapshot(){
   const game=useFarm.getState().game
   return {...game,lastTime:Math.max(game.lastTime,observeTime())}
@@ -304,7 +372,7 @@ function begin(){
 }
 
 export function releaseSave(){
-  useSaves.setState({busy:false})
+  useSaves.setState(state=>({busy:false,status:state.status==='updating'?'ready':state.status}))
   useFarm.setState({writable:writer&&playable})
 }
 
@@ -312,16 +380,27 @@ export async function lockSavedSession(){
   if(!useFarm.getState().writable||!begin()) return
   try{
     const active=index?.active
-    if(active&&await enqueue(snapshot())&&database){
+    const checkpoint=recoveryPrefix+'update:'+crypto.randomUUID()
+    if(active&&await enqueue(snapshot(),checkpoint)&&database){
       const transaction=database.transaction(storeName,'readonly')
       const store=transaction.objectStore(storeName)
-      const [persisted,slot]=await Promise.all([
+      const [persisted,slot,copy]=await Promise.all([
         requestValue<Snapshot|undefined>(store.get('primary')),requestValue<SaveIndex|undefined>(store.get(indexKey)),
+        requestValue<RecoveryRecord|undefined>(store.get(checkpoint)),
       ])
-      if(slot?.active===active&&persisted?.revision===revision&&'game' in checkSave(persisted.game)) return active
+      if(slot?.active===active&&persisted?.revision===revision&&copy?.slot?.id===active&&
+        copy.primary?.revision===revision&&'game' in checkSave(persisted.game)&&
+        'game' in checkSave(copy.primary.game)&&JSON.stringify(copy.primary.game)===JSON.stringify(persisted.game)) return active
     }
   }catch{ /* Keep playing with the current in-memory farm. */ }
   releaseSave()
+}
+
+async function archiveFarm(store:IDBObjectStore,slot:SaveInfo,records:Records){
+  const key=archiveKey(slot.id)
+  const previous=await requestValue<RecoveryRecord|undefined>(store.get(key))
+  if(previous) store.put({...previous,slot:previous.slot??slot},recoveryPrefix+crypto.randomUUID())
+  store.put({...records,slot},key)
 }
 
 async function changeFarm(target:string|undefined,game?:Game){
@@ -345,16 +424,24 @@ async function changeFarm(target:string|undefined,game?:Game){
       }
       const loaded=validGame(incoming)
       if(!loaded) return
-      store.put(active,archiveKey(current.active))
+      const outgoing=current.slots.find(slot=>slot.id===current.active&&slot.id===diskActive)
+      if(active.primary||active.backup||active.recovery){
+        if(outgoing) await archiveFarm(store,outgoing,active)
+        else store.put(active,recoveryPrefix+crypto.randomUUID())
+      }
       if(target) store.delete(archiveKey(target))
       for(const key of ['primary','backup','recovery'] as const){
         if(incoming[key]) store.put(incoming[key],key)
         else store.delete(key)
       }
+      const incomingPrimary=incoming.primary
+      if(incomingPrimary) store.put({...incomingPrimary,slotId:next.active},'primary')
       store.put(next,indexKey)
       return {incoming,next,loaded}
     })
     if(!result) return false
+    expectedSave=undefined
+    diskActive=result.next.active
     publish(result.incoming,result.next,result.loaded.game,result.loaded.backup)
     return true
   }catch{return false}
@@ -365,7 +452,9 @@ export const newSave=()=>changeFarm(undefined,createGame(Date.now()))
 export const loadSave=(id:string)=>changeFarm(id)
 
 export async function replaceSave(game:Game){
-  if(!('game' in checkSave(game))||!begin()) return false
+  if(!('game' in checkSave(game))) return false
+  if(!playable) return changeFarm(undefined,game)
+  if(!begin()) return false
   try{
     if(playable&&!await enqueue(snapshot())) return false
     if(!await enqueue(game)) return false
@@ -396,10 +485,94 @@ export function exportSave(recovery=false){
   if(!index) return
   const data=recovery?raw:snapshot()
   if(data===undefined) return
+  downloadSave(data,recovery?'farm-village-recovery.json':'farm-village-save.json')
+}
+
+function downloadSave(data:unknown,name:string){
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
   const link=document.createElement('a')
   link.href=url
-  link.download=recovery?'farm-village-recovery.json':'farm-village-save.json'
+  link.download=name
   link.click()
   window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+
+export async function exportRecoveryArchive(){
+  if(!database) return false
+  try{
+    const store=database.transaction(storeName,'readonly').objectStore(storeName)
+    const [keys,values]=await Promise.all([requestValue(store.getAllKeys()),requestValue(store.getAll())])
+    downloadSave({records:keys.map((key,index)=>({key,value:values[index]}))},'farm-village-recovery-archive.json')
+    return true
+  }catch{return false}
+}
+
+function recoveryParts(key:string,record:RecoveryRecord|Snapshot|undefined,slots:SaveInfo[]):RecoveryRecord|undefined{
+  if(!record) return
+  if(parts.includes(key as keyof Records)){
+    const snapshot=record as Snapshot
+    return {[key]:snapshot,slot:slots.find(slot=>slot.id===(snapshot.slotId??diskActive))}
+  }
+  if(key.startsWith('farm-slot:')){
+    return {...record,slot:(record as RecoveryRecord).slot??slots.find(slot=>archiveKey(slot.id)===key)} as RecoveryRecord
+  }
+  if(key.startsWith(recoveryPrefix)) return record as RecoveryRecord
+}
+
+export async function findRecoveryCandidates():Promise<RecoveryCandidate[]>{
+  if(!database) return []
+  const store=database.transaction(storeName,'readonly').objectStore(storeName)
+  const keys=await requestValue(store.getAllKeys())
+  const known=keys.filter((key):key is string=>typeof key==='string'&&
+    (parts.includes(key as keyof Records)||key.startsWith('farm-slot:')||key.startsWith(recoveryPrefix)))
+  const candidates=await Promise.all(known.map(async key=>{
+    const record=recoveryParts(key,await requestValue<RecoveryRecord|Snapshot|undefined>(store.get(key)),index?.slots??[])
+    if(!record) return []
+    return parts.flatMap(part=>{
+      const result=checkSave(record[part]?.game)
+      return 'game' in result?[{key,part,slot:record.slot,level:result.game.level,savedAt:result.game.lastTime,coins:result.game.coins}]:[]
+    })
+  }))
+  return candidates.flat().sort((a,b)=>b.savedAt-a.savedAt)
+}
+
+export async function recoverCandidate(candidate:RecoveryCandidate){
+  if(!index||!begin()) return false
+  try {
+    const current=index
+    const result=await mutate(async(store,active)=>{
+      const stored=await requestValue<RecoveryRecord|Snapshot|undefined>(store.get(candidate.key))
+      const record=recoveryParts(candidate.key,stored,current.slots)
+      const loaded=checkSave(record?.[candidate.part]?.game)
+      if(!('game' in loaded)||loaded.game.lastTime!==candidate.savedAt||
+        loaded.game.level!==candidate.level||loaded.game.coins!==candidate.coins) return
+      const game=loaded.game
+      const original=record?.slot
+      // A backup of the active farm keeps its identity. Other recovered copies get their own slot.
+      const replacesActive=original?.id===current.active&&
+        (candidate.part!=='primary'||candidate.key.startsWith(recoveryPrefix))
+      const slot=original&&(!playable||replacesActive)?slotAfterSave(original,game):makeSlot(game,'Recovered farm')
+      const next={active:slot.id,slots:[...current.slots.filter(item=>item.id!==slot.id),slot]}
+      if(active.primary||active.backup||active.recovery){
+        const previous=current.slots.find(item=>item.id===diskActive)
+        const latest=snapshot()
+        const records=playable&&previous&&'game' in checkSave(latest)
+          ? {...active,primary:{revision,slotId:previous.id,game:latest}}
+          : active
+        store.put({...active,slot:previous},recoveryPrefix+crypto.randomUUID())
+        if(previous&&previous.id!==slot.id) await archiveFarm(store,previous,records)
+      }
+      const primary={revision:revision+1,slotId:slot.id,game}
+      store.put(primary,'primary')
+      for(const part of ['backup','recovery'] as const) store.delete(part)
+      store.put(next,indexKey)
+      return {primary,next,game}
+    })
+    if(!result) return false
+    diskActive=result.next.active
+    expectedSave=undefined
+    publish({primary:result.primary},result.next,result.game)
+    return true
+  }catch{return false}
+  finally{releaseSave()}
 }

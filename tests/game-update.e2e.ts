@@ -2,15 +2,24 @@ import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { developedFarm, originalFarmId, savedTime, slotInfo, storedFarm, writeSaveRecords } from './fixtures/recoveryFarm'
+import { chromium, expect, test } from '@playwright/test'
 
 const pages='/FarmingGameHD/'
 const rootA=process.env.FARM_BUILD_A
 const rootB=process.env.FARM_BUILD_B
 test.skip(!rootA||!rootB||!existsSync(rootA)||!existsSync(rootB),'Two production Pages builds are required.')
 
-test('checks fresh metadata, retries a failed download and resumes the same active farm in a distinct Pages build',async({page,context},testInfo)=>{
-  test.setTimeout(75_000)
+test('checks fresh metadata, retries a failed download and resumes the same active farm in a distinct Pages build',async({page:initialPage,context:initialContext},testInfo)=>{
+  test.setTimeout(120_000)
+  const reopenBrowser=process.env.FARM_CLOSE_DURING_UPDATE==='1'
+  const transactional=reopenBrowser||process.env.FARM_CHECKPOINT_UPDATE==='1'
+  const launchProfile=()=>chromium.launchPersistentContext(testInfo.outputPath('update-profile'),{
+    executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),
+    viewport:{width:844,height:390},args:['--no-sandbox','--enable-unsafe-swiftshader'],
+  })
+  let context=reopenBrowser?await launchProfile():initialContext
+  let page=reopenBrowser?context.pages()[0]:initialPage
   const a=resolve(rootA!), b=resolve(rootB!)
   const buildA=JSON.parse(await readFile(a+'/version.json','utf-8'))
   const buildB=JSON.parse(await readFile(b+'/version.json','utf-8'))
@@ -25,6 +34,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   let staleWorker=false
   let staleWorkerServed=false
   let deniedDownloads=0
+  let gatedDownloads=0
   let downloadGate:Promise<void>|undefined
   let finishDownload:(()=>void)|undefined
   const types:Record<string,string>={'.js':'text/javascript','.html':'text/html','.json':'application/json',
@@ -49,7 +59,11 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
         response.write(content.subarray(0,256),()=>response.destroy())
         return
       }
-      await downloadGate
+      if(downloadGate){
+        gatedDownloads++
+        await downloadGate
+        if(failDownload){response.destroy();return}
+      }
     }
     try{
       const content=await readFile(path)
@@ -65,13 +79,28 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   const choose=(name:string)=>page.getByRole('button',{name,exact:true})
   const check=()=>choose('Check for Updates').click()
   const settings=()=>choose('Settings').click()
-  const close=()=>choose('Close panel').click()
-  const coin=(amount:number)=>expect(page.locator('.map-hud')).toContainText(String(amount))
-  await page.addInitScript(()=>{
+  const game=developedFarm()
+  const checkFarm=async()=>{
+    const current=await storedFarm(page)
+    expect(current.index.active).toBe(originalFarmId)
+    for(const key of ['coins','level','xp','stock','objects','herd','stats','quests'] as const)
+      expect(current.primary.game[key]).toEqual(game[key])
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('farm-village/preferences')!).quality)).toBe('low')
+    return current
+  }
+  const configureFaults=()=>context.addInitScript(()=>{
     const put=IDBObjectStore.prototype.put
     let interrupt=false
     window.addEventListener('fail-farm-save',()=>{interrupt=true})
     window.addEventListener('allow-farm-save',()=>{interrupt=false})
+    let activationBlocked=false
+    window.addEventListener('block-farm-activation',()=>{activationBlocked=true})
+    window.addEventListener('allow-farm-activation',()=>{activationBlocked=false})
+    const post=ServiceWorker.prototype.postMessage
+    ServiceWorker.prototype.postMessage=function(message:unknown,options?:unknown){
+      if(activationBlocked&&(message as {type?:string})?.type==='SKIP_WAITING') throw Error('Activation test interruption')
+      Reflect.apply(post,this,options===undefined?[message]:[message,options])
+    }
     IDBObjectStore.prototype.put=function(value:unknown,key?:IDBValidKey){
       const request=put.call(this,value,key)
       if(interrupt&&this.name==='snapshots'&&key==='primary') this.transaction.abort()
@@ -79,8 +108,14 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     }
   })
   let navigations=0
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame()) navigations++})
+  const countNavigation=()=>page.on('framenavigated',frame=>{if(frame===page.mainFrame()) navigations++})
   try{
+    await configureFaults()
+    await page.clock.install({time:savedTime})
+    await page.goto(url+'farm-192.png')
+    await writeSaveRecords(page,{primary:{revision:10,game},'farm-session':{active:originalFarmId,slots:[slotInfo(game)]}})
+    await page.evaluate(()=>localStorage.setItem('farm-village/preferences',JSON.stringify({quality:'low',autoFullscreen:false})))
+    countNavigation()
     await page.goto(url)
     await settings()
     await expect(page.locator('[data-build-id]')).toHaveText(buildA.id)
@@ -98,17 +133,8 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
       const cache=await caches.open('legacy-version-cache')
       await cache.add('/FarmingGameHD/version.json')
     })
-    await choose('New Game').click()
-    await choose('Create farm').click()
-    await expect(choose('Settings')).toBeVisible()
-    await choose('Warehouse').click()
-    await choose('Sell Wheat').click()
-    await coin(523)
-    await close()
-    await settings()
-    await expect(page.locator('.farm-details').first()).toContainText('Farm 2')
-    await page.locator('.farm-details').first().scrollIntoViewIfNeeded()
-    await page.screenshot({path:testInfo.outputPath('continue-farm.png'),animations:'disabled'})
+    await checkFarm()
+    await expect(page.locator('.farm-details').first()).toContainText('Orchard Farm')
     const farmId=await page.locator('.farm-details').first().getAttribute('data-save-id')
 
     await context.setOffline(true)
@@ -129,23 +155,62 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     expect(deniedDownloads).toBeGreaterThan(0)
     expect(staleWorkerServed).toBe(staleWorker)
     await expect(page.locator('[data-build-id]')).toHaveText(buildA.id)
-    await coin(523)
+    await checkFarm()
 
     failDownload=false
+    if(transactional){
+      for(const closeTab of reopenBrowser?[true]:[false,true]){
+        gatedDownloads=0
+        downloadGate=new Promise<void>(resolve=>{finishDownload=resolve})
+        await choose('Update Game').click()
+        await expect.poll(()=>gatedDownloads).toBeGreaterThan(0)
+        expect((await checkFarm()).checkpoints.some(copy=>copy.slot.id===originalFarmId&&copy.primary.game.level===8)).toBe(true)
+        failDownload=true
+        if(!closeTab) await context.setOffline(true)
+        finishDownload?.()
+        if(reopenBrowser){
+          await context.close()
+          context=await launchProfile()
+          page=context.pages()[0]
+          await page.clock.install({time:savedTime})
+          await page.goto(url)
+          await expect(page.locator('.map-hud')).toContainText('1,749')
+          await checkFarm()
+          return
+        }
+        if(closeTab){
+          await page.close()
+          page=await context.newPage()
+          await page.clock.install({time:savedTime})
+          countNavigation()
+          await page.goto(url)
+        }else await page.reload()
+        downloadGate=undefined
+        failDownload=false
+        await checkFarm()
+        await context.setOffline(false)
+        await settings()
+        await check()
+      }
+    }
     await page.evaluate(()=>window.dispatchEvent(new Event('fail-farm-save')))
-    downloadGate=new Promise<void>(resolve=>{finishDownload=resolve})
     await choose('Update Game').click()
-    await expect(page.getByText('Downloading update…')).toBeVisible()
-    await page.getByText('Downloading update…').scrollIntoViewIfNeeded()
-    await page.screenshot({path:testInfo.outputPath('download-in-progress.png'),animations:'disabled'})
-    finishDownload?.()
     await expect(page.getByText('Update failed. Your farm could not be verified on disk.')).toBeVisible({timeout:15_000})
-    expect(navigations).toBe(1)
+    await checkFarm()
     await page.evaluate(()=>window.dispatchEvent(new Event('allow-farm-save')))
+    if(transactional){
+      await page.evaluate(()=>window.dispatchEvent(new Event('block-farm-activation')))
+      await choose('Update Game').click()
+      await expect(page.getByText('Update failed. The browser could not activate the update. Your save backup was kept.')).toBeVisible()
+      await checkFarm()
+      await expect(page.locator('[data-build-id]')).toHaveText(buildA.id)
+      await page.evaluate(()=>window.dispatchEvent(new Event('allow-farm-activation')))
+    }
+    const beforeReload=navigations
     await choose('Update Game').click()
     await expect(page.getByText('Update completed.')).toBeVisible({timeout:15_000})
-    expect(navigations).toBe(2)
-    await coin(523)
+    expect(navigations).toBe(beforeReload+1)
+    await checkFarm()
     expect(await page.evaluate(async old=>!!await caches.match('/FarmingGameHD/'+old),previousEntry)).toBe(false)
     expect(await page.evaluate(()=>caches.has('legacy-version-cache'))).toBe(true)
     await settings()
@@ -153,18 +218,20 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await expect(page.locator('.farm-details').first()).toHaveAttribute('data-save-id',farmId!)
     await check()
     await expect(page.getByText('Latest published version installed.')).toBeVisible()
-    expect(navigations).toBe(2)
+    expect(navigations).toBe(beforeReload+1)
 
     await context.setOffline(true)
     await page.reload()
-    await coin(523)
+    await checkFarm()
     await settings()
     await expect(page.locator('[data-build-id]')).toHaveText(buildB.id)
     await expect(page.locator('.farm-details').first()).toHaveAttribute('data-save-id',farmId!)
-    await testInfo.attach('build transition',{contentType:'application/json',body:JSON.stringify({buildA,buildB,farmId,coins:523,scope:pages})})
+    await testInfo.attach('build transition',{contentType:'application/json',body:JSON.stringify({buildA,buildB,farmId,coins:1749,scope:pages})})
   }finally{
     finishDownload?.()
-    await page.close()
+    if(reopenBrowser) await context.close()
+    else await page.close()
+    server.closeAllConnections()
     await new Promise<void>(done=>server.close(()=>done()))
   }
 })

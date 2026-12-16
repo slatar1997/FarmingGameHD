@@ -587,7 +587,7 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .ui-size input[type="range"] { width: 100%; }
 .ui-size output { color: var(--forest); font-variant-numeric: tabular-nums; font-weight: 700; text-align: end; }
 .settings input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--leaf); }
-.settings .file-button {
+.settings .file-button, .save-recovery .file-button {
   position: relative; display: grid; place-items: center;
   min-height: var(--touch); padding: 4px;
   background: var(--leaf); color: var(--paper); border-radius: 8px; font-weight: 600;
@@ -907,3 +907,9 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   border-radius: 7px; background: var(--paper); color: var(--ink);
 }
 .boot-status { display: grid; min-height: 100dvh; place-content: center; text-align: center; color: #fff1cc; background: #29483d; }
+
+.game.save-recovery { display: grid; place-items: start center; overflow: auto; padding: max(env(safe-area-inset-top),12px) max(env(safe-area-inset-right),12px) max(env(safe-area-inset-bottom),12px) max(env(safe-area-inset-left),12px); background: #29483d; }
+.save-recovery > section { width: min(100%, 580px); padding: 12px; color: var(--ink); background: var(--paper); border-radius: 9px; }
+.save-recovery h1 { margin: 0; font-size: 1.35rem; }
+.save-recovery .save-options { margin-block: 8px; }
+.save-recovery .actions { flex-wrap: wrap; }

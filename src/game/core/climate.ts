@@ -1,5 +1,6 @@
 const minute=60_000
 export const seasonLength=4*60*minute
+export const legacySeasonLength=12*60*minute
 export const climateEpoch=Date.UTC(2026,0,1)
 
 export const seasons=['spring','summer','autumn','winter'] as const
@@ -74,16 +75,17 @@ function eligibleFor(season:Season){
   return eligible
 }
 
-const schedules=new Map<number,ClimateEvent[]>()
-function schedule(index:number){
-  const existing=schedules.get(index)
+const schedules=new Map<string,ClimateEvent[]>()
+function schedule(index:number,length:number){
+  const key=length+':'+index
+  const existing=schedules.get(key)
   if(existing) return existing
   const season=seasons[((index%seasons.length)+seasons.length)%seasons.length]
   const eligible=eligibleFor(season)
-  const start=climateEpoch+index*seasonLength
-  const seasonEnd=start+seasonLength
+  const start=climateEpoch+index*length
+  const seasonEnd=start+length
   const events:ClimateEvent[]=[]
-  let remaining=seasonLength/minute, wet=false, cooldown=0
+  let remaining=length/minute, wet=false, cooldown=0
   let last:Weather|undefined
   while(remaining>0){
     const candidates=eligible(remaining,wet,cooldown)
@@ -98,13 +100,13 @@ function schedule(index:number){
     last=choice.id
   }
   if(schedules.size>=16) schedules.delete(schedules.keys().next().value!)
-  schedules.set(index,events)
+  schedules.set(key,events)
   return events
 }
 
-export function climateAt(time:number):ClimateEvent{
-  const index=Math.floor((time-climateEpoch)/seasonLength)
-  return schedule(index).find(event=>time<event.end)!
+export function climateAt(time:number,length=seasonLength):ClimateEvent{
+  const index=Math.floor((time-climateEpoch)/length)
+  return schedule(index,length).find(event=>time<event.end)!
 }
 
 type Work='crop'|'orchard'|'animal'|'food'
@@ -115,11 +117,11 @@ export function workRate(event:ClimateEvent,work:Work){
 }
 
 /** Work is committed as an absolute timestamp, integrating weather/season boundaries in order. */
-export function climateReady(start:number,baseMs:number,work:Work){
+export function climateReady(start:number,baseMs:number,work:Work,length=seasonLength){
   let remaining=baseMs
   let time=start
   while(remaining>0){
-    const event=climateAt(time)
+    const event=climateAt(time,length)
     const rate=workRate(event,work)
     const interval=event.end-time
     if(remaining<=interval*rate) return time+Math.ceil(remaining/rate-1e-7)
