@@ -1,3 +1,4 @@
+import { StoragePerformance } from './StoragePerformance'
 import { useEffect, useRef, useState } from 'react'
 import type { Game } from '../game/core/state'
 import type { Preferences } from '../storage/preferences'
@@ -144,12 +145,14 @@ export function Settings({value,change,close,enterGame}:{value:Preferences;chang
         <output aria-hidden="true">{value.uiSize[id]}%</output>
       </label>)}
     </section>
+    <StoragePerformance value={value} change={change}/>
     <section className="settings-group">
       <h3>{tr(lang,'Graphics & accessibility','กราฟิกและการเข้าถึง')}</h3>
       <label>{tr(lang,'Graphics quality','คุณภาพกราฟิก')}<select value={value.quality}
         onChange={event=>change({...value,quality:event.target.value as Preferences['quality']})}>
         <option value="auto">{tr(lang,'Auto','อัตโนมัติ')}</option>
         <option value="low">{tr(lang,'Low','ต่ำ')}</option>
+        <option value="medium">{tr(lang,'Medium','กลาง')}</option>
         <option value="high">{tr(lang,'High','สูง')}</option>
       </select></label>
       <label>{tr(lang,'Reduce motion','ลดการเคลื่อนไหว')}<input type="checkbox" checked={value.reduced}

@@ -969,3 +969,7 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
 .coast-content[data-upgrade-stage="2"] .coast-scene { border-color:#b68336; box-shadow:inset 0 0 0 2px #ffda82; }
 .building-upgrade-action { margin-block-start:.4rem; }
 .building-upgrade-action > button { width:100%; }
+
+.storage-performance summary { cursor:pointer; font-weight:700; }
+.storage-performance dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.35rem .6rem; }
+.storage-performance dd { text-align:end; margin:0; overflow-wrap:anywhere; }

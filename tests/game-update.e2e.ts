@@ -16,7 +16,6 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   const reopenBrowser=process.env.FARM_CLOSE_DURING_UPDATE==='1'
   const transactional=reopenBrowser||process.env.FARM_CHECKPOINT_UPDATE==='1'
   const automatic=process.env.FARM_AUTO_UPDATE==='1'
-  const publicationRace=process.env.FARM_PUBLICATION_RACE==='1'
   const launchProfile=()=>chromium.launchPersistentContext(testInfo.outputPath('update-profile'),{
     executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),
     viewport:{width:844,height:390},args:['--no-sandbox','--enable-unsafe-swiftshader'],
@@ -27,6 +26,9 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
   const buildA=JSON.parse(await readFile(a+'/version.json','utf-8'))
   const buildB=JSON.parse(await readFile(b+'/version.json','utf-8'))
   expect(buildA.id).not.toBe(buildB.id)
+  const priorWorker=await readFile(a+'/worker-build-'+buildA.id+'.js','utf-8')
+  // Builds that prepare the worker before offering an update need faults injected before the prompt.
+  const publicationRace=process.env.FARM_PUBLICATION_RACE==='1'||!automatic&&!reopenBrowser&&priorWorker.includes('FARM_INSTALL_ERROR')
   const readEntry=async(root:string)=>(await readFile(root+'/index.html','utf-8')).match(/src="\/FarmingGameHD\/(assets\/index-[^"]+\.js)"/)?.[1]
   const previousEntry=await readEntry(a)
   const entry=await readEntry(b)
@@ -169,6 +171,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
       await expect(page.getByText('Update completed.')).toBeVisible({timeout:20_000})
       expect(navigations).toBe(2)
       await checkFarm()
+      await expect.poll(()=>page.evaluate(async old=>!!await caches.match('/FarmingGameHD/'+old),previousEntry),{timeout:12_000}).toBe(false)
       await context.setOffline(true)
       await page.reload()
       await checkFarm()
@@ -222,9 +225,10 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
       await settings()
       await expect(choose('Update Game')).toBeEnabled()
       await expect(page.getByText('Published '+buildB.version+' · '+buildB.id)).toBeVisible()
+      const checksBeforeReload=metadataChecks
       await page.reload()
       await expect(page.locator('.map-hud')).toContainText('1,749')
-      await expect.poll(()=>metadataChecks).toBeGreaterThan(before+2)
+      await expect.poll(()=>metadataChecks).toBeGreaterThan(checksBeforeReload)
       await expect(popup).toHaveCount(0)
 
       // Remove only the dismissal to model reopening a new tab session with the same farm.
@@ -251,6 +255,9 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
       await expect(page.locator('.update-notice')).toContainText('อัปเดตสำเร็จ',{timeout:15_000})
       expect(navigations).toBe(beforeInstall+1)
       await checkFarm()
+      if(process.env.FARM_VERIFIED_CHECKPOINT==='1'){
+        await expect.poll(async()=>(await storedFarm(page)).checkpoints.some(copy=>copy.completed===true)).toBe(true)
+      }
       await expect(thaiPopup).toHaveCount(0)
       // A cached response pointing at a previously released build must not trigger a prompt.
       deployed=a
@@ -357,7 +364,7 @@ test('checks fresh metadata, retries a failed download and resumes the same acti
     await expect(page.getByText('Update completed.')).toBeVisible({timeout:15_000})
     expect(navigations).toBe(beforeReload+1)
     await checkFarm()
-    expect(await page.evaluate(async old=>!!await caches.match('/FarmingGameHD/'+old),previousEntry)).toBe(false)
+    await expect.poll(()=>page.evaluate(async old=>!!await caches.match('/FarmingGameHD/'+old),previousEntry),{timeout:12_000}).toBe(false)
     expect(await page.evaluate(()=>caches.has('legacy-version-cache'))).toBe(true)
     await settings()
     await expect(page.locator('[data-build-id]')).toHaveText(buildB.id)

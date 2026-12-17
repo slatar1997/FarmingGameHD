@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { developedFarm, originalFarmId, slotInfo, writeSaveRecords } from './fixtures/recoveryFarm'
 
 test.use({deviceScaleFactor:2})
 
@@ -13,6 +14,10 @@ test('keeps resolution modes, stops hidden rendering and restores an actual WebG
     Object.defineProperty(window,'renderSubmissions',{get:()=>frames})
   })
   const submitted=()=>page.evaluate(()=>Reflect.get(window,'renderSubmissions') as number)
+  const farm=developedFarm()
+  await page.goto('/farm-192.png')
+  await writeSaveRecords(page,{primary:{revision:3,slotId:originalFarmId,game:farm},
+    'farm-session':{active:originalFarmId,slots:[slotInfo(farm)]}})
   await page.goto('/')
   const canvas=page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-renderer','webgl')
@@ -24,6 +29,8 @@ test('keeps resolution modes, stops hidden rendering and restores an actual WebG
   const quality=page.getByRole('combobox',{name:'Graphics quality'})
   await quality.selectOption('low')
   await expect.poll(scale).toBe(1)
+  await quality.selectOption('medium')
+  await expect.poll(scale).toBe(1.5)
   await quality.selectOption('high')
   await expect.poll(scale).toBe(2)
   await quality.selectOption('auto')

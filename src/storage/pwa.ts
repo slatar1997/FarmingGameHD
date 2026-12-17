@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { lockSavedSession, releaseSave, useSaves } from './saves'
+import { confirmUpdateCheckpoint, lockSavedSession, releaseSave, useSaves } from './saves'
 
 type Build = {version:string;id:string}
 declare const __FARM_BUILD__:Build
@@ -12,10 +12,11 @@ type Issue='metadata'|'worker'|'activation'|'save'|'reload'|'session'|'unsupport
 export const useOffline=create<{
   ready:boolean;error:boolean;status:UpdateStatus;issue?:Issue;downloadFailure?:DownloadFailure;httpStatus?:number;available?:Build;waiting?:Build;installed?:Build
 }>(()=>({ready:false,error:false,status:'idle'}))
-type Receipt={build:string;save:string}
+type Receipt={build:string;save:string;checkpoint?:string}
 const receiptKey='farm-village/update'
 let registration:Promise<ServiceWorkerRegistration>|undefined
 let requested=false
+let maintaining=false
 let checking:Promise<void>|undefined
 let showCheckResult=false
 let automaticChecksStarted=false
@@ -24,7 +25,7 @@ let lastCheck=0
 const updateInterval=300_000
 
 function scheduleUpdateCheck(){
-  if(document.hidden||!navigator.onLine||automaticCheckTimer!==undefined||requested) return
+  if(document.hidden||!navigator.onLine||automaticCheckTimer!==undefined||requested||maintaining) return
   automaticCheckTimer=window.setTimeout(()=>{
     automaticCheckTimer=undefined
     if(!document.hidden&&navigator.onLine) void checkForUpdates(true)
@@ -152,7 +153,7 @@ function isNewerBuild(build:Build){
 }
 
 export function checkForUpdates(automatic=false){
-  if(requested) return
+  if(requested||maintaining) return
   if(!automatic){
     showCheckResult=true
     updateState('checking')
@@ -271,7 +272,7 @@ function activate(worker:ServiceWorker){
 
 export async function applyUpdate(){
   const expected=useOffline.getState().available
-  if(requested||!expected) return
+  if(requested||maintaining||!expected) return
   if(!registration) startOffline()
   if(!registration){updateState('failed','unsupported');return}
   requested=true
@@ -280,8 +281,8 @@ export async function applyUpdate(){
   let target=expected
   try{
     updateState('saving')
-    const active=await lockSavedSession()
-    if(!active) throw Error('Save or backup not durable')
+    const saved=await lockSavedSession()
+    if(!saved) throw Error('Save or backup not durable')
     locked=true
     issue='metadata'
     updateState('checking')
@@ -301,7 +302,7 @@ export async function applyUpdate(){
     const worker=await waitForWorker(reg,latest)
     useOffline.setState({available:latest,waiting:worker===reg.waiting?latest:undefined})
     issue='reload'
-    const receipt:Receipt={build:latest.id,save:active}
+    const receipt:Receipt={build:latest.id,save:saved.active,checkpoint:saved.checkpoint}
     sessionStorage.setItem(receiptKey,JSON.stringify(receipt))
     issue='activation'
     updateState('applying')
@@ -342,5 +343,38 @@ export function verifyUpdate(receipt:Receipt|undefined){
   if(hydrated&&index?.active===receipt.save) dismissUpdateReceipt()
   if(runningBuild.id!==receipt.build) updateState('failed','reload')
   else if(index?.active!==receipt.save||status!=='ready') updateState('failed','session')
-  else updateState('complete')
+  else{
+    const checkpoint=receipt.checkpoint
+    if(typeof checkpoint==='string') queueMicrotask(()=>void confirmUpdateCheckpoint(checkpoint,receipt.save))
+    updateState('complete')
+  }
+}
+
+export async function withOfflineMaintenance<T>(run:()=>Promise<T>){
+  const reg=await registration?.catch(()=>undefined)
+  if(requested||checking||maintaining||readPendingReceipt()||reg?.installing||reg?.waiting) return
+  maintaining=true
+  try{return await run()}
+  finally{maintaining=false}
+}
+
+export async function cleanVerifiedCaches(){
+  const offline=useOffline.getState()
+  const controller=navigator.serviceWorker?.controller
+  if(!controller||offline.installed?.id!==runningBuild.id||offline.waiting||requested||checking||readPendingReceipt()) return 0
+  return new Promise<number>(resolve=>{
+    const channel=new MessageChannel()
+    const finish=(count=0)=>{
+      clearTimeout(timeout)
+      channel.port1.close()
+      resolve(count)
+    }
+    const timeout=window.setTimeout(finish,2500)
+    channel.port1.onmessage=event=>finish(Number.isSafeInteger(event.data)?event.data:0)
+    try{controller.postMessage({type:'FARM_CLEAN_CACHES',build:runningBuild.id},[channel.port2])}catch{finish()}
+  })
+}
+
+function readPendingReceipt(){
+  try{return !!sessionStorage.getItem(receiptKey)}catch{return true}
 }

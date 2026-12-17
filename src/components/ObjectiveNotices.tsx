@@ -52,10 +52,12 @@ function objectives(game:Game,lang:Locale,now:number):Objective[]{
   return result
 }
 
+const noticeLimit=240
+
 function readSeen(key:string){
   try{
     const value:unknown=JSON.parse(localStorage.getItem(key)??'[]')
-    return new Set(Array.isArray(value)?value.filter((id):id is string=>typeof id==='string'):[])
+    return new Set(Array.isArray(value)?value.filter((id):id is string=>typeof id==='string').slice(-noticeLimit):[])
   }catch{return new Set<string>()}
 }
 
@@ -67,7 +69,9 @@ export function useObjectiveNotices(game:Game,preferences:Preferences,slotId:str
   const entries=useMemo(()=>objectives(game,lang,now),[game,lang,day])
   const initialOrders=useRef(new Set(entries.filter(entry=>entry.ready&&entry.target.tab==='orders').map(entry=>entry.key)))
   useEffect(()=>{
-    for(const entry of entries) if(!entry.ready) initialOrders.current.delete(entry.key)
+    for(const key of initialOrders.current){
+      if(!entries.some(entry=>entry.key===key&&entry.ready)) initialOrders.current.delete(key)
+    }
   },[entries])
   const before=useRef(game.missions)
   const [milestoneIds,setMilestoneIds]=useState<Game['missions']>([])
@@ -96,8 +100,9 @@ export function useObjectiveNotices(game:Game,preferences:Preferences,slotId:str
   useEffect(()=>{
     if(!eligible||!foreground||current||!nextKey) return
     const timer=window.setTimeout(()=>{
+      if(seen.size>=noticeLimit) seen.delete(seen.values().next().value!)
       seen.add(nextKey)
-      try{localStorage.setItem(seenKey,JSON.stringify([...seen].slice(-240)))}catch{ /* Keep session dismissal. */ }
+      try{localStorage.setItem(seenKey,JSON.stringify([...seen]))}catch{ /* Keep session dismissal. */ }
       setActive(nextKey)
       if(preferences.notificationSounds) playCue('ready')
     },140)

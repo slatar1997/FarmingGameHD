@@ -1,13 +1,15 @@
+import type { GraphicsTier } from '../game/renderer/quality'
 import { useEffect, useRef, useState } from 'react'
 import { FarmMap, type MapFrame, type MapOptions } from '../game/renderer/map'
 
-type Props = { frame: MapFrame; options: Omit<MapOptions, 'status'>; quality?: 'auto' | 'low' | 'high'; reduced?:boolean; controls?: (map?: FarmMap) => void }
+type Props = { frame: MapFrame; options: Omit<MapOptions, 'status'>; quality?: 'auto' | GraphicsTier; reduced?:boolean; controls?: (map?: FarmMap) => void }
 export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, controls }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const map = useRef<FarmMap | undefined>(undefined)
   const callbacks = useRef(options)
   callbacks.current = options
-  const initial = useRef(frame)
+  const latest = useRef(frame)
+  latest.current = frame
   const controller = useRef(controls)
   controller.current = controls
   const [fault, setFault] = useState<string>()
@@ -29,7 +31,7 @@ export function FarmCanvas({ frame, options, quality = 'auto', reduced=false, co
         productionReady: () => callbacks.current.productionReady(),
       })
       map.current = scene
-      scene.update(initial.current)
+      scene.update(latest.current)
       controller.current?.(scene)
       return () => {
         scene.dispose()

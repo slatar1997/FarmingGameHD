@@ -1,3 +1,4 @@
+import { useGraphicsStatus } from '../game/renderer/quality'
 import { objectLevel, sharedLevel, stage } from '../game/core/upgrades'
 import { ObjectiveNotice, useObjectiveNotices, type ObjectiveTarget } from './ObjectiveNotices'
 import { useOffline } from '../storage/pwa'
@@ -79,6 +80,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
   const [delivery,setDelivery]=useState(0)
   const [preferences,setPreferences]=useState(loadPreferences)
   const lang:Locale=preferences.lang
+  const graphicsTier=useGraphicsStatus(state=>state.tier)
   const enterGame=()=>void fullscreen.enter(preferences.autoFullscreen,preferences.autoLandscape)
   const autoLandscape=useRef(preferences.autoLandscape)
   autoLandscape.current=preferences.autoLandscape
@@ -315,6 +317,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
     }
     media.addEventListener('change',orient)
     let away:number|undefined
+    let interval:number|undefined
     const tick=()=>{
       if(document.hidden) return
       const observed=observeTime()
@@ -328,7 +331,15 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       useFarm.getState().refresh()
     }
     const visibility=()=>{
-      if(document.hidden){away=observeTime();flights.current?.clear();setDelivery(0);return}
+      if(document.hidden){
+        clearInterval(interval)
+        interval=undefined
+        away=observeTime()
+        flights.current?.clear()
+        setDelivery(0)
+        return
+      }
+      interval??=window.setInterval(tick,1000)
       if(away!==undefined){
         const count=readySince(useFarm.getState().game,away,observeTime())
         if(count) useSaves.setState({returned:count})
@@ -336,7 +347,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
       }
       tick()
     }
-    const interval=window.setInterval(tick,1000)
+    if(!document.hidden) interval=window.setInterval(tick,1000)
     document.addEventListener('visibilitychange',visibility)
     return ()=>{
       media.removeEventListener('change',orient)
@@ -593,7 +604,7 @@ export function App({fullscreen}:{fullscreen:ReturnType<typeof useGameFullscreen
           rememberSeed,seedQuantity:crop=>quantity(useFarm.getState().game,crop),
           position:cell=>setPlacement(current=>current && (current.at?.x!==cell.x || current.at?.y!==cell.y)?{...current,at:cell}:current),hold:cell=>{const object=objectAt(game,cell);if(object&&!timberIndex[object.definition]) beginBuild(object.definition,object.id)},
         }} controls={value=>{map.current=value}}/>
-      <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} low={preferences.quality==='low'} reduced={reduced} event={climate}/>
+      <Environment dayNight={preferences.dayNight} enabled={preferences.weather&&!portrait} tier={graphicsTier} reduced={reduced} event={climate}/>
       <FarmHud lang={lang} climate={climate} weather={openClimate} warehouse={openWarehouse} market={openMarket} settings={openSettings} progression={openProgression} switchLanguage={switchLanguage}/>
       {!panel&&!offer&&<UpdateNotice lang={lang}/>}
       <AutosaveNotice lang={lang}/>

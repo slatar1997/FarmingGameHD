@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { finishSaveStartup, startSaves, useSaves } from './storage/saves'
 import { readUpdateReceipt, startOffline, verifyUpdate } from './storage/pwa'
+import { startStorageCare } from './storage/maintenance'
 import { loadPreferences } from './storage/preferences'
 import { tr } from './components/labels'
 import { useGameFullscreen } from './components/useGameFullscreen'
@@ -50,5 +51,6 @@ root.render(<main className="boot-status" role="status">
 </main>)
 void startSaves(receipt?.save).then(()=>{
   startOffline()
+  startStorageCare()
   root.render(<Session />)
 })

@@ -1,8 +1,8 @@
 import { cropIndex } from '../data/catalogue'
 import type { Locale } from '../components/labels'
 import { defaultUiSize,loadUiSize,type UiSize } from './uiSizing'
-export type Preferences={ lang:Locale; autoFullscreen:boolean; autoLandscape:boolean; quality:'auto'|'low'|'high'; muted:boolean; volume:number; musicVolume:number; effectsVolume:number; ambienceVolume:number; reduced:boolean; dayNight:boolean; weather:boolean; missionNotices:boolean; questNotices:boolean; achievementNotices:boolean; notificationSounds:boolean; tutorialStep:number; seed?:string; uiSize:UiSize }
-const defaults:Preferences={lang:'en',autoFullscreen:true,autoLandscape:true,quality:'auto',muted:false,volume:.45,musicVolume:.38,effectsVolume:.8,ambienceVolume:.30,reduced:false,dayNight:true,weather:true,missionNotices:true,questNotices:true,achievementNotices:true,notificationSounds:true,tutorialStep:0,uiSize:defaultUiSize}
+export type Preferences={ lang:Locale; autoFullscreen:boolean; autoLandscape:boolean; quality:'auto'|'low'|'medium'|'high'; automaticMaintenance:boolean; muted:boolean; volume:number; musicVolume:number; effectsVolume:number; ambienceVolume:number; reduced:boolean; dayNight:boolean; weather:boolean; missionNotices:boolean; questNotices:boolean; achievementNotices:boolean; notificationSounds:boolean; tutorialStep:number; seed?:string; uiSize:UiSize }
+const defaults:Preferences={lang:'en',autoFullscreen:true,autoLandscape:true,quality:'auto',automaticMaintenance:true,muted:false,volume:.45,musicVolume:.38,effectsVolume:.8,ambienceVolume:.30,reduced:false,dayNight:true,weather:true,missionNotices:true,questNotices:true,achievementNotices:true,notificationSounds:true,tutorialStep:0,uiSize:defaultUiSize}
 function volume(value:unknown,fallback:number){
   return typeof value==='number' && value>=0 && value<=1?value:fallback
 }
@@ -10,7 +10,8 @@ export function loadPreferences():Preferences{
   try{
     const value=JSON.parse(localStorage.getItem('farm-village/preferences')??'{}') as Partial<Preferences>
     return {
-      lang:value.lang==='th'?'th':'en',quality:value.quality==='low'||value.quality==='high'?value.quality:'auto',
+      lang:value.lang==='th'?'th':'en',quality:value.quality==='low'||value.quality==='medium'||value.quality==='high'?value.quality:'auto',
+      automaticMaintenance:value.automaticMaintenance!==false,
       muted:value.muted===true,volume:volume(value.volume,defaults.volume),
       musicVolume:volume(value.musicVolume,defaults.musicVolume),
       effectsVolume:volume(value.effectsVolume,defaults.effectsVolume),

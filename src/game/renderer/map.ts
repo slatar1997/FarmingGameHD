@@ -1,3 +1,4 @@
+import { AdaptiveQuality, renderQuality, useGraphicsStatus, type GraphicsTier } from './quality'
 import { viewportCoordinates } from './viewport'
 import type { Season } from '../core/climate'
 import { crossedTiles, sampleSwipe, targetIntent, type FarmTarget } from './swipePath'
@@ -72,6 +73,14 @@ export class FarmMap {
   private zoom = 1
   private resolution = 1.5
   private low = false
+  private quality:GraphicsTier|'auto'='auto'
+  private tier:GraphicsTier='medium'
+  private readonly adaptive=new AdaptiveQuality()
+  private rafTime=0
+  private measuredUntil=0
+  private cadence=0
+  private renderCount=0
+  private reportAt=0
   private zones = ''
   private terrainView = ''
   private readonly terrainOffsets = new Uint16Array(mapSize*mapSize+1)
@@ -137,6 +146,7 @@ export class FarmMap {
       this.canvas.dataset.renderer='canvas2d'
       ;[this.terrain,this.floor,this.objects,this.markers]=this.fallback.layers
     }
+    useGraphicsStatus.setState({tier:this.tier,fps:undefined,renderer:this.fallback?'canvas2d':'webgl'})
     this.canvas.setAttribute('aria-label','Interactive farm map')
     this.host.appendChild(this.canvas)
     this.input=host.parentElement ?? host
@@ -175,6 +185,7 @@ export class FarmMap {
     if (document.hidden) {
       cancelAnimationFrame(this.frame)
       this.frame = 0
+      this.resetMeasurement()
       clearTimeout(this.animationTimer)
       this.cancelGesture()
       this.clearEffects()
@@ -195,11 +206,28 @@ export class FarmMap {
     this.invalidate()
   }
 
-  setQuality(quality: 'auto' | 'low' | 'high') {
-    const next = quality === 'low' ? 1 : quality === 'high' ? 2 : 1.5
-    if (this.resolution === next) return
-    this.resolution = next
-    this.low = quality === 'low'
+  setQuality(quality:GraphicsTier|'auto') {
+    this.quality=quality
+    this.resetMeasurement()
+    this.applyTier(quality==='auto'?this.adaptive.tier:quality)
+  }
+
+  private resetMeasurement(){
+    this.adaptive.clear()
+    this.rafTime=0
+    this.cadence=0
+    this.renderCount=0
+    this.reportAt=0
+    this.measuredUntil=0
+    useGraphicsStatus.setState({fps:undefined})
+  }
+
+  private applyTier(tier:GraphicsTier){
+    if(this.tier===tier) return
+    this.tier=tier
+    this.resolution=renderQuality[tier].scale
+    this.low=tier==='low'
+    useGraphicsStatus.setState({tier})
     this.resize()
   }
 
@@ -226,7 +254,10 @@ export class FarmMap {
     const start=performance.now()
     if(this.pulses.size>=(this.low?8:16)) this.pulses.delete(this.pulses.keys().next().value!)
     this.pulses.set(cellKey(cell),{cell,start,until:start+effectDuration,kind,fallen:kind==='chop'?animal:undefined})
-    if(animal) this.feeds.set(animal,start)
+    if(animal){
+      if(!this.feeds.has(animal)&&this.feeds.size>=16) this.feeds.delete(this.feeds.keys().next().value!)
+      this.feeds.set(animal,start)
+    }
     this.invalidate()
   }
 
@@ -495,9 +526,36 @@ export class FarmMap {
   private render = (time: number) => {
     this.frame = 0
     if (this.disposed || document.hidden || this.contextLost) return
-    const companionFrame=this.low||Boolean(this.fallback)
-    if(time-this.last<(companionFrame?31:15)) return this.invalidate()
-    this.last = time
+    const continuous=this.pointers.size||this.pulses.size||this.growth.size||this.feeds.size
+    if(continuous){
+      if(time-this.measuredUntil>1800) this.resetMeasurement()
+      if(this.rafTime&&time-this.rafTime<100){
+        const elapsed=time-this.rafTime
+        if(this.quality==='auto'){
+          const tier=this.adaptive.sample(elapsed)
+          if(tier) this.applyTier(tier)
+        }
+        this.cadence+=elapsed
+      }
+      this.rafTime=time
+      this.measuredUntil=time
+    }else{
+      this.rafTime=0
+      if(this.measuredUntil&&time-this.measuredUntil>1800) this.resetMeasurement()
+    }
+    const budget=1000/Math.min(this.fallback?30:60,renderQuality[this.tier].fps)
+    const elapsed=time-this.last
+    if(elapsed<budget-1.3) return this.invalidate()
+    this.last=elapsed>=100?time:this.last+Math.floor((elapsed+1.3)/budget)*budget
+    if(continuous){
+      this.renderCount++
+      if(this.cadence>=1000&&time-this.reportAt>=1000){
+        useGraphicsStatus.setState({fps:Math.min(renderQuality[this.tier].fps,Math.round(this.renderCount*1000/this.cadence))})
+        this.cadence=0
+        this.renderCount=0
+        this.reportAt=time
+      }
+    }
     this.camera.left = -this.width / (2*this.zoom)
     this.camera.right = -this.camera.left
     this.camera.top = this.height / (2*this.zoom)
@@ -838,6 +896,8 @@ export class FarmMap {
     this.input.removeEventListener('lostpointercapture',this.finish)
     this.input.removeEventListener('click',this.filterClick,true)
     document.removeEventListener('visibilitychange', this.visibility)
+    this.canvas.removeEventListener('wheel',this.wheel)
+    this.resetMeasurement()
     this.canvas.removeEventListener('webglcontextlost',this.lost)
     this.canvas.removeEventListener('webglcontextrestored',this.restored)
     this.terrain.dispose()

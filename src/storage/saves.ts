@@ -9,7 +9,7 @@ type Records = { primary?:Snapshot; backup?:Snapshot; recovery?:Snapshot }
 export type SaveInfo = {id:string; name:string; level:number; createdAt:number; savedAt:number; schemaVersion:number}
 type SaveIndex = {active:string; slots:SaveInfo[]}
 type SaveStatus = 'loading'|'validating'|'ready'|'read-only'|'updating'|'backup'|'corrupt'|'error'
-type RecoveryRecord = Records & {slot?:SaveInfo}
+type RecoveryRecord = Records & {slot?:SaveInfo; completed?:true}
 export type RecoveryCandidate = {key:string; part:keyof Records; slot?:SaveInfo; level:number; savedAt:number; coins:number}
 export const useSaves=create<{
   autosave?:{ok:boolean; at:number}; hydrated:boolean; status:SaveStatus; returned:number; index?:SaveIndex; busy:boolean; canManage:boolean; hasBackup:boolean
@@ -28,6 +28,7 @@ const archiveKey=(id:string)=>'farm-slot:'+id
 const parts=['primary','backup','recovery'] as const
 const recoveryPrefix='farm-preserved:'
 export const AUTOSAVE_INTERVAL_MS=300_000
+const updatePrefix=recoveryPrefix+'update:'
 const autosavePrefix=recoveryPrefix+'auto:'
 const autosaveLimit=3
 let autosaveTimer:number|undefined
@@ -599,7 +600,7 @@ function syncAutosaveTimer(){
 }
 
 export function flushSave(){
-  if(!useFarm.getState().writable) return Promise.resolve(false)
+  if(!useFarm.getState().writable||useSaves.getState().busy) return Promise.resolve(false)
   return enqueue(snapshot())
 }
 
@@ -633,7 +634,7 @@ export async function lockSavedSession(){
   if(!useFarm.getState().writable||!begin()) return
   try{
     const active=index?.active
-    const checkpoint=recoveryPrefix+'update:'+crypto.randomUUID()
+    const checkpoint=updatePrefix+crypto.randomUUID()
     if(active&&await enqueue(snapshot(),checkpoint)&&database){
       const transaction=database.transaction(storeName,'readonly')
       const store=transaction.objectStore(storeName)
@@ -643,10 +644,85 @@ export async function lockSavedSession(){
       ])
       if(slot?.active===active&&persisted?.revision===revision&&copy?.slot?.id===active&&
         copy.primary?.revision===revision&&'game' in checkSave(persisted.game)&&
-        'game' in checkSave(copy.primary.game)&&JSON.stringify(copy.primary.game)===JSON.stringify(persisted.game)) return active
+        'game' in checkSave(copy.primary.game)&&JSON.stringify(copy.primary.game)===JSON.stringify(persisted.game)) return {active,checkpoint}
     }
   }catch{ /* Keep playing with the current in-memory farm. */ }
   releaseSave()
+}
+
+export async function confirmUpdateCheckpoint(key:string,active:string){
+  if(!key.startsWith(updatePrefix)||index?.active!==active||!begin()) return false
+  try{
+    return await mutate(async store=>{
+      const copy=await requestValue<RecoveryRecord|undefined>(store.get(key))
+      if(!copy?.primary||copy.slot?.id!==active||copy.primary.slotId!==active||!('game' in checkSave(copy.primary.game))) return false
+      store.put({...copy,completed:true},key)
+      return true
+    })
+  }catch{return false}
+  finally{releaseSave()}
+}
+
+const byteEncoder=new TextEncoder()
+function bytesOf(value:unknown){
+  try{return byteEncoder.encode(JSON.stringify(value)).byteLength}
+  catch{return 0}
+}
+
+export async function estimateSaveBytes(){
+  if(!database) return
+  const scan=database.transaction(storeName).objectStore(storeName).openCursor()
+  return new Promise<number>((resolve,reject)=>{
+    let bytes=0
+    scan.onerror=()=>reject(scan.error)
+    scan.onsuccess=()=>{
+      const row=scan.result
+      if(!row){resolve(bytes);return}
+      if(row.key!==ownerKey&&row.key!==indexKey) bytes+=bytesOf(row.value)
+      row.continue()
+    }
+  })
+}
+
+export async function maintainSaves(cleanCaches:()=>Promise<number>){
+  const {status,canManage,busy}=useSaves.getState()
+  if(booting||draining||pending||expectedSave||status!=='ready'||!canManage||busy||!availableToWrite()) return
+  // Reserve the write queue while allowing ordinary gameplay to continue in memory.
+  useSaves.setState({busy:true})
+  try{
+    const reclaimed=await mutate(async(store,records)=>{
+      if(!records.primary||records.primary.slotId!==index?.active||!('game' in checkSave(records.primary.game))) return
+      const scan=store.openCursor(IDBKeyRange.bound(updatePrefix,updatePrefix+'\uffff'))
+      return new Promise<number>((resolve,reject)=>{
+        const newest=new Map<string,{key:IDBValidKey;time:number;revision:number;bytes:number}[]>()
+        let bytes=0
+        scan.onerror=()=>reject(scan.error)
+        scan.onsuccess=()=>{
+          const row=scan.result
+          if(!row){resolve(bytes);return}
+          const copy=row.value as RecoveryRecord
+          const slot=copy?.slot
+          const primary=copy?.primary
+          if(copy?.completed===true&&slot?.id&&primary?.slotId===slot.id&&
+            Number.isFinite(slot.savedAt)&&Number.isSafeInteger(primary.revision)&&'game' in checkSave(primary.game)){
+            const list=newest.get(slot.id)??[]
+            list.push({key:row.key,time:slot.savedAt,revision:primary.revision,bytes:bytesOf(copy)})
+            list.sort((a,b)=>b.time-a.time||b.revision-a.revision)
+            if(list.length>2){
+              const oldest=list.pop()!
+              store.delete(oldest.key)
+              bytes+=oldest.bytes
+            }
+            newest.set(slot.id,list)
+          }
+          row.continue()
+        }
+      })
+    })
+    if(reclaimed===undefined) return
+    return {bytes:reclaimed, caches:await cleanCaches()}
+  }catch{return}
+  finally{releaseSave()}
 }
 
 async function archiveFarm(store:IDBObjectStore,slot:SaveInfo,records:Records){

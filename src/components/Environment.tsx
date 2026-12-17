@@ -1,3 +1,4 @@
+import type { GraphicsTier } from '../game/renderer/quality'
 import { memo, useEffect, useState, type CSSProperties } from 'react'
 import { setFarmWeather } from '../game/audio'
 import { type ClimateEvent } from '../game/core/climate'
@@ -15,8 +16,8 @@ const particleStyle=(index:number,slow:boolean)=>({
   '--drift-size':(slow?2+index%4:1+index%2)+'px',
 } as CSSProperties)
 
-export const Environment=memo(function Environment({dayNight,enabled,low,reduced,event}:{
-  dayNight:boolean;enabled:boolean;low:boolean;reduced:boolean;event:ClimateEvent
+export const Environment=memo(function Environment({dayNight,enabled,tier,reduced,event}:{
+  dayNight:boolean;enabled:boolean;tier:GraphicsTier;reduced:boolean;event:ClimateEvent
 }){
   const [lightTime,setLightTime]=useState(Date.now)
   const [visible,setVisible]=useState(()=>!document.hidden)
@@ -42,7 +43,8 @@ export const Environment=memo(function Environment({dayNight,enabled,low,reduced
   const snow=weather==='snow'||weather==='heavySnow'
   const rain=weather==='rain'||weather==='drizzle'||weather==='storm'
   const particles=enabled&&visible&&!reduced&&(rain||snow)
-  const count=low?(weather==='drizzle'?6:12):weather==='drizzle'?16:snow?32:42
+  const low=tier==='low'
+  const count=tier==='medium'?(weather==='drizzle'?12:snow?24:30):low?(weather==='drizzle'?6:12):weather==='drizzle'?16:snow?32:42
   return <div className="farm-environment" aria-hidden="true"
     data-season={enabled?event.season:undefined} data-weather={enabled?weather:undefined}
     data-rain={enabled&&rain} data-low={low} data-active={visible&&!reduced}>
@@ -54,7 +56,7 @@ export const Environment=memo(function Environment({dayNight,enabled,low,reduced
       {Array.from({length:count},(_,i)=><i key={i} style={particleStyle(i,snow)}/>)}
     </span>}
     {particles&&rain&&weather!=='drizzle'&&!low&&<span className="weather-splashes">
-      {Array.from({length:6},(_,i)=><i key={i} style={{left:(12+i*15)+'%',top:(40+(i*13)%38)+'%',animationDelay:-i*.29+'s'}}/>)}
+      {Array.from({length:tier==='medium'?3:6},(_,i)=><i key={i} style={{left:(12+i*15)+'%',top:(40+(i*13)%38)+'%',animationDelay:-i*.29+'s'}}/>)}
     </span>}
   </div>
 })
