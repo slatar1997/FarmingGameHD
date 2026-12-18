@@ -527,7 +527,7 @@ progress::-moz-progress-bar { background: #759353; border-radius: 8px; }
   border-radius: 6px;
   padding: 2px 5px;
 }
-.queue-slots { display: flex; flex: 1; justify-content: flex-end; gap: 3px; }
+.queue-slots { display: flex; flex: 1; flex-wrap: wrap; min-width: 0; justify-content: flex-end; gap: 3px; }
 .queue-slots span { width: clamp(7px, 3cqw, 13px); height: 9px; background: #d9c7a5; border-radius: 2px; }
 .queue-slots [data-state="filled"] { background: #9b7951; }
 .queue-slots [data-state="ready"] { background: #6b874b; }

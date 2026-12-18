@@ -1,5 +1,5 @@
 import { quantity, type Game } from '../game/core/state'
-import { stage, upgradeQuote } from '../game/core/upgrades'
+import { machineQueueCapacity, stage, upgradeQuote } from '../game/core/upgrades'
 import type { Action } from '../game/core/actions'
 import { GameIcon, SpriteIcon, Status } from './GameUI'
 import { CoinAction } from './Trade'
@@ -29,6 +29,7 @@ export function BuildingUpgrade({game,lang,send,target,sprite,name}:{
       {stage(level)>0&&<GameIcon name={stage(level)===2?'missions':'build'}/>}</span>
     <strong>{tr(lang,'Lv. ','ระดับ ')}{level}</strong>
     <small>{benefit(level)}</small>
+    {quote.category==='machine'&&<small>{machineQueueCapacity(level,quote.queueTier)} {tr(lang,'queue slots','ช่องคิวผลิต')}</small>}
   </div>
   return <details className="building-upgrade">
     <summary><GameIcon name="build"/><span>{tr(lang,'Upgrade','อัปเกรด')} · {name}</span>

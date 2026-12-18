@@ -80,6 +80,33 @@ it('uses captured upgrades for new cycles and keeps existing cycle timestamps un
   expect(recipeReady(recipeIndex.bread,now,undefined,5)).toBe(climateReady(now,recipeIndex.bread.seconds*800,'food'))
 })
 
+it('adds machine queue slots at every building level and preserves paid queue upgrades through save and reload',()=>{
+  const machine='starter-mill'
+  const enqueue={type:'enqueue',machine,recipe:'chicken_feed'} as const
+  const farm=seed()
+  farm.stock={...farm.stock,wheat:15,corn:15}
+  let game=apply(apply(farm,enqueue),enqueue)
+  const legacy=structuredClone(game)
+  reject(game,enqueue,'queue-full')
+  for(let level=2;level<=5;level++){
+    game=apply(apply(upgrade(game,machine,level),enqueue),enqueue)
+    expect(object(game,machine).jobs).toHaveLength(2*level)
+    reject(game,enqueue,'queue-full')
+  }
+  for(let tier=1;tier<=3;tier++){
+    game=apply(apply(game,{type:'upgradeQueue',machine}),enqueue)
+    expect(object(game,machine).jobs).toHaveLength(10+tier)
+    reject(game,enqueue,'queue-full')
+  }
+  expect(object(game,machine).jobs.slice(0,2)).toEqual(object(legacy,machine).jobs)
+  expect(parseSave(JSON.stringify(legacy))).toEqual({game:legacy})
+  expect(parseSave(JSON.stringify(game))).toEqual({game})
+  const jobs=object(game,machine).jobs
+  const last=jobs.at(-1)!
+  jobs.push({...last,start:last.end,end:last.end+last.end-last.start})
+  expect(checkSave(game)).toEqual({error:'invalid'})
+})
+
 it('carries fractional farmhouse XP once and enforces the combined rainbow XP cap',()=>{
   const game=upgrade(seed(),'home')
   const start=game.xp

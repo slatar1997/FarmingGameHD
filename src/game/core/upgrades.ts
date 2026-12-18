@@ -12,6 +12,7 @@ export type SharedUpgrade=typeof sharedUpgradeIds[number]
 type Category=SharedUpgrade|'machine'|'shelter'|'house'
 export const individualKinds=new Set(['machine','shelter','pet_shelter','house'])
 export const objectLevel=(object:FarmObject)=>object.level??1
+export const machineQueueCapacity=(level=1,queueTier=0)=>2*level+queueTier
 export const sharedLevel=(game:Game,id:SharedUpgrade)=>game.upgrades?.[id]??1
 export const shelterCapacity=(object:FarmObject)=>3+objectLevel(object)
 const firstOrchardLevel=Math.min(...orchards.map(row=>row.level))
@@ -46,6 +47,6 @@ export function upgradeQuote(game:Game,target:string){
     unlock=coast.facilities[target].level
   }else return
   const cost=upgradeMultipliers[level-1]
-  return {category,level,target:level+1,coins:cost===undefined?0:Math.ceil(price*cost),
+  return {category,level,queueTier:object?.queueTier??0,target:level+1,coins:cost===undefined?0:Math.ceil(price*cost),
     wood:upgradeWood[level-1]??0,required:Math.min(50,unlock+([2,5,9,14][level-1]??0)),max:cost===undefined}
 }

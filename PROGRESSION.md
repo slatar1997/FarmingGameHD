@@ -31,7 +31,7 @@ Previously purchased capacity remains available. Daily quests and achievements a
 | Dock | +5 percentage points of delivery reward | +20% |
 | Fishing area | −5 percentage points of cast duration | −20% |
 
-Upgrade targets Lv.2–5 cost 0.5×, 1×, 1.75× and 2.5× the reference price, rounded up, plus 2, 4, 6 and 8 wood. Unlock levels are the original unlock plus 2, 5, 9 and 14, capped at player level 50. The starter coop and feed mill use the catalogue replacement prices. The farmhouse uses a 350-coin reference, shared farmland 200 and shared orchards 500. The shared orchard ladder starts at the first orchard unlock. Upgrades are immediate. Existing machine queue and warehouse upgrades keep their own ladders.
+Upgrade targets Lv.2–5 cost 0.5×, 1×, 1.75× and 2.5× the reference price, rounded up, plus 2, 4, 6 and 8 wood. Unlock levels are the original unlock plus 2, 5, 9 and 14, capped at player level 50. The starter coop and feed mill use the catalogue replacement prices. The farmhouse uses a 350-coin reference, shared farmland 200 and shared orchards 500. The shared orchard ladder starts at the first orchard unlock. Upgrades are immediate. Each machine level adds two production slots, from two at Lv.1 to ten at Lv.5. The three paid queue upgrades stack with these slots, for a maximum of thirteen. Warehouse upgrades can still be purchased separately.
 
 | Material level | Capacity | Player level | Coins |
 | ---: | ---: | ---: | ---: |

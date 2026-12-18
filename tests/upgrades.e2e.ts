@@ -29,7 +29,9 @@ for(const renderer of ['webgl','canvas2d'] as const) test(`upgrades a building a
       } as typeof original
     }
   },compact)
+  const purchasedQueueSlots=compact?3:0
   const game=starterSave(saved)
+  game.objects.find(object=>object.id==='starter-mill')!.queueTier=purchasedQueueSlots
   game.level=30
   game.coins=50_000
   game.stock.wood=80
@@ -41,14 +43,18 @@ for(const renderer of ['webgl','canvas2d'] as const) test(`upgrades a building a
   await button(page,'Inspect Feed mill · Idle').tap()
   await upgrade(page).locator('summary').tap()
   await expect(upgrade(page)).toContainText('−5% production time')
+  await expect(upgrade(page)).toContainText((4+purchasedQueueSlots)+' queue slots')
   await page.screenshot({path:`${output}/${renderer}-upgrade-preview.png`})
   for(let level=2;level<=5;level++){
     await upgrade(page).getByRole('button',{name:'Upgrade to Lv. '+level,exact:true}).tap()
     const confirm=upgrade(page).getByRole('button',{name:'Confirm',exact:true})
     if(await confirm.count()) await confirm.tap()
     await expect(upgrade(page).locator('summary')).toContainText('Lv. '+level)
+    await expect(page.locator('.queue-header strong')).toHaveText('0/'+(2*level+purchasedQueueSlots))
   }
   await expect(upgrade(page).getByText('Maximum level')).toBeVisible()
+  await expect(page.locator('.queue-slots span')).toHaveCount(10+purchasedQueueSlots)
+  expect(await page.locator('.queue-header').evaluate(queue=>queue.scrollWidth<=queue.clientWidth)).toBe(true)
   await page.screenshot({path:`${output}/${renderer}-fully-upgraded.png`})
   await close(page)
   await page.screenshot({path:`${output}/${renderer}-upgraded-farm.png`})

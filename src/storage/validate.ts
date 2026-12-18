@@ -1,4 +1,4 @@
-import { individualKinds, sharedUpgradeIds, speedDuration } from '../game/core/upgrades'
+import { individualKinds, machineQueueCapacity, sharedUpgradeIds, speedDuration } from '../game/core/upgrades'
 import { treeById } from '../game/core/trees'
 import { questTemplates, type QuestKind } from '../game/core/generalQuests'
 import { climateReady, legacySeasonLength } from '../game/core/climate'
@@ -66,9 +66,10 @@ export function checkSave(value:unknown):CheckedSave {
   const definitions=new Map<string,string>()
   for(const object of value.objects){
     if(!dictionary(object)||!id(object.id)||definitions.has(object.id)||!id(object.definition)||!Object.hasOwn(buildingIndex,object.definition)
-      ||!int(object.x,0,49)||!int(object.y,0,49)||!int(object.queueTier,0,3)||!Array.isArray(object.jobs)||object.jobs.length>2+object.queueTier) return invalid
+      ||!int(object.x,0,49)||!int(object.y,0,49)||!int(object.queueTier,0,3)||!Array.isArray(object.jobs)) return invalid
     const row=buildingIndex[object.definition]
     if(object.level!==undefined&&(!individualKinds.has(row.kind)||!int(object.level,1,5))) return invalid
+    if(object.jobs.length>machineQueueCapacity(int(object.level,1,5)?object.level:1,object.queueTier)) return invalid
     if(row.kind.endsWith('shelter')) shelterLimits.set(object.id,3+(int(object.level,1,5)?object.level:1))
     definitions.set(object.id,row.id)
     for(const cell of footprint({x:object.x,y:object.y},row.size)){

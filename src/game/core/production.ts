@@ -1,4 +1,4 @@
-import { objectLevel, sharedLevel, speedDuration } from './upgrades'
+import { machineQueueCapacity, objectLevel, sharedLevel, speedDuration } from './upgrades'
 import { animalIndex, baitIndex, cropIndex, orchardIndex, petIndex, recipeIndex } from '../../data/catalogue'
 import { animalYield, climateAt, climateReady, cropYield } from './climate'
 import { addXP, awardActivityXP, adjustStock, capacity, hasStock, mission, stat, stockUsed, type Game } from './state'
@@ -114,7 +114,7 @@ export function production(game: Game, action: ProductionAction, now: number): s
       const recipe = recipeIndex[action.recipe]
       if (!building || !recipe || recipe.building !== building.definition) return 'unknown'
       if (recipe.level > game.level) return 'locked'
-      if (building.jobs.length >= 2+building.queueTier) return 'queue-full'
+      if (building.jobs.length >= machineQueueCapacity(objectLevel(building),building.queueTier)) return 'queue-full'
       if (!hasStock(game,recipe.inputs)) return 'no-stock'
       const start = Math.max(now,building.jobs.at(-1)?.end ?? now)
       adjustStock(game,recipe.inputs,-1)

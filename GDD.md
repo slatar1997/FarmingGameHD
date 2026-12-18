@@ -34,7 +34,7 @@ One feed per cycle, one output per cycle, harvest grants 2 XP. States hungry, pr
 Coop 2×2 capacity 4, cow pen 3×3 capacity 4, sheep pen 3×3 capacity 4, hive 2×2 capacity 4. Additional pens cost 150/400/900/1200 respectively, same unlock as animal. Starting coop free.
 
 ## Machines
-Feed mill 150 L1, bakery 250 L2, dairy 500 L3, sugar mill 1200 L6, loom 1800 L7, jam maker 2800 L9. Each 2×2. Queue capacity 2, upgrade to 3/4/5 from L11/14/17 for 500/1000/2000 per machine. Inputs deducted atomically on enqueue; slots include completed unclaimed jobs. Jobs run sequentially using scheduled start/end timestamps, even while closed. Completed goods remain until collected; no item loss when full. Collect grants 2 XP per job. No cancellation in MVP.
+Feed mill 150 L1, bakery 250 L2, dairy 500 L3, sugar mill 1200 L6, loom 1800 L7, jam maker 2800 L9. Each 2×2. Queue capacity starts at 2 and increases by two per machine level, up to 10 at machine Lv.5. The three paid queue upgrades each add a slot at player L11/14/17 for 500/1000/2000 per machine, for a combined maximum of 13. Inputs deducted atomically on enqueue; slots include completed unclaimed jobs. Jobs run sequentially using scheduled start/end timestamps, even while closed. Completed goods remain until collected; no item loss when full. Collect grants 2 XP per job. No cancellation in MVP.
 
 ## Recipes (25)
 Format: machine | output:quantity | input quantities | seconds | level | sell per output. IDs are stable. Each recipe unlock must be >= all prerequisite levels.

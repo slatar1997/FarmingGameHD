@@ -1,6 +1,6 @@
 import { BuildingUpgrade } from './BuildingUpgrade'
 import { timberTrees } from '../data/timber'
-import { materialCosts, materialLevels, materialTiers, objectLevel, shelterCapacity, woodPrice } from '../game/core/upgrades'
+import { machineQueueCapacity, materialCosts, materialLevels, materialTiers, objectLevel, shelterCapacity, woodPrice } from '../game/core/upgrades'
 import type { ObjectiveTarget } from './ObjectiveNotices'
 import { recipeReady } from '../game/core/production'
 import { challengeProgress } from '../game/core/challenges'
@@ -366,6 +366,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
     room-=amount
     return true
   })
+  const queueCapacity=machineQueueCapacity(objectLevel(object),object.queueTier)
   const readyJobs=object.jobs.filter(job=>job.end<=time)
   const timber=timberIndex[row.id]
   if(timber){
@@ -390,9 +391,9 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
     {row.kind==='machine' && <>
       <div className="queue-header">
         <h3>{tr(lang,'Production queue','คิวผลิต')}</h3>
-        <div className="queue-slots" aria-hidden="true">{Array.from({length:2+object.queueTier},(_,index)=>
+        <div className="queue-slots" aria-hidden="true">{Array.from({length:queueCapacity},(_,index)=>
           <span key={index} data-state={index<readyJobs.length?'ready':index<object.jobs.length?'filled':'free'}/>)}</div>
-        <strong>{object.jobs.length}/{2+object.queueTier}</strong>
+        <strong>{object.jobs.length}/{queueCapacity}</strong>
       </div>
       {readyJobs.length>0 && free<recipeIndex[readyJobs[0].recipe].amount && <p className="empty">{tr(lang,'Make room in the warehouse to collect.','เพิ่มที่ว่างในโกดังก่อนเก็บสินค้า')}</p>}
       {readyJobs.length>1 && <button className="wide" disabled={free<recipeIndex[readyJobs[0].recipe].amount}
@@ -413,7 +414,7 @@ export function Context({game,lang,now,object,send,move}:Props & {object:FarmObj
       })}</div>
       <h3>{tr(lang,'Recipes','สูตรผลิต')}</h3>
       {recipes.filter(recipe=>recipe.building===row.id).map(recipe=>{
-        const locked=recipe.level>game.level, full=object.jobs.length>=2+object.queueTier
+        const locked=recipe.level>game.level, full=object.jobs.length>=queueCapacity
         const missing=!hasStock(game,recipe.inputs)
         const reason=locked?tr(lang,'Unlocks at level ','ปลดล็อกระดับ ')+recipe.level:full?tr(lang,'Queue full','คิวเต็ม'):
           missing?tr(lang,'Need ingredients','วัตถุดิบไม่พอ'):undefined
